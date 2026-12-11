@@ -1,7 +1,8 @@
-# Hyper-Learning — Domain Model v0.2
+# Hyper-Learning — Domain Model v0.3 (proposal)
 
 v0.1 (2026-12-10): first draft from the design notes, the v1–v4 mock-ups and the Avalon Airport spec style (copy kept in `spec/domain-model-v0.1.md`).
 v0.2 (2026-12-11): plain-language definitions up front; Kole's answers on AI, storage, Scenarios and Scaling; Frameworks added; nodes and edges renamed **cards** and **arrows**; the stored "book reference" graph removed (there are never answer-key graphs); simulation and scenario experiences spelled out.
+v0.3 (2026-12-11, **PROPOSED, not decided**): section-specific lens questions written once per PDF section by Claude Haiku through one small Supabase Edge Function, cached on the iPad, offline after that. See "PROPOSED: section questions from Claude Haiku" and Q-18. Everything else in v0.2 stands.
 Status: **design only. No code yet.** This file is the single source of truth, as in Avalon.
 Diagrams: Miro board, sections "Interaction Map" and "Domain Model" below the v4 FCM screens.
 
@@ -35,7 +36,7 @@ Markers: **[MVP]** first build · **[v2]** / **[later]** modelled now, built lat
 4. **No answer keys.** The app never builds or stores a "correct" graph from the PDF. When a page is needed, the app searches the PDF for passages on the cards in question and shows the page; the learner judges what it means.
 5. **Every inference keeps provenance.** Each card, arrow, question, break and proposal points back to a PDF page, a learner utterance, a Zu-zu walk, or an engine rule.
 6. **Nothing is overwritten.** Every change is an `Event` in a hash-chained, append-only log, as in Avalon.
-7. **On the device.** MVP AI runs only on the phone (Apple Foundation Models). The learner's graphs, self graph, recordings and telemetry never leave the device unless the learner shares something on purpose (Scaling, later).
+7. **On the device.** MVP AI runs only on the phone (Apple Foundation Models). The learner's graphs, self graph, recordings and telemetry never leave the device unless the learner shares something on purpose (Scaling, later). *PROPOSED exception (Q-18): the text of each PDF section is sent once to write that section's lens questions. Answers, graphs and the self graph still never leave.*
 8. **Sense-making, not facts.** No fact-based multiple choice. Every book graph is joined to the self graph by bridges.
 9. **One action per screen, audio and visuals first.**
 
@@ -176,6 +177,69 @@ The **lens map** is a 2×2: Internal ↔ External across, Individual (bottom) �
 **Questions pull from the PDF (slots).** Some questions have a slot, written in the template as `{}`: "How do you feel about the (situation)" becomes "How do you feel about {}?". While the learner reads, the on-device model fills the slot with a short phrase from the current page in the text's own words (the situation, the group or players, a signpost, an activity with stages, an outside system). For the 5-E paper that might be "being caught between two bosses with competing goals". Rules: Kole's wording around the slot stays; the app shows the page the phrase came from; the phrase must be grounded (most of its words appear on the page) or it is dropped; if the model is off or unsure, the verbatim question is shown. A slot is only a phrase pulled from the text, never an answer (I-7). AI task: `fillSlot`.
 
 **Voice.** The learner can answer by voice: a hold-to-talk mic on card, note, answer, reflection and Ask Zu-zu fields uses Apple's on-device speech recognizer (never a server, I-9), and the transcript stays editable before Add.
+
+### PROPOSED: section questions from Claude Haiku (v0.3, Kole deciding, Q-18)
+
+**Why.** Apple's on-device model does not run reliably in the iPad Simulator, and real-device testing waits on Kole's LLC developer account. Even when it runs, the on-device model can only fill a short slot. This proposal lets the app ask Kole's 17 questions in words that fit the section the learner is reading, without any live AI while they work.
+
+**The loop (once per section, when a book is added):**
+
+1. **Split.** On import the app splits the PDF into sections: the PDF outline's chapters, else runs of about 8 pages that break at headings (guess, Q-19).
+2. **Send once.** For each section the app sends the section's text, its page numbers and the framework id and version to one Supabase Edge Function, `tailor-questions`. Nothing else is sent: no answers, cards, arrows, self graph, voice or learner name.
+3. **Rewrite.** The function holds the Anthropic API key (the app never does) and calls Claude Haiku with Kole's 17 questions as verbatim templates. Haiku rewrites each question so it is specific to that section while keeping the lens's intent and keeping the question about **the learner's own experience** ("you", "your work"), never about testing what the text says. For each question it returns the rewritten text and a short quote from the section that it drew on, with the page.
+4. **Check.** The app checks every result before keeping it (rules below). A result that fails is replaced by Kole's verbatim question.
+5. **Cache.** The app stores the 17 questions per section in SwiftData. From then on the book works offline: no further network call for that section, ever, unless the framework or prompt version changes.
+
+**Checks the app runs on each rewritten question (deterministic, app-side):**
+- It is one sentence ending in a question mark, under 30 words.
+- It speaks to the learner ("you" or "your" appears) and asks about their experience, situation, group, signposts, stages or systems, matching its lens.
+- It contains no claim or answer: no "the author argues", no "according to the text", no options to pick from (I-7).
+- Its quote really appears on the cited page of the section (grounding check, as for slots).
+- If any check fails, or the call fails, times out or is offline: the verbatim question is shown, and the app may still fill the slot on the device where Apple Intelligence is available.
+
+**Where each question shown can come from** (the app shows which, in small print):
+
+| Source | When | Network |
+|---|---|---|
+| `verbatim` | Always available; the fallback | none |
+| `slotFilled` | Apple Intelligence on: the on-device model fills `{}` from the current page | none |
+| `tailored` (PROPOSED) | The section's Haiku rewrite passed the checks | once per section, at import |
+
+**The Edge Function (sketch):** one function, `tailor-questions`; called with an anonymous Supabase session (guess, Q-20); refuses more than N sections per device per day and caps section length (about 6,000 words (guess)); keeps no copy of the text and logs only counts and timings; returns JSON only. Changing the model, the prompt or the 17 templates bumps `promptVersion`, which makes the app re-ask on next open.
+
+**Apple on-device stays the future path.** When devices are available and Apple's model is good enough at this rewrite, the same task can move on-device behind the same checks and cache, and the function can be switched off.
+
+```swift
+/// PROPOSED. A part of a book that gets its own tailored questions.
+struct Section {
+    var id: String; var bookId: String
+    var title: String?                     // the chapter title, when the PDF has an outline
+    var pages: ClosedRange<Int>
+    var tailoring: TailoringState          // notRequested, pending, done, failed(reason), offlineFallback
+}
+
+/// PROPOSED. Kole's 17 questions rewritten for one section. Cached in SwiftData; never edited.
+struct TailoredQuestionSet {
+    var sectionId: String
+    var frameworkId: String; var frameworkVersion: Int
+    var promptVersion: Int                 // bumps when the model, prompt or templates change
+    var model: String                      // e.g. "claude-haiku-5-5", as returned by the function
+    var questions: [TailoredQuestion]      // 17, in Kole's order
+    var createdAt: Date
+}
+
+struct TailoredQuestion {
+    var templateId: String                 // which of Kole's 17 (e.g. "dervin.1")
+    var lensId: String                     // dervin, weick, russell, klein, snowden
+    var text: String                       // the rewritten question
+    var quote: PageAnchor                  // what in the section it drew on
+    var passedChecks: Bool                 // false: the verbatim question is shown instead
+}
+
+enum QuestionSource { case verbatim, slotFilled, tailored }
+```
+
+Event types added: `section_tailoring_requested`, `section_tailored`, `section_tailoring_failed`. Each records the section, the counts and the `promptVersion`, never the text.
 
 ```yaml
 # frameworks/empathic-sense-making.yaml (sketch)
@@ -438,6 +502,7 @@ enum AITaskKind {
     case draftQuestion       // ONE open question for a break
     case findPage            // rank passages for a set of cards
     case fillSlot            // a short phrase from the current page for a lens question's slot
+    case tailorQuestions     // PROPOSED: Kole's 17 questions rewritten per section by Claude Haiku via the Edge Function, once, at import
     case draftScript         // [v2]
 }
 ```
@@ -470,7 +535,7 @@ Rules the machine enforces:
 
 ## Other lifecycles
 
-- **Book:** `imported → indexed → building → tested` (`tested`: Zu-zu has been tested at least once with no open breaks). Indexing fails on a scanned PDF → `building` without page search (Q-12).
+- **Book:** `imported → indexed → (PROPOSED: tailoring → tailored) → building → tested`. Tailoring runs in the background; the learner can start building at once with verbatim questions, and a section switches to its tailored questions when they arrive. `tested`: Zu-zu has been tested at least once with no open breaks. Indexing fails on a scanned PDF → `building` without page search (Q-12).
 - **Arrow:** `fluid → crystal` when earned; `crystal → fluid` after a failed recall or a break on it; any → `retired` when the learner removes it (kept in the log).
 - **Proposal:** `pending → accepted | edited | rejected | expired` (expires when the session ends undecided (guess)).
 - **Break:** `open → repaired | dismissed` (dismiss asks why: "the book is wrong here" or "not relevant").
@@ -487,7 +552,8 @@ Rules the machine enforces:
 - **I-6 Values present:** a book can't reach `tested` without at least one bridge.
 - **I-7 No answers in content:** frameworks and scenarios hold prompts and stories only; no correct graph, move or choice.
 - **I-8 Append-only:** events are never edited or deleted; `verify()` returns nil.
-- **I-9 On the device:** nothing leaves the phone in the MVP; later, only what the learner explicitly shares.
+- **I-9 On the device:** nothing leaves the phone in the MVP; later, only what the learner explicitly shares. *PROPOSED exception (Q-18): each PDF section's text, once, to the `tailor-questions` function. Never answers, cards, arrows, the self graph or voice.*
+- **I-11 Kole's questions win (PROPOSED):** a tailored question keeps its template's lens and asks about the learner's own experience; when it fails a check, the verbatim question is shown. Kole's 17 templates are the only source of question intent.
 - **I-10 One question at a time.**
 
 ## MVP slice
@@ -505,7 +571,7 @@ One book; the Empathic Sense Making framework (Kole's five lenses, with PDF slot
 
 ## Decided (2026-12-11)
 
-- **AI:** on-device only for the MVP (Apple Foundation Models). Later, at most one capped, low-token Supabase function as an optional cloud path. No AWS.
+- **AI:** on-device only for the MVP (Apple Foundation Models). Later, at most one capped, low-token Supabase function as an optional cloud path. No AWS. *(The Haiku question loop above would be that one function, used for the MVP. PROPOSED, Q-18.)*
 - **Storage:** SwiftData (flat) for the learner's private, live state; YAML for authored, shareable frameworks and scenarios; GRDB as the fallback.
 - **Scenarios** put Zu-zu and the learner in a problem space from the book's domain; they test graphs built with frameworks.
 - **Frameworks** are prompt sets for making sense; the five lenses are the first.
@@ -527,3 +593,6 @@ One book; the Empathic Sense Making framework (Kole's five lenses, with PDF slot
 - **Q-15** Are "is a", "part of" and "example of" links missed, now that arrows only raise or lower?
 - **Q-16** Is there a "mixtape": a shared set pairing frameworks with scenarios?
 - **Q-17** One graph per book with cards grouped by chapter (my guess), or one graph per chapter?
+- **Q-18 (PROPOSED, Kole deciding)** Use the Claude Haiku question loop in the MVP: each PDF section's text sent once to one Supabase Edge Function, questions cached on the iPad, offline after? It unblocks testing in the Simulator now, at the cost of book text leaving the device once.
+- **Q-19** How big is a section when the PDF has no outline: about 8 pages, or break only at headings?
+- **Q-20** How does the app call the function safely without accounts: an anonymous Supabase session, Apple App Attest once the developer account exists, or both?
