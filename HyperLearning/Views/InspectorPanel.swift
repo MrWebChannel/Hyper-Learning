@@ -112,9 +112,9 @@ struct CardInspector: View {
             .buttonStyle(BigButtonStyle())
 
             VStack(alignment: .leading, spacing: 10) {
-                Question("Test Nova")
+                Question("Test \(Agent.name)")
                 Button { ws.playNova(from: card.id, in: graph) } label: {
-                    Label("Nova, play from here", systemImage: "play.fill")
+                    Label("\(Agent.name), play from here", systemImage: "play.fill")
                 }
                 .buttonStyle(BigButtonStyle(color: Theme.coral))
                 Text("What happens if it…").font(.system(size: 14)).foregroundStyle(Theme.muted)

@@ -1,6 +1,6 @@
 import AVFoundation
 
-/// Nova speaks with the on-device voice. No network.
+/// Zu-zu speaks with the on-device voice. No network.
 final class NovaVoice {
     private let synth = AVSpeechSynthesizer()
 
@@ -10,7 +10,8 @@ final class NovaVoice {
 
     func speak(_ text: String) {
         synth.stopSpeaking(at: .immediate)
-        let u = AVSpeechUtterance(string: text)
+        // Say the agent's name smoothly ("Zu-zu" is written with a hyphen).
+        let u = AVSpeechUtterance(string: text.replacingOccurrences(of: Agent.name, with: Agent.name.replacingOccurrences(of: "-", with: "")))
         u.rate = AVSpeechUtteranceDefaultSpeechRate
         u.pitchMultiplier = 1.15
         u.voice = AVSpeechSynthesisVoice(language: "en-US")
@@ -21,7 +22,7 @@ final class NovaVoice {
         synth.stopSpeaking(at: .immediate)
     }
 
-    /// Rough time to say a line, so beats wait for Nova to finish talking.
+    /// Rough time to say a line, so beats wait for Zu-zu to finish talking.
     static func duration(_ text: String) -> Double {
         let words = text.split(separator: " ").count
         return max(1.4, Double(words) * 0.36 + 0.4)

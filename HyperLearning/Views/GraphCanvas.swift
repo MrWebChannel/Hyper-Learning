@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The learner's graph on the dark stage. Ideas are glowing teal nodes; drag to move, tap to select,
 /// tap an arrow's label to edit it. Crystal (page-backed) arrows are solid double lines; fluid hunches
-/// are glowing dashes. While Nova plays, the current idea glows coral; during Play, nodes fill or drain.
+/// are glowing dashes. While Zu-zu plays, the current idea glows coral; during Play, nodes fill or drain.
 struct GraphCanvas: View {
     @Bindable var ws: Workspace
     let cards: [CardRecord]

@@ -8,7 +8,7 @@ struct NewCardRequest: Identifiable {
 }
 
 /// One book. Paper on the left (the lens question and the PDF), the dark stage on the right
-/// (the learner's graph, with Nova playing it), and the editor on the far right when something is selected.
+/// (the learner's graph, with Zu-zu playing it), and the editor on the far right when something is selected.
 struct WorkspaceView: View {
     let book: BookRecord
     @Environment(\.modelContext) private var context

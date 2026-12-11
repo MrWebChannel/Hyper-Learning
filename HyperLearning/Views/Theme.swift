@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The approved v3/v4 mock-up look: warm paper, teal for the learner's and the book's ideas,
-/// coral for Nova, violet for the self, gold dashes for bridges, a dark stage for the graph.
+/// coral for Zu-zu, violet for the self, gold dashes for bridges, a dark stage for the graph.
 enum Theme {
     static let paper = Color(hex: 0xF6F2EA)
     static let ink = Color(hex: 0x1B2230)
@@ -138,7 +138,7 @@ struct RoomBar: View {
     }
 }
 
-/// Nova's face: a coral circle with a smile.
+/// Zu-zu's face: a coral circle with a smile.
 struct NovaFace: View {
     var size: CGFloat = 44
     var speaking = false
@@ -172,7 +172,7 @@ struct NovaFace: View {
     }
 }
 
-/// The big rounded action button from the mock-ups (dark ink, or coral for Nova's asks).
+/// The big rounded action button from the mock-ups (dark ink, or coral for Zu-zu's asks).
 struct BigButtonStyle: ButtonStyle {
     var color: Color = Theme.ink
     func makeBody(configuration: Configuration) -> some View {

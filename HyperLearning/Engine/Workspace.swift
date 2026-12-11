@@ -12,7 +12,7 @@ enum LastRun {
     case sim(String, Effect)
 }
 
-/// The session for one book: the rulebook (build → test Nova → find the break → one question → repair → reflect),
+/// The session for one book: the rulebook (build → test Zu-zu → find the break → one question → repair → reflect),
 /// selection, and the in-memory runs. The app moves between steps by fixed rules, never because the AI decided to.
 @MainActor
 @Observable
@@ -32,7 +32,7 @@ final class Workspace {
 
     var meters: [String: Double] = [:]
 
-    /// Progress of the current walk or run, for "Nova is playing your graph · 2 of 3".
+    /// Progress of the current walk or run, for "Zu-zu is playing your graph · 2 of 3".
     var progressIndex = 0
     var progressTotal = 0
     /// Fluid plays every arrow; crystal plays only page-backed arrows ("does it hold?").
@@ -46,7 +46,7 @@ final class Workspace {
     var activeCardId: String?
     var activeArrowId: String?
 
-    var novaLine = "Hi, I'm Nova. My brain is your graph: I only know the cards and arrows you give me. Read, make a few cards, draw arrows, then test me."
+    var novaLine = "Hi, I'm \(Agent.name). My brain is your graph: I only know the cards and arrows you give me. Read, make a few cards, draw arrows, then test me."
     var currentBreak: Break?
     var pageCheck: PageCheckPrompt?
     var answerDraft = ""
@@ -148,7 +148,7 @@ final class Workspace {
         var parts: [String] = []
         if c > 0 { parts.append("\(c) more card\(c == 1 ? "" : "s")") }
         if a > 0 { parts.append("\(a) more arrow\(a == 1 ? "" : "s")") }
-        return "To test Nova, add " + parts.joined(separator: " and ") + "."
+        return "To test \(Agent.name), add " + parts.joined(separator: " and ") + "."
     }
 
     func clearRun() {
@@ -222,7 +222,7 @@ final class Workspace {
         context.delete(arrow)
     }
 
-    // MARK: Test Nova: walk the arrows
+    // MARK: Test Zu-zu: walk the arrows
 
     func askNova(_ question: String, in g: GraphSnapshot) async {
         guard canTest(g) else { say(whatsMissing(g)); return }
@@ -293,7 +293,7 @@ final class Workspace {
             let template = "When \(name) changes, what changes next, and which page tells you so?"
             let hint = PageFinder.search(document, texts: [name])?.page ?? 0   // a page hint, never the missing arrow
             await raiseBreak(Break(kind: .deadEnd, cardIds: [id], page: hint, question: template),
-                        situation: "Nova followed the learner's arrows and got stuck at the card '\(name)', which has no arrows out of it.")
+                        situation: "\(Agent.name) followed the learner's arrows and got stuck at the card '\(name)', which has no arrows out of it.")
         } else {
             await checkFeelingGaps(in: g)
         }

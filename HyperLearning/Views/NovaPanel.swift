@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Nova's card under the graph: what Nova is saying, how far through the walk or run it is,
+/// Zu-zu's card under the graph: what Zu-zu is saying, how far through the walk or run it is,
 /// and the one control the current step allows.
 struct NovaPanel: View {
     @Bindable var ws: Workspace
@@ -33,7 +33,7 @@ struct NovaPanel: View {
                     VStack(alignment: .leading, spacing: 8) {
                         if ws.isPlaying && ws.progressTotal > 0 {
                             HStack {
-                                Text(ws.meters.isEmpty ? "Nova is playing your graph" : "Nova is running “what happens if”")
+                                Text(ws.meters.isEmpty ? "\(Agent.name) is playing your graph" : "\(Agent.name) is running “what happens if”")
                                     .font(.system(size: 14))
                                     .foregroundStyle(Color.white.opacity(0.6))
                                 Spacer()
@@ -129,13 +129,13 @@ struct NovaPanel: View {
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 10) {
-                    DarkField(placeholder: "Ask Nova something about your graph", text: $question, onSubmit: send)
+                    DarkField(placeholder: "Ask \(Agent.name) something about your graph", text: $question, onSubmit: send)
                     MicButton(text: $question)
                     Button("Ask", action: send)
                         .buttonStyle(ChipStyle(selected: true))
                         .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-                Text(ws.canTest(graph) ? "Or select an idea and press Nova, play from here." : ws.whatsMissing(graph))
+                Text(ws.canTest(graph) ? "Or select an idea and press \(Agent.name), play from here." : ws.whatsMissing(graph))
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.mutedOnDark)
             }

@@ -99,7 +99,7 @@ enum Simulator {
         "What happens if \(g.name(start)) goes \(push == .raises ? "up" : "down")? Watch the meters."
     }
 
-    /// Nova's line for one beat: the two biggest moves.
+    /// Zu-zu's line for one beat: the two biggest moves.
     static func narrate(beat: Int, previous: [String: Double], current: [String: Double],
                         start: String, in g: GraphSnapshot) -> String {
         let moves = current.compactMap { entry -> (String, Double)? in

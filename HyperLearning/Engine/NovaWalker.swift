@@ -1,6 +1,6 @@
 import Foundation
 
-/// One step Nova takes along an arrow.
+/// One step Zu-zu takes along an arrow.
 struct Beat: Hashable {
     let arrow: GArrow
     let from: GCard
@@ -22,7 +22,7 @@ struct NovaWalk {
     let outcome: WalkOutcome
 }
 
-/// Nova's whole brain is the graph: it answers only by following arrows (I-3).
+/// Zu-zu's whole brain is the graph: it answers only by following arrows (I-3).
 /// Strongest arrow first, up to 4 beats (spec guess 2).
 enum NovaWalker {
     static func walk(from startId: String, in g: GraphSnapshot, maxBeats: Int = 4) -> NovaWalk? {

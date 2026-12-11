@@ -69,7 +69,7 @@ enum SessionStep: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .build: return "Build"
-        case .testNova: return "Test Nova"
+        case .testNova: return "Test \(Agent.name)"
         case .findBreak: return "Find the break"
         case .ask: return "One question"
         case .repair: return "Repair"
@@ -140,4 +140,10 @@ struct Break: Identifiable {
     let cardIds: [String]
     let page: Int
     var question: String
+}
+
+/// The teachable agent's display and spoken name, in one place so it is easy to change.
+/// "Zu-zu" is Sumerian for "to teach" (Kole, 2026-12-11; formerly Nova).
+enum Agent {
+    static let name = "Zu-zu"
 }
