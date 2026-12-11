@@ -192,6 +192,8 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Hyper-Learning";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Hold the mic to answer by voice instead of typing. Your voice stays on this iPad.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Your spoken answers are turned into text on this iPad, so you can edit them before adding.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -221,6 +223,8 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Hyper-Learning";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Hold the mic to answer by voice instead of typing. Your voice stays on this iPad.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Your spoken answers are turned into text on this iPad, so you can edit them before adding.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

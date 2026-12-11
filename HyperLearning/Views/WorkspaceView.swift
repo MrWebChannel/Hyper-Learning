@@ -83,10 +83,18 @@ struct WorkspaceView: View {
             if ws.document == nil {
                 ws.document = PDFStore.document(for: book)
                 ws.currentPage = max(1, book.lastPage)
+                ws.refreshSlot()
             }
         }
         .onChange(of: ws.currentPage) { _, page in
             book.lastPage = page
+            ws.refreshSlot()
+        }
+        .alert("Voice input", isPresented: Binding(get: { VoiceInput.shared.errorText != nil },
+                                                   set: { if !$0 { VoiceInput.shared.errorText = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(VoiceInput.shared.errorText ?? "")
         }
         .onDisappear { ws.stopPlaying() }
     }
@@ -99,41 +107,128 @@ struct LensBar: View {
     var onAddCard: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                ForEach(Array(ws.framework.steps.enumerated()), id: \.element.id) { i, lens in
-                    Button { ws.selectLens(i) } label: {
-                        VStack(spacing: 1) {
-                            Text(lens.title).font(.subheadline.weight(.semibold))
-                            Text(lens.thinker).font(.caption2).foregroundStyle(.secondary)
+        HStack(alignment: .top, spacing: 14) {
+            LensMap(ws: ws)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    ForEach(Array(ws.framework.steps.enumerated()), id: \.element.id) { i, lens in
+                        Button { ws.selectLens(i) } label: {
+                            VStack(spacing: 1) {
+                                Text("#\(lens.number) \(lens.title)").font(.footnote.weight(.semibold))
+                                Text(lens.thinker).font(.caption2).foregroundStyle(.secondary)
+                            }
+                            .lineLimit(1)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Capsule().fill(i == ws.lensIndex ? lens.color.opacity(0.28) : Color(.tertiarySystemFill)))
+                            .overlay(Capsule().strokeBorder(i == ws.lensIndex ? lens.color : .clear, lineWidth: 1.5))
                         }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 6)
-                        .background(Capsule().fill(i == ws.lensIndex ? lens.color.opacity(0.28) : Color(.tertiarySystemFill)))
-                        .overlay(Capsule().strokeBorder(i == ws.lensIndex ? lens.color : .clear, lineWidth: 1.5))
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
+                    Spacer(minLength: 0)
                 }
-                Spacer()
-                StepIndicator(step: ws.step)
-            }
-            HStack(alignment: .center, spacing: 12) {
-                Image(systemName: "questionmark.bubble.fill")
-                    .foregroundStyle(ws.lens.color)
-                    .font(.title2)
-                Text(ws.prompt)
-                    .font(.body)
+                HStack(alignment: .center, spacing: 12) {
+                    Image(systemName: "questionmark.bubble.fill")
+                        .foregroundStyle(ws.lens.color)
+                        .font(.title2)
+                    VStack(alignment: .leading, spacing: 3) {
+                        if let intro = ws.lens.intro {
+                            Text(intro).font(.callout).foregroundStyle(.secondary)
+                        }
+                        Text(ws.prompt)
+                            .font(.body.weight(.medium))
+                            .fixedSize(horizontal: false, vertical: true)
+                        slotNote
+                    }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button("Next prompt") { ws.nextPrompt() }
-                    .buttonStyle(.bordered)
-                Button(action: onAddCard) {
-                    Label("Card", systemImage: "plus.rectangle.on.rectangle")
+                    Button("Next question") { ws.nextPrompt() }
+                        .buttonStyle(.bordered)
+                    Button(action: onAddCard) {
+                        Label("Card", systemImage: "plus.rectangle.on.rectangle")
+                    }
+                    .buttonStyle(.borderedProminent)
                 }
-                .buttonStyle(.borderedProminent)
+                HStack {
+                    Spacer()
+                    StepIndicator(step: ws.step)
+                }
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+    }
+
+    @ViewBuilder
+    private var slotNote: some View {
+        if ws.slotPhrase != nil {
+            Button {
+                ws.currentPage = ws.slotPage
+            } label: {
+                Label("“\(ws.slotPhrase ?? "")” is from p. \(ws.slotPage)", systemImage: "doc.text.magnifyingglass")
+                    .font(.caption)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(ws.lens.color)
+        } else if ws.slotLoading {
+            Label("Looking at this page…", systemImage: "ellipsis")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Kole's lens map: Internal ↔ External across, Individual (bottom) ↔ Collective (top), Snowden in the centre.
+struct LensMap: View {
+    @Bindable var ws: Workspace
+
+    var body: some View {
+        let w: CGFloat = 190, h: CGFloat = 112
+        ZStack {
+            RoundedRectangle(cornerRadius: 8).fill(Color(.secondarySystemBackground))
+            RoundedRectangle(cornerRadius: 8).strokeBorder(Color.blue.opacity(0.5), lineWidth: 1)
+            Path { p in
+                p.move(to: CGPoint(x: w / 2, y: 12)); p.addLine(to: CGPoint(x: w / 2, y: h - 12))
+                p.move(to: CGPoint(x: 8, y: h / 2)); p.addLine(to: CGPoint(x: w - 8, y: h / 2))
+            }
+            .stroke(Color.secondary.opacity(0.4), lineWidth: 1)
+            axis("Collective").position(x: w / 2, y: 7)
+            axis("Individual").position(x: w / 2, y: h - 7)
+            axis("Internal").position(x: 24, y: h / 2 - 7)
+            axis("External").position(x: w - 24, y: h / 2 - 7)
+            ForEach(Array(ws.framework.steps.enumerated()), id: \.element.id) { i, lens in
+                Button { ws.selectLens(i) } label: {
+                    VStack(spacing: 0) {
+                        Text(lastName(lens.thinker)).font(.caption2.weight(.bold))
+                        Text(lens.focus).font(.system(size: 8)).italic()
+                    }
+                    .padding(.horizontal, 4).padding(.vertical, 2)
+                    .background(RoundedRectangle(cornerRadius: 4)
+                        .fill(i == ws.lensIndex ? lens.color.opacity(0.35) : Color(.secondarySystemBackground)))
+                }
+                .buttonStyle(.plain)
+                .position(spot(lens.quadrant, w: w, h: h))
+            }
+        }
+        .frame(width: w, height: h)
+    }
+
+    private func axis(_ s: String) -> some View {
+        Text(s).font(.system(size: 8, weight: .semibold)).foregroundStyle(.blue)
+    }
+
+    private func lastName(_ s: String) -> String {
+        let first = s.components(separatedBy: ",").first ?? s
+        return first.split(separator: " ").last.map(String.init) ?? first
+    }
+
+    private func spot(_ q: LensQuadrant, w: CGFloat, h: CGFloat) -> CGPoint {
+        switch q {
+        case .internalCollective: return CGPoint(x: w * 0.25, y: h * 0.27)
+        case .externalCollective: return CGPoint(x: w * 0.75, y: h * 0.27)
+        case .internalIndividual: return CGPoint(x: w * 0.25, y: h * 0.75)
+        case .externalIndividual: return CGPoint(x: w * 0.75, y: h * 0.75)
+        case .center: return CGPoint(x: w * 0.5, y: h * 0.5 + 9)
+        }
     }
 }
 
@@ -227,16 +322,22 @@ struct NewCardSheet: View {
                 Section {
                     Text(prompt)
                 } header: {
-                    Text("\(lens.title) lens (\(lens.thinker))")
+                    Text("#\(lens.number) \(lens.title) (\(lens.thinker))")
                 }
                 Section {
-                    TextField("e.g. Team trust", text: $text)
+                    HStack {
+                        TextField("e.g. Empathy is a muscle", text: $text)
+                        MicButton(text: $text)
+                    }
                 } header: {
                     Text("Card: one idea, 1 to 6 words, in your own words")
                 }
                 Section("Why? Your note or a quote (optional)") {
-                    TextField("Note", text: $note, axis: .vertical)
-                        .lineLimit(2...5)
+                    HStack(alignment: .top) {
+                        TextField("Note", text: $note, axis: .vertical)
+                            .lineLimit(2...5)
+                        MicButton(text: $note)
+                    }
                 }
                 Section {
                     Toggle("Cite page \(currentPage)", isOn: $cite)

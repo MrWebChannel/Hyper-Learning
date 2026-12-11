@@ -8,7 +8,7 @@ The app never quizzes facts or keeps answer-key graphs. Instead it asks one Socr
 
 ## Status
 
-First playable slice (v0.1): open a PDF beside your graph, use the five lenses as prompts, build cards and arrows, have Nova play the graph aloud and stop at gaps, press Play to run "what happens if", and compare with the PDF page. The design's source of truth is [`spec/domain-model.md`](spec/domain-model.md) (v0.2).
+First playable slice (v0.1): open a PDF beside your graph, answer Kole's Empathic Sense Making questions (by typing or holding the mic), build cards and arrows, have Nova play the graph aloud and stop at gaps, press Play to run "what happens if", and compare with the PDF page. The design's source of truth is [`spec/domain-model.md`](spec/domain-model.md) (v0.2).
 
 ## Run it in the iPad Simulator
 
@@ -40,7 +40,8 @@ You need a Mac with **Xcode 26** (free on the Mac App Store). Steps:
 | Spec piece | Where |
 |---|---|
 | Library and PDF import (PDFKit), sample PDF | `Views/LibraryView.swift`, `PDF/PDFStore.swift` |
-| Five-lens framework prompts (claim-to-claim) | `Model/Framework.swift`, lens bar in `Views/WorkspaceView.swift` |
+| Kole's Empathic Sense Making questions (five lenses, lens map, slots filled from the PDF page on device) | `Model/Framework.swift`, lens bar in `Views/WorkspaceView.swift`, `AI/AITasks.swift` |
+| Hold-to-talk voice answers (on-device speech) | `AI/VoiceInput.swift` |
 | Cards and arrows: raises/lowers, low/med/high, page, Plutchik feeling; hunches dashed, page-backed solid | `Views/GraphCanvas.swift`, `Views/InspectorPanel.swift` |
 | SwiftData kept flat (arrows store card ids) | `Model/Records.swift` |
 | Nova's walk (strongest arrow first, 4 beats, stops at dead ends and loops), on-device voice | `Engine/NovaWalker.swift`, `AI/NovaVoice.swift` |
@@ -49,7 +50,7 @@ You need a Mac with **Xcode 26** (free on the Mac App Store). Steps:
 | Bounded on-device AI (word the walk, draft ONE question, match a question to a card) with template fallback and output checks | `AI/AITasks.swift` |
 | Hash-chained event log | `Engine/EventLog.swift` (toolbar → Event log) |
 
-Not in this slice yet: the self graph and bridges, scenarios, crystal arrows (recalls), reviews, before-session confidence, YAML loading (the five lenses are built in for now), voice input, video and sharing.
+Not in this slice yet: the self graph and bridges, scenarios, crystal arrows (recalls), reviews, before-session confidence, YAML loading (the lenses are built in for now), video and sharing.
 
 ## Decisions so far
 
