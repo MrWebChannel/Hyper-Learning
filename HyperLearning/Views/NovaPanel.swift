@@ -63,6 +63,7 @@ struct NovaPanel: View {
                 TextField("Your answer, in your own words", text: $ws.answerDraft)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit { ws.answer() }
+                MicButton(text: $ws.answerDraft)
                 Button("Answer") { ws.answer() }
                     .buttonStyle(.borderedProminent)
                 Button("I don't know yet") { ws.dontKnow() }
@@ -87,6 +88,7 @@ struct NovaPanel: View {
             HStack(spacing: 10) {
                 TextField("What did you notice? Where does this show up in your own life? (optional)", text: $reflection)
                     .textFieldStyle(.roundedBorder)
+                MicButton(text: $reflection)
                 Stepper("How sure now: \(confidence)/5", value: $confidence, in: 1...5)
                     .fixedSize()
                 Button("Done") {
@@ -100,6 +102,7 @@ struct NovaPanel: View {
                 TextField("Ask Nova something about your graph", text: $question)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit(send)
+                MicButton(text: $question)
                 Button("Ask", action: send)
                     .buttonStyle(.borderedProminent)
                     .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty)

@@ -18,7 +18,7 @@ enum LastRun {
 @Observable
 final class Workspace {
     let bookId: String
-    let framework = Framework.fiveLenses
+    let framework = Framework.empathicSenseMaking
 
     var lensIndex = 0
     var promptIndex = 0
@@ -56,11 +56,21 @@ final class Workspace {
     // MARK: Framework prompts
 
     var lens: FrameworkStep { framework.steps[lensIndex] }
-    var prompt: String { lens.prompts[min(promptIndex, lens.prompts.count - 1)] }
+    var promptItem: LensPrompt { lens.prompts[min(promptIndex, lens.prompts.count - 1)] }
+    /// The question as shown: Kole's wording, with a phrase from the PDF page in its slot when there is one.
+    var prompt: String { promptItem.filled(with: slotPhrase) }
+
+    /// The phrase pulled from the PDF for the current question's slot, and its page.
+    var slotPhrase: String?
+    var slotPage = 0
+    var slotLoading = false
+    @ObservationIgnored private var slotTask: Task<Void, Never>?
+    @ObservationIgnored private var slotCache: [String: String] = [:]
 
     func selectLens(_ i: Int) {
         lensIndex = i
         promptIndex = 0
+        refreshSlot()
     }
 
     func nextPrompt() {
@@ -69,6 +79,40 @@ final class Workspace {
         } else {
             lensIndex = (lensIndex + 1) % framework.steps.count
             promptIndex = 0
+        }
+        refreshSlot()
+    }
+
+    /// Fills the current question's slot from the page being read (and the one before), on device.
+    /// Falls back to Kole's verbatim question when the model is off or unsure.
+    func refreshSlot() {
+        slotTask?.cancel()
+        slotPhrase = nil
+        slotLoading = false
+        guard let kind = promptItem.slot, promptItem.template != nil,
+              AITasks.shared.isAvailable, let doc = document else { return }
+        let page = currentPage
+        let key = "\(lens.id).\(promptIndex).\(page)"
+        if let cached = slotCache[key] {
+            slotPhrase = cached.isEmpty ? nil : cached
+            slotPage = page
+            return
+        }
+        var text = ""
+        for i in [page - 2, page - 1] where i >= 0 && i < doc.pageCount {
+            text += (doc.page(at: i)?.string ?? "") + "\n"
+        }
+        slotLoading = true
+        slotTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(0.7))      // wait until the learner stops scrolling
+            if Task.isCancelled { return }
+            let phrase = await AITasks.shared.fillSlot(kind, passage: text)
+            guard let self, !Task.isCancelled else { return }
+            self.slotCache[key] = phrase ?? ""
+            self.slotLoading = false
+            guard self.currentPage == page else { return }
+            self.slotPhrase = phrase
+            self.slotPage = page
         }
     }
 

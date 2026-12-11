@@ -23,7 +23,7 @@ Markers: **[MVP]** first build · **[v2]** / **[later]** modelled now, built lat
 
 **Scenario ("What would you do?").** A story problem set in the PDF's domain. Example, a book on industrial psychology: "You're in an office and the VP is yelling at you. Ask Nova what to do." Nova acts using only the graph, which tests whether the learner's understanding transfers to a new situation and what values it carries. A scenario can lead straight into a simulation of what happens next.
 
-**Framework.** A set of prompts for making sense of a text. The five lenses (Dervin, Weick, Russell, Klein, Snowden) are the first, built-in framework. Frameworks help the learner build a graph; scenarios test it. Both can be shared, and neither carries answers.
+**Framework.** A set of prompts for making sense of a text in light of your own situation. Kole's Empathic Sense Making (five lenses: Dervin, Weick, Russell, Klein, Snowden/Ackoff) is the first, built-in framework. Frameworks help the learner build a graph; scenarios test it. Both can be shared, and neither carries answers.
 
 **Bridge.** An arrow from a card in a book graph to a card in the learner's **self graph** (their values, moral foundations and interests). Socratic questions live on bridges, so understanding a book always means examining what you value.
 
@@ -145,7 +145,7 @@ struct Passage { var id: String; var page: Int; var text: String }
 
 ```swift
 struct Framework {                                            // [MVP: the five lenses, built in] [later: shared]
-    var id: String                         // "fw.five-lenses"
+    var id: String                         // "fw.empathic-sense-making"
     var title: String
     var author: String                     // "built-in", or the learner who shared it
     var version: Int
@@ -161,21 +161,39 @@ struct FrameworkStep {
 enum ConsistencyTest { case claimToClaim, claimToAction, claimToIdentity, standardToStandard, systemToSystem }
 ```
 
-The five lenses become the built-in framework: one step per lens (individual/Dervin, social/Weick, data/Russell, cognitive/Klein, systemic/Snowden), each with prompts for the five consistency tests (the 25 cells). **[MVP: claim-to-claim prompts only.]** A framework holds prompts and never answers (I-7).
+The built-in framework is Kole's **Empathic Sense Making** (2026-12-11, from Kole's slide, saved as `spec/empathic-sense-making.png`). Its questions are about **the learner's own situation and feelings**, read in light of the PDF: not text comprehension. Five lenses, in this order, with Kole's questions verbatim (typos fixed only):
+
+| # | Lens | Thinker | Lens map | Questions |
+|---|---|---|---|---|
+| 1 | Probe Situation | Brenda Dervin | Internal · Individual: *Situation* | How do you feel about the (situation): job, environment, project? · Is there feedback you use to understand what is going on? (What's working and what's not working.) · Are there any gaps / missing pieces in your approach that might affect how you feel about the working or progress in this situation? · What is your motivation for doing the work? |
+| 2 | Map Activity with Players | Karl Weick | Internal · Collective: *Activity (social)* | How would you describe or label the group you are in? · How do you/team decide what to focus on? · How do you/team decide what to ignore? · What are the steps of collaboration? |
+| 3 | Clarify Data Points | Daniel Russell | External · Collective: *Data - Meaning* | Are there any representations or examples of successful work or task completion? · Are there any signposts / systems / behaviors (encodons) that lead you in the right direction - wrong direction? · How do you/team know and understand progress? |
+| 4 | Brain Tool | Gary Klein | External · Individual: *Mental model* | *If you were to break down your typical day, or on this related project:* What stages or frames do you go through? · Can you name / label these stages? · If you were to reframe it, what would you call it, similar to anything else? |
+| 5 | Understand the System | David Snowden, Russ Ackoff | Centre: *Understanding about* | Can you describe some cause and effects in your current situation? · Can you (synthesize) what are the bigger systems outside your work/project focus? · What are the possible cause and effects outside poking in? |
+
+The **lens map** is a 2×2: Internal ↔ External across, Individual (bottom) ↔ Collective (top), Snowden in the centre. The app shows it beside the questions, and tapping a name picks that lens.
+
+**Questions pull from the PDF (slots).** Some questions have a slot, written in the template as `{}`: "How do you feel about the (situation)" becomes "How do you feel about {}?". While the learner reads, the on-device model fills the slot with a short phrase from the current page in the text's own words (the situation, the group or players, a signpost, an activity with stages, an outside system). For the 5-E paper that might be "being caught between two bosses with competing goals". Rules: Kole's wording around the slot stays; the app shows the page the phrase came from; the phrase must be grounded (most of its words appear on the page) or it is dropped; if the model is off or unsure, the verbatim question is shown. A slot is only a phrase pulled from the text, never an answer (I-7). AI task: `fillSlot`.
+
+**Voice.** The learner can answer by voice: a hold-to-talk mic on card, note, answer, reflection and Ask Nova fields uses Apple's on-device speech recognizer (never a server, I-9), and the transcript stays editable before Add.
 
 ```yaml
-# frameworks/five-lenses.yaml (sketch)
-id: fw.five-lenses
-title: Five lenses
-author: built-in
+# frameworks/empathic-sense-making.yaml (sketch)
+id: fw.empathic-sense-making
+title: Empathic Sense Making
+author: Kole
 version: 1
 steps:
   - id: dervin
-    title: Probe the situation
-    test: claimToClaim
+    number: 1
+    title: Probe Situation
+    thinker: Brenda Dervin
+    map: { across: internal, up: individual, label: Situation }
     prompts:
-      - "Which idea in this chapter would change how someone feels about their work?"
-      - "What gap does the author say gets in the way?"
+      - text: "How do you feel about the (situation): job, environment, project?"
+        template: "How do you feel about {}?"
+        slot: situation
+      - text: "What is your motivation for doing the work?"
 ```
 
 ### Graph: cards and arrows
@@ -359,7 +377,7 @@ title: The yelling VP
 domain: industrial psychology
 story: "You're presenting results. The VP cuts you off and starts yelling that the numbers are wrong."
 ask: "Ask Nova what to do."
-forFrameworks: [fw.five-lenses]
+forFrameworks: [fw.empathic-sense-making]
 ```
 
 ### Scripting and Stand & Deliver **[v2]**
@@ -419,6 +437,7 @@ enum AITaskKind {
     case wordWalk            // turn beats into Nova's spoken sentences (no new ideas)
     case draftQuestion       // ONE open question for a break
     case findPage            // rank passages for a set of cards
+    case fillSlot            // a short phrase from the current page for a lens question's slot
     case draftScript         // [v2]
 }
 ```
@@ -473,7 +492,7 @@ Rules the machine enforces:
 
 ## MVP slice
 
-One book; the five-lens framework (claim-to-claim prompts); cards and arrows with strength, page and feeling; fluid and crystal; a values-only self matrix with bridges; Nova walks and speaks; Play (simulation) with the page check; breaks and one question; before and after confidence; fixed-interval reviews; the event log. On-device AI only. Not in the MVP: scenarios (Q-14), linked graphs, the full self graph, scripts, takes, Media room, sharing.
+One book; the Empathic Sense Making framework (Kole's five lenses, with PDF slots); voice answers; cards and arrows with strength, page and feeling; fluid and crystal; a values-only self matrix with bridges; Nova walks and speaks; Play (simulation) with the page check; breaks and one question; before and after confidence; fixed-interval reviews; the event log. On-device AI only. Not in the MVP: scenarios (Q-14), linked graphs, the full self graph, scripts, takes, Media room, sharing.
 
 ## Guesses to confirm
 
