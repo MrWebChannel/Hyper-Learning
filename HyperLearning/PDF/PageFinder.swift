@@ -52,6 +52,61 @@ enum PageFinder {
         return best
     }
 
+    /// Page text without running heads, bare page numbers or watermarks.
+    static func cleanPage(_ raw: String) -> String {
+        raw.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { line in
+                let l = line.lowercased()
+                if line.isEmpty || l.hasPrefix("running head") || l.contains("do not copy") { return false }
+                if line.allSatisfy({ $0.isNumber || $0 == " " }) { return false }
+                return true
+            }
+            .joined(separator: " ")
+    }
+
+    static func sentences(_ text: String) -> [String] {
+        var out: [String] = []
+        var current = ""
+        for ch in text {
+            current.append(ch)
+            if ch == "." || ch == "?" || ch == "!" {
+                let s = current.trimmingCharacters(in: .whitespaces)
+                if !s.isEmpty { out.append(s) }
+                current = ""
+            }
+        }
+        let rest = current.trimmingCharacters(in: .whitespaces)
+        if !rest.isEmpty { out.append(rest) }
+        return out
+    }
+
+    /// Picks the sentence on this page (or the next few, if this one is a title or reference page)
+    /// that best speaks to a lens, by simple cue-word scoring. No AI needed.
+    static func keySentence(_ doc: PDFDocument?, from page: Int, cues: [String]) -> (text: String, page: Int)? {
+        guard let doc, doc.pageCount > 0, page >= 1, page <= doc.pageCount else { return nil }
+        var fallback: (String, Int)?
+        for p in page...min(doc.pageCount, page + 3) {
+            guard let raw = doc.page(at: p - 1)?.string else { continue }
+            let text = cleanPage(raw)
+            if text.lowercased().hasPrefix("references") { continue }
+            var best: (String, Int)?
+            for s in sentences(text) where (50...260).contains(s.count) {
+                let l = s.lowercased()
+                if l.contains("et al.,") && s.filter({ $0 == "(" }).count > 1 { continue }   // citation lists
+                var score = 1
+                for c in cues where l.contains(c) { score += 3 }
+                if l.contains(" i ") || l.hasPrefix("i ") || l.contains(" my ") || l.contains(" you") { score += 1 }
+                if score > (best?.1 ?? 0) { best = (s, score) }
+            }
+            if let best {
+                if best.1 > 1 { return (best.0, p) }
+                if fallback == nil { fallback = (best.0, p) }
+            }
+        }
+        return fallback.map { ($0.0, $0.1) }
+    }
+
     static func snippet(_ text: String, keys: [String]) -> String {
         for k in keys {
             if let r = text.range(of: k, options: .caseInsensitive) {

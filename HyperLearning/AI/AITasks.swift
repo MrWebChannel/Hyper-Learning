@@ -80,27 +80,45 @@ final class AITasks {
     /// fillSlot: pull a short phrase from the PDF page for a lens question's slot.
     /// It names something in the passage (a situation, group, signpost...), never an answer.
     /// Returns nil when the model is off, unsure, or the phrase isn't grounded in the passage's words.
-    func fillSlot(_ kind: SlotKind, passage: String) async -> String? {
-        let text = String(passage.prefix(3500))
-        guard isAvailable, text.count > 200 else { return nil }
+    enum SlotResult {
+        case phrase(String)
+        case notFound
+        case failed(String)
+    }
+
+    func fillSlot(_ kind: SlotKind, passage: String) async -> SlotResult {
+        let text = String(passage.prefix(3000))
+        guard isAvailable else { return .failed("Apple Intelligence is off") }
+        guard text.count > 120 else { return .notFound }
+        #if canImport(FoundationModels)
         let instructions = """
         You read a passage and name one thing in it, as a short noun phrase of 3 to 12 words, \
         using the passage's own terms. Write it so it fits after a preposition, for example \
-        "being caught between two bosses with competing goals". Reply with the phrase only, \
+        "a team waiting months for a budget decision". Reply with the phrase only, \
         no quotes and no full stop. If the passage doesn't contain one, reply NONE.
         """
         let prompt = "Name \(kind.ask).\n\nPassage:\n\(text)"
-        guard var out = await respond(instructions: instructions, prompt: prompt) else { return nil }
-        out = out.trimmingCharacters(in: CharacterSet(charactersIn: " \"'.“”\n"))
-        guard out.uppercased() != "NONE", !out.contains("?"), !out.contains("\n"),
-              (8...100).contains(out.count) else { return nil }
+        var out: String
+        do {
+            let session = LanguageModelSession(instructions: instructions)
+            out = try await session.respond(to: prompt).content
+        } catch {
+            return .failed(String(describing: error))
+        }
+        out = out.trimmingCharacters(in: CharacterSet(charactersIn: " \"'.“”\n*"))
+        if let firstLine = out.components(separatedBy: .newlines).first { out = firstLine }
+        for lead in ["Phrase: ", "The phrase is ", "Answer: "] where out.hasPrefix(lead) { out = String(out.dropFirst(lead.count)) }
+        guard out.uppercased() != "NONE", !out.contains("?"), (6...120).contains(out.count) else { return .notFound }
         // Grounding check: most of the phrase's words must appear on the page.
         let keys = PageFinder.keywords([out])
-        guard !keys.isEmpty else { return nil }
+        guard !keys.isEmpty else { return .notFound }
         let lower = text.lowercased()
         let found = keys.filter { lower.contains($0) }.count
-        guard Double(found) / Double(keys.count) >= 0.6 else { return nil }
-        return out.prefix(1).lowercased() + out.dropFirst()
+        guard Double(found) / Double(keys.count) >= 0.5 else { return .notFound }
+        return .phrase(out.prefix(1).lowercased() + out.dropFirst())
+        #else
+        return .failed("Foundation Models isn't in this SDK")
+        #endif
     }
 
     /// matchAskToCard: which card is the learner's question about?

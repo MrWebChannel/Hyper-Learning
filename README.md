@@ -12,7 +12,7 @@ First playable slice (v0.1): open a PDF beside your graph, answer Kole's Empathi
 
 ## Version
 
-The splash screen and the Library show the version, e.g. **v0.1.6 (build 6)**. Every pull request bumps it (`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in the Xcode project), so you can check you're running the latest build.
+The splash screen and the Library show the version, e.g. **v0.1.7 (build 7)**. Every pull request bumps it (`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in the Xcode project), so you can check you're running the latest build.
 
 ## Run it in the iPad Simulator
 
@@ -29,6 +29,8 @@ You need a Mac with **Xcode 26** (free on the Mac App Store). Steps:
 - *"Signing for HyperLearning requires a development team"*: click **HyperLearning** at the top of the left sidebar, then the **HyperLearning** target, then **Signing & Capabilities**, and choose your name (Personal Team) under **Team**. The simulator normally doesn't need this; a real iPad does.
 - *No iPads in the device list*: repeat step 1.
 - *Build errors*: copy the red error text from Xcode's left sidebar (the ⚠︎ tab) and send it to Claude.
+
+**Questions and the PDF.** Every question shows a sentence quoted from the page you are reading, picked for that lens (no AI needed). Questions with a blank, like "How do you feel about (the situation)?", also get the blank filled with a phrase from the page by Apple's on-device model; a small status line says whether it was filled, and from which page. For the Simulator, the model needs Apple Intelligence turned on on the Mac (System Settings → Apple Intelligence & Siri).
 
 **On-device AI.** Zu-zu uses Apple Foundation Models when Apple Intelligence is on (on the Mac for the Simulator, or on the iPad). When it is off, Zu-zu's panel says "On-device AI off: using templates" and everything still works with plain template wording. No data leaves the device.
 

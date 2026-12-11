@@ -208,19 +208,56 @@ struct LensPanel: View {
 
     @ViewBuilder
     private var slotNote: some View {
-        if ws.slotPhrase != nil {
-            Button {
-                ws.currentPage = ws.slotPage
-            } label: {
-                Label("“\(ws.slotPhrase ?? "")” is from p. \(ws.slotPage)", systemImage: "doc.text.magnifyingglass")
-                    .font(.system(size: 13))
+        VStack(alignment: .leading, spacing: 8) {
+            if let q = ws.pageQuote {
+                Button { ws.currentPage = ws.quotePage } label: {
+                    HStack(alignment: .top, spacing: 8) {
+                        Rectangle().fill(Theme.teal).frame(width: 3)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("From p. \(ws.quotePage)").font(Theme.label(11)).foregroundStyle(Theme.teal)
+                            Text("“\(q)”")
+                                .font(.system(size: 14).italic())
+                                .foregroundStyle(Theme.ink.opacity(0.8))
+                                .multilineTextAlignment(.leading)
+                                .lineLimit(4)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(Theme.teal)
-        } else if ws.slotLoading {
-            Label("Reading this page…", systemImage: "ellipsis")
-                .font(.system(size: 13))
-                .foregroundStyle(Theme.muted)
+            Label(statusText, systemImage: statusIcon)
+                .font(.system(size: 12))
+                .foregroundStyle(statusColor)
+        }
+    }
+
+    private var statusText: String {
+        switch ws.slotStatus {
+        case .idle: return "Open a page to tie the question to the PDF."
+        case .noBlank: return "This question has no blank; the quote above is from the page you're on."
+        case .filling: return "Reading p. \(ws.currentPage) to fill the blank…"
+        case .filled: return "Blank filled from p. \(ws.slotPage) by on-device AI."
+        case .modelOff: return "Apple Intelligence is off, so the blank stays general. The quote still comes from the page."
+        case .notFound: return "Nothing on p. \(ws.currentPage) fits this blank, so it stays general."
+        case .failed(let why): return "On-device AI couldn't fill the blank (\(why.prefix(80)))."
+        }
+    }
+
+    private var statusIcon: String {
+        switch ws.slotStatus {
+        case .filled: return "checkmark.circle.fill"
+        case .filling: return "ellipsis.circle"
+        case .modelOff, .failed: return "exclamationmark.circle"
+        default: return "doc.text.magnifyingglass"
+        }
+    }
+
+    private var statusColor: Color {
+        switch ws.slotStatus {
+        case .filled: return Theme.teal
+        case .modelOff, .failed: return Theme.coral
+        default: return Theme.muted
         }
     }
 }
