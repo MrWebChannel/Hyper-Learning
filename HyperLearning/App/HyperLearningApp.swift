@@ -4,10 +4,18 @@ import SwiftData
 @main
 struct HyperLearningApp: App {
     let container: ModelContainer = HyperLearningApp.makeContainer()
+    @State private var showSplash = true
 
     var body: some Scene {
         WindowGroup {
-            LibraryView()
+            ZStack {
+                LibraryView()
+                if showSplash {
+                    SplashView { withAnimation(.easeInOut(duration: 0.4)) { showSplash = false } }
+                        .transition(.opacity)
+                        .zIndex(1)
+                }
+            }
         }
         .modelContainer(container)
     }

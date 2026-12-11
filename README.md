@@ -10,6 +10,10 @@ The app never quizzes facts or keeps answer-key graphs. Instead it asks one Socr
 
 First playable slice (v0.1): open a PDF beside your graph, answer Kole's Empathic Sense Making questions (by typing or holding the mic), build cards and arrows, have Nova play the graph aloud and stop at gaps, press Play to run "what happens if", and compare with the PDF page. The design's source of truth is [`spec/domain-model.md`](spec/domain-model.md) (v0.2).
 
+## Version
+
+The splash screen and the Library show the version, e.g. **v0.1.4 (build 4)**. Every pull request bumps it (`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in the Xcode project), so you can check you're running the latest build.
+
 ## Run it in the iPad Simulator
 
 You need a Mac with **Xcode 26** (free on the Mac App Store). Steps:
