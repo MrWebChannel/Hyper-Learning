@@ -12,7 +12,7 @@ First playable slice (v0.1): open a PDF beside your graph, answer Kole's Empathi
 
 ## Version
 
-The splash screen and the Library show the version, e.g. **v0.1.9 (build 9)**. Every pull request bumps it (`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in the Xcode project), so you can check you're running the latest build.
+The splash screen and the Library show the version, e.g. **v0.1.10 (build 10)**. Every pull request bumps it (`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in the Xcode project), so you can check you're running the latest build.
 
 ## Run it in the iPad Simulator
 
