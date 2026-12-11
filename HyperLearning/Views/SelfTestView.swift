@@ -10,12 +10,22 @@ struct SelfTestView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var lines: [Line] = []
     @State private var running = false
+    @State private var sawMissingModel = false
 
     struct Line: Identifiable {
         let id = UUID()
         let title: String
         let ok: Bool?
         let detail: String
+
+        var icon: String {
+            guard let ok else { return "info.circle" }
+            return ok ? "checkmark.circle.fill" : "xmark.octagon.fill"
+        }
+        var color: Color {
+            guard let ok else { return Theme.ink }
+            return ok ? Theme.teal : Theme.coral
+        }
     }
 
     var body: some View {
@@ -27,9 +37,9 @@ struct SelfTestView: View {
                         .foregroundStyle(Theme.ink)
                     ForEach(lines) { line in
                         VStack(alignment: .leading, spacing: 6) {
-                            Label(line.title, systemImage: line.ok == nil ? "info.circle" : (line.ok! ? "checkmark.circle.fill" : "xmark.octagon.fill"))
+                            Label(line.title, systemImage: line.icon)
                                 .font(.system(size: 17, weight: .bold))
-                                .foregroundStyle(line.ok == nil ? Theme.ink : (line.ok! ? Theme.teal : Theme.coral))
+                                .foregroundStyle(line.color)
                             Text(line.detail)
                                 .font(.system(size: 14, design: .monospaced))
                                 .foregroundStyle(Theme.ink)
@@ -59,15 +69,19 @@ struct SelfTestView: View {
     }
 
     private var report: String {
-        (["Hyper-Learning AI self-test, \(AppVersion.label)"] + lines.map { line in
-            let mark = line.ok == nil ? "-" : (line.ok! ? "PASS" : "FAIL")
-            return "[\(mark)] \(line.title)\n\(line.detail)"
-        }).joined(separator: "\n\n")
+        var parts: [String] = ["Hyper-Learning AI self-test, \(AppVersion.label)"]
+        for line in lines {
+            let mark: String
+            if let ok = line.ok { mark = ok ? "PASS" : "FAIL" } else { mark = "-" }
+            parts.append("[\(mark)] \(line.title)\n\(line.detail)")
+        }
+        return parts.joined(separator: "\n\n")
     }
 
     @MainActor
     private func run() async {
         running = true
+        sawMissingModel = false
         lines = []
         #if targetEnvironment(simulator)
         let where_ = "Simulator"
@@ -80,24 +94,21 @@ struct SelfTestView: View {
         """))
 
         #if canImport(FoundationModels)
-        let model = SystemLanguageModel.default
-        let langs = model.supportedLanguages.map { $0.maxIdentifier }.sorted()
-        lines.append(Line(title: "Model availability", ok: model.isAvailable, detail: """
-        \(String(describing: model.availability))
-        Current language: \(Locale.current.language.maxIdentifier)
-        Supported languages (\(langs.count)): \(langs.prefix(12).joined(separator: ", "))
-        """))
+        let availability = SystemLanguageModel.default.availability
+        var isOn = false
+        if case .available = availability { isOn = true }
+        lines.append(Line(title: "Model availability", ok: isOn, detail: String(describing: availability)))
 
         await probe("1. Tiny prompt, default model",
-                    model: .default,
-                    instructions: nil,
+                    model: SystemLanguageModel.default,
+                    instructions: "Follow the request exactly.",
                     prompt: "Reply with the single word: ready")
         await probe("2. Tiny prompt, permissive guardrails",
                     model: SystemLanguageModel(guardrails: .permissiveContentTransformations),
-                    instructions: nil,
+                    instructions: "Follow the request exactly.",
                     prompt: "Reply with the single word: ready")
         await probe("3. Rewrite one lens question for a passage",
-                    model: .default,
+                    model: SystemLanguageModel.default,
                     instructions: """
                     You rewrite a reflection question so it refers to the passage given. \
                     Keep the question's intent and keep it about the reader's own feelings and experience. \
@@ -109,6 +120,13 @@ struct SelfTestView: View {
                     Passage: A manager holds an exit interview with an employee who is leaving after a hard year. \
                     The employee says the team stopped listening and that feedback only flowed one way.
                     """)
+        if sawMissingModel {
+            lines.append(Line(title: "What this means", ok: nil, detail: """
+            The model files aren't on this Mac. The Simulator uses the Mac's own Apple Intelligence model.
+            On the Mac: System Settings → Apple Intelligence & Siri → turn on Apple Intelligence.
+            Wait until it says it's ready (the download can take a while), then quit the Simulator and press ⌘R again.
+            """))
+        }
         #else
         lines.append(Line(title: "Foundation Models", ok: false, detail: "Not in this SDK build."))
         #endif
@@ -117,22 +135,22 @@ struct SelfTestView: View {
 
     #if canImport(FoundationModels)
     @MainActor
-    private func probe(_ title: String, model: SystemLanguageModel, instructions: String?, prompt: String) async {
+    private func probe(_ title: String, model: SystemLanguageModel, instructions: String, prompt: String) async {
         let start = Date()
         do {
-            let session = instructions.map { LanguageModelSession(model: model, instructions: $0) }
-                ?? LanguageModelSession(model: model)
+            let session = LanguageModelSession(model: model, instructions: instructions)
             let out = try await session.respond(to: prompt).content
             let secs = String(format: "%.1f", Date().timeIntervalSince(start))
             lines.append(Line(title: title, ok: true, detail: "(\(secs) s) \(out)"))
         } catch {
+            if AITasks.missingModelFiles(error) { sawMissingModel = true }
             lines.append(Line(title: title, ok: false, detail: Self.describe(error)))
         }
     }
 
     static func describe(_ error: Error) -> String {
         let ns = error as NSError
-        var parts = [
+        var parts: [String] = [
             "type: \(type(of: error))",
             "case: \(String(reflecting: error))",
             "domain/code: \(ns.domain) \(ns.code)"
