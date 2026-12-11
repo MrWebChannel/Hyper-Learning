@@ -81,6 +81,7 @@ final class Workspace {
 
     func log(_ type: String, _ detail: String) {
         guard let context else { return }
+        try? context.save()      // save the change first, then log it
         EventLog.append(type, detail: detail, bookId: bookId, in: context)
     }
 

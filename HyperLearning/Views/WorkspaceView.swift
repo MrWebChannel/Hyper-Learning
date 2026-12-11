@@ -79,6 +79,7 @@ struct WorkspaceView: View {
         }
         .onAppear {
             ws.context = context
+            EventLog.prime(context)
             if ws.document == nil {
                 ws.document = PDFStore.document(for: book)
                 ws.currentPage = max(1, book.lastPage)
@@ -264,14 +265,13 @@ struct NewCardSheet: View {
 struct EventLogSheet: View {
     let bookId: String
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var context
     @Query(sort: \EventRecord.seq, order: .reverse) private var events: [EventRecord]
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    if let broken = EventLog.verify(in: context) {
+                    if let broken = EventLog.verify(events) {
                         Label("Chain broken at event \(broken)", systemImage: "exclamationmark.triangle")
                             .foregroundStyle(.red)
                     } else {

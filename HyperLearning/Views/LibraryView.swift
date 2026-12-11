@@ -40,6 +40,7 @@ struct LibraryView: View {
                 .padding(32)
             }
             .navigationTitle("Library")
+            .onAppear { EventLog.prime(context) }
             .navigationDestination(for: String.self) { id in
                 if let book = books.first(where: { $0.id == id }) {
                     WorkspaceView(book: book)

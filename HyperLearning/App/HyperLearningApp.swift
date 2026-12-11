@@ -3,10 +3,29 @@ import SwiftData
 
 @main
 struct HyperLearningApp: App {
+    let container: ModelContainer = HyperLearningApp.makeContainer()
+
     var body: some Scene {
         WindowGroup {
             LibraryView()
         }
-        .modelContainer(for: [BookRecord.self, CardRecord.self, ArrowRecord.self, EventRecord.self])
+        .modelContainer(container)
+    }
+
+    /// Opens the store. If an older test build left a store this version can't open,
+    /// it starts a fresh store instead of crashing (fine while there is no real learner data yet).
+    static func makeContainer() -> ModelContainer {
+        let schema = Schema([BookRecord.self, CardRecord.self, ArrowRecord.self, EventRecord.self])
+        let config = ModelConfiguration("HyperLearning", schema: schema)
+        if let c = try? ModelContainer(for: schema, configurations: [config]) { return c }
+        let base = config.url
+        for suffix in ["", "-shm", "-wal"] {
+            try? FileManager.default.removeItem(at: URL(fileURLWithPath: base.path + suffix))
+        }
+        do {
+            return try ModelContainer(for: schema, configurations: [config])
+        } catch {
+            fatalError("Could not open the SwiftData store: \(error)")
+        }
     }
 }

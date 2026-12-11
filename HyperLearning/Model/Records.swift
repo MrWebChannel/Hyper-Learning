@@ -101,6 +101,7 @@ final class ArrowRecord {
 }
 
 /// Append-only, hash-chained log (spec: "Event log").
+/// Note: never name a SwiftData property `hash` or `description`: they clash with NSObject in the store and crash.
 @Model
 final class EventRecord {
     var seq: Int
@@ -109,16 +110,16 @@ final class EventRecord {
     var detail: String
     var at: Date
     var prevHash: String
-    var hash: String
+    var chainHash: String
 
-    init(seq: Int, bookId: String, type: String, detail: String, at: Date, prevHash: String, hash: String) {
+    init(seq: Int, bookId: String, type: String, detail: String, at: Date, prevHash: String, chainHash: String) {
         self.seq = seq
         self.bookId = bookId
         self.type = type
         self.detail = detail
         self.at = at
         self.prevHash = prevHash
-        self.hash = hash
+        self.chainHash = chainHash
     }
 }
 
