@@ -226,9 +226,16 @@ struct LensPanel: View {
                 }
                 .buttonStyle(.plain)
             }
-            Label(statusText, systemImage: statusIcon)
-                .font(.system(size: 12))
-                .foregroundStyle(statusColor)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Label(statusText, systemImage: statusIcon)
+                    .font(.system(size: 12))
+                    .foregroundStyle(statusColor)
+                if case .failed = ws.slotStatus {
+                    Button("Try again") { ws.retrySlot() }
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(Theme.teal)
+                }
+            }
         }
     }
 
@@ -240,7 +247,7 @@ struct LensPanel: View {
         case .filled: return "Blank filled from p. \(ws.slotPage) by on-device AI."
         case .modelOff: return "Apple Intelligence is off, so the blank stays general. The quote still comes from the page."
         case .notFound: return "Nothing on p. \(ws.currentPage) fits this blank, so it stays general."
-        case .failed(let why): return "On-device AI couldn't fill the blank (\(why.prefix(80)))."
+        case .failed(let why): return "The blank stays general because \(why). The quote above is from the page."
         }
     }
 
@@ -256,7 +263,7 @@ struct LensPanel: View {
     private var statusColor: Color {
         switch ws.slotStatus {
         case .filled: return Theme.teal
-        case .modelOff, .failed: return Theme.coral
+        case .modelOff: return Theme.coral
         default: return Theme.muted
         }
     }

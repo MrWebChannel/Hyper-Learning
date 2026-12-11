@@ -87,24 +87,28 @@ final class AITasks {
     }
 
     func fillSlot(_ kind: SlotKind, passage: String) async -> SlotResult {
-        let text = String(passage.prefix(3000))
+        let text = String(passage.prefix(1200))
         guard isAvailable else { return .failed("Apple Intelligence is off") }
-        guard text.count > 120 else { return .notFound }
+        guard text.count > 80 else { return .notFound }
         #if canImport(FoundationModels)
-        let instructions = """
-        You read a passage and name one thing in it, as a short noun phrase of 3 to 12 words, \
-        using the passage's own terms. Write it so it fits after a preposition, for example \
-        "a team waiting months for a budget decision". Reply with the phrase only, \
-        no quotes and no full stop. If the passage doesn't contain one, reply NONE.
-        """
-        let prompt = "Name \(kind.ask).\n\nPassage:\n\(text)"
-        var out: String
-        do {
-            let session = LanguageModelSession(instructions: instructions)
-            out = try await session.respond(to: prompt).content
-        } catch {
-            return .failed(String(describing: error))
+        let instructions = "Extract one short noun phrase (3 to 12 words) from the passage, using its own words. Reply with the phrase only, or NONE."
+        let prompt = "Phrase naming \(kind.ask):\n\n\(text)"
+        var out = ""
+        var lastError: Error?
+        // Try the permissive guardrails meant for working with the user's own text first, then the default model once more.
+        for attempt in 0..<2 {
+            do {
+                let model = attempt == 0 ? SystemLanguageModel(guardrails: .permissiveContentTransformations) : SystemLanguageModel.default
+                let session = LanguageModelSession(model: model, instructions: instructions)
+                out = try await session.respond(to: prompt).content
+                lastError = nil
+                break
+            } catch {
+                lastError = error
+                try? await Task.sleep(for: .seconds(1))
+            }
         }
+        if let lastError { return .failed(Self.friendly(lastError)) }
         out = out.trimmingCharacters(in: CharacterSet(charactersIn: " \"'.“”\n*"))
         if let firstLine = out.components(separatedBy: .newlines).first { out = firstLine }
         for lead in ["Phrase: ", "The phrase is ", "Answer: "] where out.hasPrefix(lead) { out = String(out.dropFirst(lead.count)) }
@@ -119,6 +123,17 @@ final class AITasks {
         #else
         return .failed("Foundation Models isn't in this SDK")
         #endif
+    }
+
+    /// A plain-language reason for a model error, never the raw error text.
+    static func friendly(_ error: Error) -> String {
+        let d = String(describing: error).lowercased()
+        if d.contains("guardrail") { return "the model's safety filter declined this passage" }
+        if d.contains("context") { return "the passage was too long for the model" }
+        if d.contains("asset") || d.contains("download") { return "the model is still downloading" }
+        if d.contains("rate") || d.contains("concurrent") { return "the model was busy" }
+        if d.contains("locale") || d.contains("language") { return "the model doesn't support this language" }
+        return "the on-device model didn't answer this time"
     }
 
     /// matchAskToCard: which card is the learner's question about?
