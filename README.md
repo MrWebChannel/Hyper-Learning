@@ -15,15 +15,7 @@ First playable slice (v0.1): open a PDF beside your graph, use the five lenses a
 You need a Mac with **Xcode 26** (free on the Mac App Store). Steps:
 
 1. **Install the iPad simulator, once.** Open Xcode. If it asks to install components, say yes. Then go to **Xcode → Settings… → Components** and make sure **iOS 26** (it covers iPadOS) shows as installed; if it shows **Get**, click it and wait.
-2. **Get the code.** Open **Terminal** and paste:
-   ```
-   cd ~/Developer 2>/dev/null || cd ~
-   git clone https://github.com/mrwebchannel/hyper-learning.git
-   cd hyper-learning
-   git checkout claude/project-thread-dwsgbx
-   open HyperLearning.xcodeproj
-   ```
-   (After the pull request is merged you can skip the `git checkout` line. If git asks you to sign in, use your GitHub account, since the repo is private.)
+2. **Get the code (first time only).** In Xcode choose **Integrate → Clone…** (or **Clone Git Repository…** on the welcome window), pick **mrwebchannel/hyper-learning** (or paste `https://github.com/mrwebchannel/hyper-learning.git`), click **Clone**, choose where to save it, and open **HyperLearning.xcodeproj** when it asks. After that, whenever a pull request is merged, choose **Integrate → Pull…** in Xcode to get the new code.
 3. **Pick an iPad.** At the top of the Xcode window, in the middle, you'll see **HyperLearning ›** followed by a device name. Click the device name and choose an iPad under **iOS Simulators**, for example **iPad Air 11-inch (M3)** or **iPad Pro 13-inch (M4)**.
 4. **Run.** Press **⌘R** (or the ▶ button at the top left). The first build takes a minute or two. The Simulator opens and the app launches.
 5. **Turn it sideways.** In the Simulator press **⌘→** (Device → Rotate Right). The app is designed for landscape.

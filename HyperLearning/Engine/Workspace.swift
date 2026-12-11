@@ -224,7 +224,7 @@ final class Workspace {
         if case .deadEnd(let id) = walk.outcome {
             let name = g.name(id)
             let template = "When \(name) changes, what changes next, and which page tells you so?"
-            await raise(Break(kind: .deadEnd, cardIds: [id], page: 0, question: template),
+            await raiseBreak(Break(kind: .deadEnd, cardIds: [id], page: 0, question: template),
                         situation: "Nova followed the learner's arrows and got stuck at the card '\(name)', which has no arrows out of it.")
         } else {
             await checkFeelingGaps(in: g)
@@ -293,7 +293,7 @@ final class Workspace {
         if v == .disagrees {
             let names = pc.cardIds.map { g.name($0) }
             let template = "Which arrow would you change so your graph tells the same story as page \(pc.hit?.page ?? currentPage)?"
-            await raise(Break(kind: .bookDisagrees, cardIds: pc.cardIds, page: pc.hit?.page ?? 0, question: template),
+            await raiseBreak(Break(kind: .bookDisagrees, cardIds: pc.cardIds, page: pc.hit?.page ?? 0, question: template),
                         situation: "The learner's graph predicted changes in \(names.joined(separator: ", ")), and the learner judged that the page disagrees.")
         } else {
             await checkFeelingGaps(in: g)
@@ -310,7 +310,7 @@ final class Workspace {
             let template = felt
                 ? "The arrow from \(g.name(a.from)) to \(g.name(a.to)) feels \(a.intensity.label.lowercased()) \(feeling.label.lowercased()) to you, but you rated its evidence \(a.strength.label.lowercased()): what is the feeling responding to?"
                 : "You rated the arrow from \(g.name(a.from)) to \(g.name(a.to)) \(a.strength.label.lowercased()), yet it barely stirs any feeling: why might it matter less to you than the evidence says?"
-            await raise(Break(kind: .feelingGap, cardIds: [a.from, a.to], page: a.page, question: template),
+            await raiseBreak(Break(kind: .feelingGap, cardIds: [a.from, a.to], page: a.page, question: template),
                         situation: "One arrow's evidence strength and its felt intensity are far apart.")
         } else {
             step = .build
@@ -318,7 +318,7 @@ final class Workspace {
         }
     }
 
-    private func raise(_ b: Break, situation: String) async {
+    private func raiseBreak(_ b: Break, situation: String) async {
         var b = b
         b.question = await AITasks.shared.draftQuestion(template: b.question, situation: situation)
         currentBreak = b
