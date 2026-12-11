@@ -125,12 +125,8 @@ final class Workspace {
             return
         }
         // The page being read, plus the next one when this one is short (a title page).
-        var text = ""
-        var p = page
-        while p <= doc.pageCount && text.count < 900 {
-            text += PageFinder.cleanPage(doc.page(at: p - 1)?.string ?? "") + "\n"
-            p += 1
-        }
+        // A short passage around the quoted sentence (short prompts fail less often on device).
+        let text = PageFinder.passage(doc, around: quote?.text, page: quote?.page ?? page, maxChars: 900)
         slotStatus = .filling
         slotTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(0.6))      // wait until the learner stops scrolling
@@ -147,9 +143,14 @@ final class Workspace {
                 self.slotCache[key] = ""
                 self.slotStatus = .notFound
             case .failed(let why):
-                self.slotStatus = .failed(why)          // not cached: try again next time
+                self.slotStatus = .failed(why)          // not cached: "Try again" or the next page retries
             }
         }
+    }
+
+    func retrySlot() {
+        slotCache = slotCache.filter { !$0.key.hasPrefix("\(lens.id).\(promptIndex).") }
+        refreshSlot()
     }
 
     private func slotCues(_ kind: SlotKind) -> [String] {

@@ -107,6 +107,21 @@ enum PageFinder {
         return fallback.map { ($0.0, $0.1) }
     }
 
+    /// Up to `maxChars` of cleaned page text centred on a sentence (or the start of the page).
+    static func passage(_ doc: PDFDocument, around sentence: String?, page: Int, maxChars: Int) -> String {
+        guard page >= 1, page <= doc.pageCount else { return "" }
+        var text = cleanPage(doc.page(at: page - 1)?.string ?? "")
+        if text.count < 300, page < doc.pageCount {
+            text += " " + cleanPage(doc.page(at: page)?.string ?? "")
+        }
+        guard text.count > maxChars else { return text }
+        guard let sentence, let r = text.range(of: sentence) else { return String(text.prefix(maxChars)) }
+        let half = max(0, (maxChars - sentence.count) / 2)
+        let lo = text.index(r.lowerBound, offsetBy: -half, limitedBy: text.startIndex) ?? text.startIndex
+        let hi = text.index(r.upperBound, offsetBy: half, limitedBy: text.endIndex) ?? text.endIndex
+        return String(text[lo..<hi])
+    }
+
     static func snippet(_ text: String, keys: [String]) -> String {
         for k in keys {
             if let r = text.range(of: k, options: .caseInsensitive) {
