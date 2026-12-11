@@ -15,6 +15,19 @@ enum LensQuadrant {
     case internalCollective, externalCollective, internalIndividual, externalIndividual, center
 }
 
+extension FrameworkStep {
+    /// Cue words (stems) for picking a sentence from the page that speaks to this lens, without AI.
+    var cues: [String] {
+        switch id {
+        case "dervin": return ["feel", "stress", "situation", "job", "environment", "project", "gap", "motivat", "feedback", "difficult", "conflict", "frustrat", "pressure", "worry"]
+        case "weick": return ["team", "group", "manager", "boss", "colleague", "people", "collaborat", "focus", "ignore", "together", "member", "peer"]
+        case "russell": return ["success", "example", "signpost", "behavior", "progress", "evidence", "data", "sign", "measure", "result", "indicat", "outcome"]
+        case "klein": return ["stage", "step", "frame", "process", "first", "second", "third", "phase", "model", "reframe", "approach", "protocol"]
+        default: return ["cause", "effect", "system", "structur", "organization", "outside", "external", "politic", "restructur", "reorganiz", "market", "economic"]
+        }
+    }
+}
+
 struct FrameworkStep: Identifiable {
     let id: String
     let number: Int

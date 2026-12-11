@@ -74,9 +74,18 @@ final class Workspace {
     /// The phrase pulled from the PDF for the current question's slot, and its page.
     var slotPhrase: String?
     var slotPage = 0
-    var slotLoading = false
+    var slotStatus: SlotStatus = .idle
+    /// A sentence from the page that speaks to the current lens, picked without AI. Always shown.
+    var pageQuote: String?
+    var quotePage = 0
     @ObservationIgnored private var slotTask: Task<Void, Never>?
     @ObservationIgnored private var slotCache: [String: String] = [:]
+
+    enum SlotStatus: Equatable {
+        case idle, noBlank, filling, filled, modelOff, notFound, failed(String)
+    }
+
+    var slotLoading: Bool { slotStatus == .filling }
 
     func selectLens(_ i: Int) {
         lensIndex = i
@@ -94,36 +103,62 @@ final class Workspace {
         refreshSlot()
     }
 
-    /// Fills the current question's slot from the page being read (and the one before), on device.
-    /// Falls back to Kole's verbatim question when the model is off or unsure.
+    /// Ties the question to the PDF page being read: a quoted sentence for the lens (no AI),
+    /// and, for questions with a blank, a phrase from the page filled in by the on-device model.
     func refreshSlot() {
         slotTask?.cancel()
         slotPhrase = nil
-        slotLoading = false
-        guard let kind = promptItem.slot, promptItem.template != nil,
-              AITasks.shared.isAvailable, let doc = document else { return }
+        guard let doc = document else { slotStatus = .idle; return }
         let page = currentPage
+
+        let quote = PageFinder.keySentence(doc, from: page, cues: promptItem.slot.map { slotCues($0) } ?? lens.cues)
+        pageQuote = quote?.text
+        quotePage = quote?.page ?? 0
+
+        guard let kind = promptItem.slot, promptItem.template != nil else { slotStatus = .noBlank; return }
+        guard AITasks.shared.isAvailable else { slotStatus = .modelOff; return }
         let key = "\(lens.id).\(promptIndex).\(page)"
         if let cached = slotCache[key] {
             slotPhrase = cached.isEmpty ? nil : cached
             slotPage = page
+            slotStatus = cached.isEmpty ? .notFound : .filled
             return
         }
+        // The page being read, plus the next one when this one is short (a title page).
         var text = ""
-        for i in [page - 2, page - 1] where i >= 0 && i < doc.pageCount {
-            text += (doc.page(at: i)?.string ?? "") + "\n"
+        var p = page
+        while p <= doc.pageCount && text.count < 900 {
+            text += PageFinder.cleanPage(doc.page(at: p - 1)?.string ?? "") + "\n"
+            p += 1
         }
-        slotLoading = true
+        slotStatus = .filling
         slotTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(0.7))      // wait until the learner stops scrolling
+            try? await Task.sleep(for: .seconds(0.6))      // wait until the learner stops scrolling
             if Task.isCancelled { return }
-            let phrase = await AITasks.shared.fillSlot(kind, passage: text)
-            guard let self, !Task.isCancelled else { return }
-            self.slotCache[key] = phrase ?? ""
-            self.slotLoading = false
-            guard self.currentPage == page else { return }
-            self.slotPhrase = phrase
-            self.slotPage = page
+            let result = await AITasks.shared.fillSlot(kind, passage: text)
+            guard let self, !Task.isCancelled, self.currentPage == page else { return }
+            switch result {
+            case .phrase(let phrase):
+                self.slotCache[key] = phrase
+                self.slotPhrase = phrase
+                self.slotPage = page
+                self.slotStatus = .filled
+            case .notFound:
+                self.slotCache[key] = ""
+                self.slotStatus = .notFound
+            case .failed(let why):
+                self.slotStatus = .failed(why)          // not cached: try again next time
+            }
+        }
+    }
+
+    private func slotCues(_ kind: SlotKind) -> [String] {
+        switch kind {
+        case .situation: return framework.steps[0].cues
+        case .group: return framework.steps[1].cues
+        case .signposts: return framework.steps[2].cues
+        case .activity: return framework.steps[3].cues
+        case .outsideSystems: return framework.steps[4].cues
         }
     }
 
