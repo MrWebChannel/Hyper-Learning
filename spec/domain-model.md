@@ -15,13 +15,13 @@ Markers: **[MVP]** first build · **[v2]** / **[later]** modelled now, built lat
 
 **Knowledge graph.** Cards and arrows the learner makes. A **card** is a short idea in the learner's own words ("VP's anger", "team trust"). An **arrow** says one card **raises** or **lowers** another, with a strength (low, medium, high), the PDF page that backs it, and an optional Plutchik feeling. About 10–30 cards per chapter. **The learner always builds their own graph. There are never answer-key graphs.**
 
-**Nova.** A character whose whole brain is that graph. Nova answers only by following arrows. The AI only puts Nova's walk into words and voice. So when Nova is wrong, the graph is wrong, and fixing the graph is how the learner learns.
+**Zu-zu** (Sumerian for "to teach"; renamed from Nova on 2026-12-11, name kept in one constant, `Agent.name`). A character whose whole brain is that graph. Zu-zu answers only by following arrows. The AI only puts Zu-zu's walk into words and voice. So when Zu-zu is wrong, the graph is wrong, and fixing the graph is how the learner learns.
 
-**State machine.** The session rulebook: build, test Nova, find the break, ask ONE question, the learner repairs, reflect. The app moves from step to step by fixed rules, never because the AI decided to. Its main job is **stopping the AI from lecturing**: in each step the AI may do one small, named thing (word Nova's walk, draft one question, find a page), and nothing else.
+**State machine.** The session rulebook: build, test Zu-zu, find the break, ask ONE question, the learner repairs, reflect. The app moves from step to step by fixed rules, never because the AI decided to. Its main job is **stopping the AI from lecturing**: in each step the AI may do one small, named thing (word Zu-zu's walk, draft one question, find a page), and nothing else.
 
-**Simulation ("What happens if?").** The learner picks a card and presses Play. A pulse travels along the arrows, and each card fills or drains like a meter, one beat at a time, while Nova narrates ("the VP's anger rises, so team trust drains, so…"). Then the PDF is compared: the app shows the page that speaks to the outcome ("p.42 says calm assertion earns respect"). The learner sees where the graph's prediction was wrong, Nova asks one question, the learner adds or fixes an arrow, and runs it again. **Why it teaches:** prediction error (the graph said one thing, the book says another) plus a causal model the learner can see and fix.
+**Simulation ("What happens if?").** The learner picks a card and presses Play. A pulse travels along the arrows, and each card fills or drains like a meter, one beat at a time, while Zu-zu narrates ("the VP's anger rises, so team trust drains, so…"). Then the PDF is compared: the app shows the page that speaks to the outcome ("p.42 says calm assertion earns respect"). The learner sees where the graph's prediction was wrong, Zu-zu asks one question, the learner adds or fixes an arrow, and runs it again. **Why it teaches:** prediction error (the graph said one thing, the book says another) plus a causal model the learner can see and fix.
 
-**Scenario ("What would you do?").** A story problem set in the PDF's domain. Example, a book on industrial psychology: "You're in an office and the VP is yelling at you. Ask Nova what to do." Nova acts using only the graph, which tests whether the learner's understanding transfers to a new situation and what values it carries. A scenario can lead straight into a simulation of what happens next.
+**Scenario ("What would you do?").** A story problem set in the PDF's domain. Example, a book on industrial psychology: "You're in an office and the VP is yelling at you. Ask Zu-zu what to do." Zu-zu acts using only the graph, which tests whether the learner's understanding transfers to a new situation and what values it carries. A scenario can lead straight into a simulation of what happens next.
 
 **Framework.** A set of prompts for making sense of a text in light of your own situation. Kole's Empathic Sense Making (five lenses: Dervin, Weick, Russell, Klein, Snowden/Ackoff) is the first, built-in framework. Frameworks help the learner build a graph; scenarios test it. Both can be shared, and neither carries answers.
 
@@ -33,7 +33,7 @@ Markers: **[MVP]** first build · **[v2]** / **[later]** modelled now, built lat
 2. **AI proposes, the learner authorizes.** The AI runs only bounded tasks. Every result that would change the learner's data is a `Proposal` until the learner accepts, edits or rejects it.
 3. **App logic decides; the AI never drives.** Every step is a transition in the state machine. The AI fills one slot inside a step; it never picks the next step.
 4. **No answer keys.** The app never builds or stores a "correct" graph from the PDF. When a page is needed, the app searches the PDF for passages on the cards in question and shows the page; the learner judges what it means.
-5. **Every inference keeps provenance.** Each card, arrow, question, break and proposal points back to a PDF page, a learner utterance, a Nova walk, or an engine rule.
+5. **Every inference keeps provenance.** Each card, arrow, question, break and proposal points back to a PDF page, a learner utterance, a Zu-zu walk, or an engine rule.
 6. **Nothing is overwritten.** Every change is an `Event` in a hash-chained, append-only log, as in Avalon.
 7. **On the device.** MVP AI runs only on the phone (Apple Foundation Models). The learner's graphs, self graph, recordings and telemetry never leave the device unless the learner shares something on purpose (Scaling, later).
 8. **Sense-making, not facts.** No fact-based multiple choice. Every book graph is joined to the self graph by bridges.
@@ -50,15 +50,15 @@ Alongside: one **SelfGraph** per learner; **Frameworks** (how to make sense) and
 | Room | Holds | Serves |
 |---|---|---|
 | Library **[MVP]** | Book covers, turntable, PDF import | Sense-Making |
-| Graphs **[MVP]** | One graph at a time, or linked graphs; Nova; Play (simulation) | Sense-Making, Simulations, Scenarios |
+| Graphs **[MVP]** | One graph at a time, or linked graphs; Zu-zu; Play (simulation) | Sense-Making, Simulations, Scenarios |
 | Self matrix **[MVP: values] [v2: full]** | Values, foundations, interests, beliefs, Plutchik tags | Sense-Making (bridges) |
 | Media room **[later]** | Canned intro and how-to videos, scripts, teleprompter, learner takes, shared videos and comments | Scripting, Stand & Deliver, Scaling |
 
 | S | The learner… | Main objects | Scope |
 |---|---|---|---|
-| 1. Sense-Making | Imports a PDF, works through a framework's prompts (the five lenses first), builds the graph, bridges it to the self, tests Nova | Book, Framework, Graph, Bridge, NovaWalk, Break | **[MVP]** |
+| 1. Sense-Making | Imports a PDF, works through a framework's prompts (the five lenses first), builds the graph, bridges it to the self, tests Zu-zu | Book, Framework, Graph, Bridge, ZuzuWalk, Break | **[MVP]** |
 | 2. Scripting | Turns a path through the graph into a paragraph, essay or bullets, then into a script with prompts | Path, Script, Prompt | [v2] |
-| 3. Scenarios | "What would you do?": puts Nova in a story problem and judges how it acts | Scenario, ScenarioRun | [v2] (Q-14: MVP?) |
+| 3. Scenarios | "What would you do?": puts Zu-zu in a story problem and judges how it acts | Scenario, ScenarioRun | [v2] (Q-14: MVP?) |
 | 4. Simulations | "What happens if?": presses Play on a card, watches the pulse, compares with the PDF, repairs | SimulationRun | **[MVP]** |
 | 5. Stand & Deliver | Records video answers to the script's prompts on a teleprompter | Take | [v2] |
 | 6. Scaling | Shares and comments on videos; shares frameworks and scenarios others can use to build and test their own graphs | SharedItem, Comment | [later] |
@@ -75,7 +75,7 @@ Decided 2026-12-11: both, for different parts of the app.
 
 **Is SwiftData robust enough for these graphs?** Yes, at this size, if it is used flat. A graph is about 10–30 cards per chapter, so a few hundred cards and arrows per book and a few thousand across a library. That is small for SQLite, which SwiftData sits on. The rules that keep it robust:
 - **Flat records.** `Card` and `Arrow` are separate records; an arrow stores `fromCardId` and `toCardId` as plain ids, not SwiftData relationships. That avoids SwiftData's weak spots (cascades and deep relationship graphs) and makes export simple.
-- **Walk in memory.** When a session opens, the app loads one book's cards and arrows into plain Swift structs. Nova's walks and the simulation run there, in microseconds, and never touch the store mid-run.
+- **Walk in memory.** When a session opens, the app loads one book's cards and arrows into plain Swift structs. Zu-zu's walks and the simulation run there, in microseconds, and never touch the store mid-run.
 - **Writes are events.** Each change appends an `Event` and updates the record in the same save.
 - **Fallback:** if SwiftData's migrations or performance fight us, the same flat tables move to GRDB (SQLite) without changing the model.
 
@@ -88,7 +88,7 @@ Decided 2026-12-11: both, for different parts of the app.
 | `Model` | Every type in this file as plain structs; sample data; no I/O |
 | `Store` | SwiftData records (flat), load and save, the event log |
 | `Content` | YAML frameworks and scenarios (Yams), signing and import |
-| `Engine` | The session rulebook, Nova's walker, the break finder, the simulation runner, the gap detector, the crystallizer, review scheduling, calibration |
+| `Engine` | The session rulebook, Zu-zu's walker, the break finder, the simulation runner, the gap detector, the crystallizer, review scheduling, calibration |
 | `AITasks` | The bounded on-device AI calls; each returns words or a `Proposal`, never a state change |
 | `PDF` | PDFKit import, page text, passage search |
 
@@ -102,7 +102,7 @@ Swift-flavored pseudocode. Model types are plain `Codable, Identifiable, Hashabl
 enum Source {
     case page(PageAnchor)                  // a PDF passage
     case utterance(UtteranceRef)           // something the learner said or typed
-    case novaWalk(id: String, beat: Int)   // found while Nova walked the graph
+    case novaWalk(id: String, beat: Int)   // found while Zu-zu walked the graph
     case rule(engine: String, rule: String)
     case aiTask(AITaskKind, proposalId: String)   // proposed by AI, then accepted
     case learner                           // made by hand
@@ -175,7 +175,7 @@ The **lens map** is a 2×2: Internal ↔ External across, Individual (bottom) �
 
 **Questions pull from the PDF (slots).** Some questions have a slot, written in the template as `{}`: "How do you feel about the (situation)" becomes "How do you feel about {}?". While the learner reads, the on-device model fills the slot with a short phrase from the current page in the text's own words (the situation, the group or players, a signpost, an activity with stages, an outside system). For the 5-E paper that might be "being caught between two bosses with competing goals". Rules: Kole's wording around the slot stays; the app shows the page the phrase came from; the phrase must be grounded (most of its words appear on the page) or it is dropped; if the model is off or unsure, the verbatim question is shown. A slot is only a phrase pulled from the text, never an answer (I-7). AI task: `fillSlot`.
 
-**Voice.** The learner can answer by voice: a hold-to-talk mic on card, note, answer, reflection and Ask Nova fields uses Apple's on-device speech recognizer (never a server, I-9), and the transcript stays editable before Add.
+**Voice.** The learner can answer by voice: a hold-to-talk mic on card, note, answer, reflection and Ask Zu-zu fields uses Apple's on-device speech recognizer (never a server, I-9), and the transcript stays editable before Add.
 
 ```yaml
 # frameworks/empathic-sense-making.yaml (sketch)
@@ -232,17 +232,17 @@ enum Plutchik { case joy, trust, fear, surprise, sadness, disgust, anger, antici
 enum Intensity { case mild, basic, intense }   // the wheel's three rings: 0.33, 0.66, 1.0 (guess)
 ```
 
-v0.1 also had "is a", "part of" and "example of" links. v0.2 keeps only raises and lowers, so every arrow means something Nova and the simulation can use (Q-15 if the others are missed).
+v0.1 also had "is a", "part of" and "example of" links. v0.2 keeps only raises and lowers, so every arrow means something Zu-zu and the simulation can use (Q-15 if the others are missed).
 
 **Two weights, one gap.** Each arrow carries how strong the evidence says it is (strength) and how strongly it is felt (the Plutchik intensity). A big difference between the two is a Socratic trigger: "This feels huge to you, but how strong is the evidence?" (Gap detector.)
 
-**Fluid and crystal.** A new arrow is **fluid**: a hunch, drawn dashed and glowing, used only when the learner plays in fluid mode. An arrow becomes **crystal** (solid double line, used in both modes) once it has a backing page, two successful spaced recalls and has survived a Nova test the learner kept (board rule).
+**Fluid and crystal.** A new arrow is **fluid**: a hunch, drawn dashed and glowing, used only when the learner plays in fluid mode. An arrow becomes **crystal** (solid double line, used in both modes) once it has a backing page, two successful spaced recalls and has survived a Zu-zu test the learner kept (board rule).
 
 ```swift
 enum ArrowState { case fluid, crystal, retired }
 struct CrystalEvidence {
-    var page: PageAnchor?; var recalls: [Date]; var survivedNova: Bool
-    var isEarned: Bool { page != nil && recalls.count >= 2 && survivedNova }
+    var page: PageAnchor?; var recalls: [Date]; var survivedZu-zu: Bool
+    var isEarned: Bool { page != nil && recalls.count >= 2 && survivedZu-zu }
 }
 ```
 
@@ -280,30 +280,30 @@ struct PersonalMeaningModel {
 }
 ```
 
-### Nova
+### Zu-zu
 
 ```swift
-/// Nova's brain is the graph. These are the only rules it has.  [MVP]
-struct Nova { var graphIds: [String]; var voice: VoiceSettings }
+/// Zu-zu's brain is the graph. These are the only rules it has.  [MVP]
+struct Zuzu { var graphIds: [String]; var voice: VoiceSettings }
 
-/// One time Nova answers something by walking arrows.
-struct NovaWalk {
+/// One time Zu-zu answers something by walking arrows.
+struct ZuzuWalk {
     var id: String
     var ask: UtteranceRef                  // the learner's question, or a scenario's prompt
     var startCardId: String                // the card the ask maps to (learner confirms if unsure)
-    var beats: [Beat]                      // the arrows Nova followed, in order
+    var beats: [Beat]                      // the arrows Zu-zu followed, in order
     var spoken: String                     // the AI's wording of the beats; adds no ideas (I-3)
     var outcome: WalkOutcome               // answered, hitBreak, noStartCard
 }
 struct Beat { var arrowId: String; var from: String; var to: String; var effect: Effect }
 ```
 
-How Nova answers: the ask is matched to a card (the AI may suggest which; the learner taps to confirm). The engine follows arrows out of that card, strongest first, up to 4 beats (guess). The AI turns the beats into one or two spoken sentences and may not add any idea that is not a card on the walk.
+How Zu-zu answers: the ask is matched to a card (the AI may suggest which; the learner taps to confirm). The engine follows arrows out of that card, strongest first, up to 4 beats (guess). The AI turns the beats into one or two spoken sentences and may not add any idea that is not a card on the walk.
 
 ### Breaks (where the graph fails)
 
 ```swift
-/// Where Nova or a simulation got stuck or contradicted the book.  [MVP]
+/// Where Zu-zu or a simulation got stuck or contradicted the book.  [MVP]
 struct Break {
     var id: String
     var kind: BreakKind
@@ -332,7 +332,7 @@ struct SimulationRun {
     var mode: SimMode                      // fluid (all arrows) or crystal (crystal arrows only)
     var prediction: [String: Effect]?      // optional: what the learner expects to rise or drain, before Play
     var beats: [[String: Double]]          // every card's meter at each beat; up to 10 beats
-    var narration: [String]                // Nova's line per beat (AI wording of the numbers)
+    var narration: [String]                // Zu-zu's line per beat (AI wording of the numbers)
     var ending: SimEnding                  // settles, swings, runsAway
     var pageCheck: PageCheck?              // the page shown after the run and the learner's verdict
 }
@@ -340,7 +340,7 @@ enum SimEnding { case settles(beat: Int), swings(period: Int), runsAway(cardIds:
 struct PageCheck { var page: PageAnchor; var verdict: Verdict /* agrees, disagrees, notCovered */ }
 ```
 
-**What the learner experiences:** pick a card ("VP yells"), choose raise, optionally guess which cards will rise or drain, press Play. Beat by beat a pulse runs along the arrows and each card's meter fills or drains; Nova narrates each beat. The run ends one of three ways, shown in words: it **settles** (things calm down), it **swings** (back and forth, a loop), or it **runs away** (something maxes out). The app then shows the page that best matches the outcome cards; the learner says whether the book agrees. A disagreement becomes a Break, Nova asks one question, the learner fixes an arrow and plays again.
+**What the learner experiences:** pick a card ("VP yells"), choose raise, optionally guess which cards will rise or drain, press Play. Beat by beat a pulse runs along the arrows and each card's meter fills or drains; Zu-zu narrates each beat. The run ends one of three ways, shown in words: it **settles** (things calm down), it **swings** (back and forth, a loop), or it **runs away** (something maxes out). The app then shows the page that best matches the outcome cards; the learner says whether the book agrees. A disagreement becomes a Break, Zu-zu asks one question, the learner fixes an arrow and plays again.
 
 **Under the hood:** a fuzzy cognitive map. Each beat, every card's meter becomes `squash(own + Σ incoming meter × arrow weight)`, where an arrow's weight is its strength value, negative for "lowers"; the start card stays pushed. Settles = nothing moved more than 0.01; swings = a pattern repeats; runs away = a card stays pinned at full or empty for 3 beats (guess). Feelings do not change the run; they feed the gap detector (Q-11).
 
@@ -352,7 +352,7 @@ struct Scenario {
     var title: String
     var domain: String                     // "industrial psychology"
     var story: String                      // 2-4 sentences, spoken
-    var ask: String                        // "Ask Nova what to do."
+    var ask: String                        // "Ask Zu-zu what to do."
     var forFrameworks: [String]            // frameworks whose graphs it is meant to test (optional)
     var author: String; var version: Int; var signature: String?
     // No answers, no expected graph, no correct move (I-7).
@@ -360,15 +360,15 @@ struct Scenario {
 
 struct ScenarioRun {
     var id: String; var scenarioId: String; var graphIds: [String]
-    var walk: String                       // NovaWalk id: what Nova would do, using only the graph
+    var walk: String                       // ZuzuWalk id: what Zu-zu would do, using only the graph
     var learnerJudgment: Judgment          // wouldDo, wouldNot, unsure
     var valuesTouched: [String]            // bridges or self cards the walk crossed
     var reflection: UtteranceRef?          // "why would or wouldn't you?"
-    var followOnRunId: String?             // "what happens next?": a SimulationRun from Nova's move
+    var followOnRunId: String?             // "what happens next?": a SimulationRun from Zu-zu's move
 }
 ```
 
-**What the learner experiences:** Nova hears the story and answers from the graph ("I'd stay calm and ask what outcome the VP needs, because calm raises respect"). If Nova has no card for the situation, it says so: that is a dead end and a sign the graph doesn't transfer yet. The learner says whether they would do it and why (the values check), then can press "What happens next?" to run a simulation from Nova's move.
+**What the learner experiences:** Zu-zu hears the story and answers from the graph ("I'd stay calm and ask what outcome the VP needs, because calm raises respect"). If Zu-zu has no card for the situation, it says so: that is a dead end and a sign the graph doesn't transfer yet. The learner says whether they would do it and why (the values check), then can press "What happens next?" to run a simulation from Zu-zu's move.
 
 ```yaml
 # scenarios/yelling-vp.yaml (sketch)
@@ -376,7 +376,7 @@ id: sc.yelling-vp
 title: The yelling VP
 domain: industrial psychology
 story: "You're presenting results. The VP cuts you off and starts yelling that the numbers are wrong."
-ask: "Ask Nova what to do."
+ask: "Ask Zu-zu what to do."
 forFrameworks: [fw.empathic-sense-making]
 ```
 
@@ -414,7 +414,7 @@ Sharing needs a server. The likely shape is one small Supabase project used as a
 ### Review, calibration, sessions
 
 ```swift
-struct ReviewItem { var id: String; var arrowId: String; var dueAt: Date; var interval: TimeInterval; var history: [ReviewResult] }   // re-teach Nova one arrow just before it's forgotten
+struct ReviewItem { var id: String; var arrowId: String; var dueAt: Date; var interval: TimeInterval; var history: [ReviewResult] }   // re-teach Zu-zu one arrow just before it's forgotten
 struct Calibration { var sessionId: String; var before: Int /* 1-5 */; var after: Int?; var walksWithoutBreak: Double }
 struct Session { var id: String; var bookId: String; var frameworkId: String; var step: SessionStep; var startedAt: Date }
 struct Journey { var bookId: String; var stages: [SixS: StageProgress] }
@@ -434,7 +434,7 @@ struct Proposal {                                             // [MVP]
 enum AITaskKind {
     case suggestCards        // from a passage the learner is reading: candidate cards to accept or not
     case matchAskToCard      // which card a spoken question is about
-    case wordWalk            // turn beats into Nova's spoken sentences (no new ideas)
+    case wordWalk            // turn beats into Zu-zu's spoken sentences (no new ideas)
     case draftQuestion       // ONE open question for a break
     case findPage            // rank passages for a set of cards
     case fillSlot            // a short phrase from the current page for a lens question's slot
@@ -449,17 +449,17 @@ As in Avalon: immutable, hash-chained, `verify()` returns the first broken event
 ## The session rulebook (state machine) **[MVP]**
 
 ```
-build → testNova → findBreak → ask → repair → testNova … → reflect → done
+build → testZu-zu → findBreak → ask → repair → testZu-zu … → reflect → done
                        └── no break and time is up ──────→ reflect
 ```
 
 | Step | The learner | The app | The AI may only | Next |
 |---|---|---|---|---|
-| `build` | Works through a framework prompt; reads; makes cards and arrows; sets strength, page, feeling; adds a bridge. Gives a 1–5 confidence first. | Shows one prompt at a time; shows AI card suggestions as Proposals | `suggestCards` from the passage on screen | "Ready to test" with ≥ 3 cards and ≥ 2 arrows → `testNova` |
-| `testNova` | Asks Nova a question, presses Play on a card, or (v2) gives Nova a scenario | Walks or runs the graph; shows the beats | `matchAskToCard`, `wordWalk` | Always → `findBreak` |
+| `build` | Works through a framework prompt; reads; makes cards and arrows; sets strength, page, feeling; adds a bridge. Gives a 1–5 confidence first. | Shows one prompt at a time; shows AI card suggestions as Proposals | `suggestCards` from the passage on screen | "Ready to test" with ≥ 3 cards and ≥ 2 arrows → `testZu-zu` |
+| `testZu-zu` | Asks Zu-zu a question, presses Play on a card, or (v2) gives Zu-zu a scenario | Walks or runs the graph; shows the beats | `matchAskToCard`, `wordWalk` | Always → `findBreak` |
 | `findBreak` | Reads the page the app found; says agrees, disagrees or not covered | Looks for a dead end, the learner's "disagrees", a feeling gap, a missing bridge | `findPage` | A break → `ask`; none and time left → `build`; none and time up → `reflect` |
 | `ask` | Answers ONE question by voice, or says "I don't know yet" | Picks the single most important break (dead end, then disagreement, then gap, then bridge (guess)) | `draftQuestion` (one sentence, must end in a question mark, no facts from outside the graph and page) | Answered → `repair`; "I don't know yet" → `reflect` (kept as an open question) |
-| `repair` | Adds, removes or changes an arrow or card, or takes a page hint | Hint = the page, never the missing arrow | nothing | Saved → `testNova`; skipped → `reflect` |
+| `repair` | Adds, removes or changes an arrow or card, or takes a page hint | Hint = the page, never the missing arrow | nothing | Saved → `testZu-zu`; skipped → `reflect` |
 | `reflect` | Pauses 10 s; optional voice reflection on own life; confidence again | Schedules reviews; shows before vs after confidence and walks without breaks | nothing | → `done` |
 
 Rules the machine enforces:
@@ -470,7 +470,7 @@ Rules the machine enforces:
 
 ## Other lifecycles
 
-- **Book:** `imported → indexed → building → tested` (`tested`: Nova has been tested at least once with no open breaks). Indexing fails on a scanned PDF → `building` without page search (Q-12).
+- **Book:** `imported → indexed → building → tested` (`tested`: Zu-zu has been tested at least once with no open breaks). Indexing fails on a scanned PDF → `building` without page search (Q-12).
 - **Arrow:** `fluid → crystal` when earned; `crystal → fluid` after a failed recall or a break on it; any → `retired` when the learner removes it (kept in the log).
 - **Proposal:** `pending → accepted | edited | rejected | expired` (expires when the session ends undecided (guess)).
 - **Break:** `open → repaired | dismissed` (dismiss asks why: "the book is wrong here" or "not relevant").
@@ -481,7 +481,7 @@ Rules the machine enforces:
 
 - **I-1 Provenance:** every Card, Arrow, Bridge, SelfCard, Break and Proposal has at least one source.
 - **I-2 Authority:** anything the AI proposed is in the learner's data only if `authorizedBy == .learner`.
-- **I-3 Nova's brain:** every beat of a walk or run is a live arrow of the played graphs; Nova's spoken words add no idea that is not a card on the walk.
+- **I-3 Zu-zu's brain:** every beat of a walk or run is a live arrow of the played graphs; Zu-zu's spoken words add no idea that is not a card on the walk.
 - **I-4 No answer keys:** the app stores no graph derived from the PDF; PDF text is used only to find and show pages.
 - **I-5 Arrows:** no arrow from a card to itself; at most one live arrow per ordered pair of cards; both cards exist.
 - **I-6 Values present:** a book can't reach `tested` without at least one bridge.
@@ -492,12 +492,12 @@ Rules the machine enforces:
 
 ## MVP slice
 
-One book; the Empathic Sense Making framework (Kole's five lenses, with PDF slots); voice answers; cards and arrows with strength, page and feeling; fluid and crystal; a values-only self matrix with bridges; Nova walks and speaks; Play (simulation) with the page check; breaks and one question; before and after confidence; fixed-interval reviews; the event log. On-device AI only. Not in the MVP: scenarios (Q-14), linked graphs, the full self graph, scripts, takes, Media room, sharing.
+One book; the Empathic Sense Making framework (Kole's five lenses, with PDF slots); voice answers; cards and arrows with strength, page and feeling; fluid and crystal; a values-only self matrix with bridges; Zu-zu walks and speaks; Play (simulation) with the page check; breaks and one question; before and after confidence; fixed-interval reviews; the event log. On-device AI only. Not in the MVP: scenarios (Q-14), linked graphs, the full self graph, scripts, takes, Media room, sharing.
 
 ## Guesses to confirm
 
 1. Strength 0.3 / 0.6 / 0.9; feeling rings 0.33 / 0.66 / 1.0; a gap of 0.4 or more is a break.
-2. Nova walks up to 4 beats, strongest arrow first; a simulation plays up to 10 beats.
+2. Zu-zu walks up to 4 beats, strongest arrow first; a simulation plays up to 10 beats.
 3. Break order: dead end, disagreement, feeling gap, missing bridge.
 4. Page search uses on-device embeddings, with keywords as the fallback.
 5. Undecided proposals expire at session end; an interrupted session resumes where it stopped.
@@ -507,7 +507,7 @@ One book; the Empathic Sense Making framework (Kole's five lenses, with PDF slot
 
 - **AI:** on-device only for the MVP (Apple Foundation Models). Later, at most one capped, low-token Supabase function as an optional cloud path. No AWS.
 - **Storage:** SwiftData (flat) for the learner's private, live state; YAML for authored, shareable frameworks and scenarios; GRDB as the fallback.
-- **Scenarios** put Nova and the learner in a problem space from the book's domain; they test graphs built with frameworks.
+- **Scenarios** put Zu-zu and the learner in a problem space from the book's domain; they test graphs built with frameworks.
 - **Frameworks** are prompt sets for making sense; the five lenses are the first.
 - **Scaling** is sharing and commenting on videos, and sharing frameworks and scenarios.
 
@@ -519,10 +519,10 @@ One book; the Empathic Sense Making framework (Kole's five lenses, with PDF slot
 - **Q-7** How do bridges and self arrows become crystal, with no page to cite?
 - **Q-8** Schwartz 10 values or the refined 19?
 - **Q-9** What is the "Geyser style matrix brand"?
-- **Q-10** Does a question the AI drafted need approval before Nova asks it, or is asking it the approval?
+- **Q-10** Does a question the AI drafted need approval before Zu-zu asks it, or is asking it the approval?
 - **Q-11** Should feelings ever change a simulation (a "felt" mode)?
 - **Q-12** If a PDF is scanned and has no text, does the app still work, without page search?
-- **Q-13** Does Nova also host the v2 Sensemaking flow, or is there a separate guide?
+- **Q-13** Does Zu-zu also host the v2 Sensemaking flow, or is there a separate guide?
 - **Q-14** Should one scenario be in the MVP, since it's the clearest transfer test?
 - **Q-15** Are "is a", "part of" and "example of" links missed, now that arrows only raise or lower?
 - **Q-16** Is there a "mixtape": a shared set pairing frameworks with scenarios?

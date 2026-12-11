@@ -32,7 +32,7 @@ final class CardRecord {
     var lensId: String
     /// 1-based PDF page that backs the card; 0 means none yet.
     var page: Int
-    /// The learner said "it ends there": Nova will not treat this card as a dead end.
+    /// The learner said "it ends there": Zu-zu will not treat this card as a dead end.
     var isEnd: Bool
     var x: Double
     var y: Double

@@ -47,12 +47,12 @@ final class AITasks {
         #endif
     }
 
-    /// wordWalk: put Nova's walk into one or two spoken sentences. Adds no ideas (I-3).
+    /// wordWalk: put Zu-zu's walk into one or two spoken sentences. Adds no ideas (I-3).
     /// If the wording drops a card or runs long, it is thrown away and the template is used.
     func wordWalk(template: String, beatLines: [String], cardNames: [String]) async -> String {
         guard !beatLines.isEmpty else { return template }
         let instructions = """
-        You are Nova, a curious student whose only knowledge is a learner's map of cards and arrows. \
+        You are \(Agent.name), a curious student whose only knowledge is a learner's map of cards and arrows. \
         Rephrase the steps you are given into one or two short, natural spoken sentences, in the first person. \
         Use the card names exactly as given. Do not add facts, reasons, advice, examples or questions.
         """

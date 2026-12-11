@@ -7,7 +7,8 @@ struct NewCardRequest: Identifiable {
     let note: String
 }
 
-/// One book: the PDF beside the learner's graph, the lens prompts on top, Nova underneath.
+/// One book. Paper on the left (the lens question and the PDF), the dark stage on the right
+/// (the learner's graph, with Zu-zu playing it), and the editor on the far right when something is selected.
 struct WorkspaceView: View {
     let book: BookRecord
     @Environment(\.modelContext) private var context
@@ -32,42 +33,51 @@ struct WorkspaceView: View {
         let cards = self.cards
         let arrows = self.arrows
         let graph = self.graph
-        VStack(spacing: 0) {
-            LensBar(ws: ws) { newCard = NewCardRequest(text: "", note: "") }
-            Divider()
-            HStack(spacing: 0) {
-                if ws.showPDF {
+        HStack(spacing: 0) {
+            if ws.showPDF {
+                VStack(alignment: .leading, spacing: 12) {
+                    SixSPath(title: book.title, current: ws.sixS)
+                    LensPanel(ws: ws) { newCard = NewCardRequest(text: "", note: "") }
                     PDFPane(ws: ws) { selection in
                         let words = selection.split(separator: " ").prefix(6).joined(separator: " ")
                         newCard = NewCardRequest(text: words, note: "“\(selection.prefix(200))”")
                     }
-                    .frame(width: 430)
-                    Divider()
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
                 }
-                VStack(spacing: 0) {
+                .padding(16)
+                .frame(width: 460)
+                .background(Theme.paper)
+            }
+            VStack(spacing: 0) {
+                StageBar(ws: ws, title: book.title, graph: graph,
+                         onLog: { showLog = true },
+                         onAddCard: { newCard = NewCardRequest(text: "", note: "") })
+                ZStack(alignment: .top) {
                     GraphCanvas(ws: ws, cards: cards, arrows: arrows)
-                    Divider()
-                    NovaPanel(ws: ws, graph: graph, cards: cards)
+                    if ws.step == .ask, let b = ws.currentBreak {
+                        SkipCallout(brk: b, graph: graph) { ws.currentPage = b.page; ws.showPDF = true }
+                            .padding(.horizontal, 24)
+                            .padding(.top, 12)
+                    }
+                    if let result = ws.simResult {
+                        VStack {
+                            Spacer()
+                            SimSummary(result: result, graph: graph)
+                                .padding(.horizontal, 24)
+                                .padding(.bottom, 10)
+                        }
+                    }
                 }
-                if ws.selectedCardId != nil || ws.selectedArrowId != nil {
-                    Divider()
-                    InspectorPanel(ws: ws, cards: cards, arrows: arrows, graph: graph)
-                        .frame(width: 300)
-                }
+                NovaPanel(ws: ws, graph: graph, cards: cards)
+            }
+            .background(Theme.stage)
+            if ws.selectedCardId != nil || ws.selectedArrowId != nil {
+                InspectorPanel(ws: ws, cards: cards, arrows: arrows, graph: graph)
+                    .frame(width: 330)
+                    .transition(.move(edge: .trailing))
             }
         }
-        .navigationTitle(book.title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button { ws.showPDF.toggle() } label: {
-                    Label(ws.showPDF ? "Hide PDF" : "Show PDF", systemImage: "sidebar.left")
-                }
-                Button { showLog = true } label: {
-                    Label("Event log", systemImage: "list.bullet.rectangle")
-                }
-            }
-        }
+        .animation(.easeInOut(duration: 0.25), value: ws.selectedCardId != nil || ws.selectedArrowId != nil)
         .sheet(item: $newCard) { req in
             NewCardSheet(lens: ws.lens, prompt: ws.prompt, currentPage: ws.currentPage,
                          text: req.text, note: req.note) { text, note, cite in
@@ -100,62 +110,100 @@ struct WorkspaceView: View {
     }
 }
 
-// MARK: - Lens bar (the five-lens framework's prompts)
+// MARK: - Stage bar (top of the dark graph area)
 
-struct LensBar: View {
+struct StageBar: View {
     @Bindable var ws: Workspace
+    let title: String
+    let graph: GraphSnapshot
+    var onLog: () -> Void
     var onAddCard: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            LensMap(ws: ws)
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
-                    ForEach(Array(ws.framework.steps.enumerated()), id: \.element.id) { i, lens in
-                        Button { ws.selectLens(i) } label: {
-                            VStack(spacing: 1) {
-                                Text("#\(lens.number) \(lens.title)").font(.footnote.weight(.semibold))
-                                Text(lens.thinker).font(.caption2).foregroundStyle(.secondary)
-                            }
-                            .lineLimit(1)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(Capsule().fill(i == ws.lensIndex ? lens.color.opacity(0.28) : Color(.tertiarySystemFill)))
-                            .overlay(Capsule().strokeBorder(i == ws.lensIndex ? lens.color : .clear, lineWidth: 1.5))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    Spacer(minLength: 0)
-                }
-                HStack(alignment: .center, spacing: 12) {
-                    Image(systemName: "questionmark.bubble.fill")
-                        .foregroundStyle(ws.lens.color)
-                        .font(.title2)
-                    VStack(alignment: .leading, spacing: 3) {
-                        if let intro = ws.lens.intro {
-                            Text(intro).font(.callout).foregroundStyle(.secondary)
-                        }
-                        Text(ws.prompt)
-                            .font(.body.weight(.medium))
-                            .fixedSize(horizontal: false, vertical: true)
-                        slotNote
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Button("Next question") { ws.nextPrompt() }
-                        .buttonStyle(.bordered)
-                    Button(action: onAddCard) {
-                        Label("Card", systemImage: "plus.rectangle.on.rectangle")
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
-                HStack {
-                    Spacer()
-                    StepIndicator(step: ws.step)
-                }
+        HStack(spacing: 10) {
+            Button { ws.showPDF.toggle() } label: {
+                Image(systemName: ws.showPDF ? "sidebar.left" : "doc.text")
             }
+            .buttonStyle(ChipStyle(selected: false))
+            if !ws.showPDF {
+                Text(title).font(Theme.label(14)).foregroundStyle(Theme.tealBright).lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Button("Fluid: what if I flip it?") { ws.simMode = .fluid }
+                .buttonStyle(ChipStyle(selected: ws.simMode == .fluid))
+            Button("Crystal: does it hold?") { ws.simMode = .crystal }
+                .buttonStyle(ChipStyle(selected: ws.simMode == .crystal))
+            Spacer(minLength: 8)
+            Button(action: onAddCard) { Label("Card", systemImage: "plus") }
+                .buttonStyle(ChipStyle(selected: true))
+            Button(action: onLog) { Image(systemName: "list.bullet.rectangle") }
+                .buttonStyle(ChipStyle(selected: false))
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.vertical, 12)
+    }
+}
+
+// MARK: - Lens panel (Kole's Empathic Sense Making questions)
+
+struct LensPanel: View {
+    @Bindable var ws: Workspace
+    var onAddCard: () -> Void
+    @State private var showMap = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                ForEach(Array(ws.framework.steps.enumerated()), id: \.element.id) { i, lens in
+                    let on = i == ws.lensIndex
+                    Button { ws.selectLens(i) } label: {
+                        HStack(spacing: 6) {
+                            Text("\(lens.number)")
+                                .font(Theme.label(13))
+                                .foregroundStyle(Color(hex: 0x0F3B3A))
+                                .frame(width: 26, height: 26)
+                                .background(Circle().fill(on ? Theme.tealBright : Theme.tealPale))
+                            if on {
+                                Text(lens.title).font(Theme.label(13)).foregroundStyle(.white).lineLimit(1)
+                            }
+                        }
+                        .padding(.leading, 3)
+                        .padding(.trailing, on ? 12 : 3)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(on ? Theme.ink : Color.white))
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer(minLength: 0)
+                Button { showMap.toggle() } label: {
+                    Image(systemName: "square.grid.2x2").foregroundStyle(Theme.teal)
+                }
+                .popover(isPresented: $showMap) {
+                    LensMap(ws: ws).padding(16)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                SmallCaps("#\(ws.lens.number) \(ws.lens.title) · \(ws.lens.thinker)", color: Theme.teal)
+                if let intro = ws.lens.intro {
+                    Text(intro).font(.system(size: 14)).foregroundStyle(Theme.muted)
+                }
+                Text(ws.prompt)
+                    .font(Theme.serif(21))
+                    .foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                slotNote
+                HStack {
+                    Button("Next question") { ws.nextPrompt() }
+                        .buttonStyle(ChipStyle(selected: false, dark: false))
+                    Spacer()
+                    Button(action: onAddCard) { Label("Make a card", systemImage: "plus") }
+                        .buttonStyle(ChipStyle(selected: true, dark: false))
+                }
+            }
+            .padding(16)
+            .background(RoundedRectangle(cornerRadius: 18).fill(Color.white))
+        }
     }
 
     @ViewBuilder
@@ -165,14 +213,14 @@ struct LensBar: View {
                 ws.currentPage = ws.slotPage
             } label: {
                 Label("“\(ws.slotPhrase ?? "")” is from p. \(ws.slotPage)", systemImage: "doc.text.magnifyingglass")
-                    .font(.caption)
+                    .font(.system(size: 13))
             }
             .buttonStyle(.plain)
-            .foregroundStyle(ws.lens.color)
+            .foregroundStyle(Theme.teal)
         } else if ws.slotLoading {
-            Label("Looking at this page…", systemImage: "ellipsis")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Label("Reading this page…", systemImage: "ellipsis")
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.muted)
         }
     }
 }
@@ -182,28 +230,28 @@ struct LensMap: View {
     @Bindable var ws: Workspace
 
     var body: some View {
-        let w: CGFloat = 190, h: CGFloat = 112
+        let w: CGFloat = 300, h: CGFloat = 200
         ZStack {
-            RoundedRectangle(cornerRadius: 8).fill(Color(.secondarySystemBackground))
-            RoundedRectangle(cornerRadius: 8).strokeBorder(Color.blue.opacity(0.5), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 10).fill(Color.white)
+            RoundedRectangle(cornerRadius: 10).strokeBorder(Color(hex: 0x4A6FA5), lineWidth: 1.5)
             Path { p in
-                p.move(to: CGPoint(x: w / 2, y: 12)); p.addLine(to: CGPoint(x: w / 2, y: h - 12))
-                p.move(to: CGPoint(x: 8, y: h / 2)); p.addLine(to: CGPoint(x: w - 8, y: h / 2))
+                p.move(to: CGPoint(x: w / 2, y: 18)); p.addLine(to: CGPoint(x: w / 2, y: h - 18))
+                p.move(to: CGPoint(x: 10, y: h / 2)); p.addLine(to: CGPoint(x: w - 10, y: h / 2))
             }
-            .stroke(Color.secondary.opacity(0.4), lineWidth: 1)
-            axis("Collective").position(x: w / 2, y: 7)
-            axis("Individual").position(x: w / 2, y: h - 7)
-            axis("Internal").position(x: 24, y: h / 2 - 7)
-            axis("External").position(x: w - 24, y: h / 2 - 7)
+            .stroke(Theme.muted.opacity(0.5), lineWidth: 1)
+            axis("Collective").position(x: w / 2, y: 10)
+            axis("Individual").position(x: w / 2, y: h - 10)
+            axis("Internal").position(x: 32, y: h / 2 - 10)
+            axis("External").position(x: w - 32, y: h / 2 - 10)
             ForEach(Array(ws.framework.steps.enumerated()), id: \.element.id) { i, lens in
                 Button { ws.selectLens(i) } label: {
-                    VStack(spacing: 0) {
-                        Text(lastName(lens.thinker)).font(.caption2.weight(.bold))
-                        Text(lens.focus).font(.system(size: 8)).italic()
+                    VStack(spacing: 1) {
+                        Text(lastName(lens.thinker)).font(.system(size: 14, weight: .bold))
+                        Text(lens.focus).font(.system(size: 11)).italic()
                     }
-                    .padding(.horizontal, 4).padding(.vertical, 2)
-                    .background(RoundedRectangle(cornerRadius: 4)
-                        .fill(i == ws.lensIndex ? lens.color.opacity(0.35) : Color(.secondarySystemBackground)))
+                    .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 6).padding(.vertical, 3)
+                    .background(RoundedRectangle(cornerRadius: 6).fill(i == ws.lensIndex ? Theme.tealPale : Color.white))
                 }
                 .buttonStyle(.plain)
                 .position(spot(lens.quadrant, w: w, h: h))
@@ -213,7 +261,7 @@ struct LensMap: View {
     }
 
     private func axis(_ s: String) -> some View {
-        Text(s).font(.system(size: 8, weight: .semibold)).foregroundStyle(.blue)
+        Text(s).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color(hex: 0x3B82C4))
     }
 
     private func lastName(_ s: String) -> String {
@@ -223,29 +271,106 @@ struct LensMap: View {
 
     private func spot(_ q: LensQuadrant, w: CGFloat, h: CGFloat) -> CGPoint {
         switch q {
-        case .internalCollective: return CGPoint(x: w * 0.25, y: h * 0.27)
-        case .externalCollective: return CGPoint(x: w * 0.75, y: h * 0.27)
-        case .internalIndividual: return CGPoint(x: w * 0.25, y: h * 0.75)
-        case .externalIndividual: return CGPoint(x: w * 0.75, y: h * 0.75)
-        case .center: return CGPoint(x: w * 0.5, y: h * 0.5 + 9)
+        case .internalCollective: return CGPoint(x: w * 0.26, y: h * 0.28)
+        case .externalCollective: return CGPoint(x: w * 0.74, y: h * 0.28)
+        case .internalIndividual: return CGPoint(x: w * 0.26, y: h * 0.74)
+        case .externalIndividual: return CGPoint(x: w * 0.74, y: h * 0.74)
+        case .center: return CGPoint(x: w * 0.5, y: h * 0.5 + 14)
         }
     }
 }
 
-struct StepIndicator: View {
-    let step: SessionStep
+// MARK: - Skip callout and simulation summary (on the stage)
+
+struct SkipCallout: View {
+    let brk: Break
+    let graph: GraphSnapshot
+    var onShowPage: () -> Void
+
+    private var detail: String {
+        switch brk.kind {
+        case .deadEnd:
+            let name = graph.name(brk.cardIds.first ?? "")
+            return "Your graph has no arrow out of \(name)." + (brk.page > 0 ? " The PDF may cover it on p. \(brk.page)." : "")
+        case .bookDisagrees:
+            return "You said page \(brk.page) disagrees with what your graph predicted."
+        case .feelingGap:
+            return "This arrow's feeling and its evidence are far apart."
+        }
+    }
 
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(SessionStep.allCases) { s in
-                Text(s.title)
-                    .font(.caption2.weight(s == step ? .bold : .regular))
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(s == step ? Color.accentColor.opacity(0.25) : Color.clear))
-                    .foregroundStyle(s == step ? Color.primary : Color.secondary)
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Skip: \(brk.question)")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(Theme.coralText)
+            HStack {
+                Text(detail).font(.system(size: 14)).foregroundStyle(.white.opacity(0.75))
+                if brk.page > 0 {
+                    Button("Show p. \(brk.page)", action: onShowPage)
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(Theme.coralText)
+                }
             }
         }
+        .padding(14)
+        .frame(maxWidth: 620, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 16).fill(Theme.coralDeep))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.coral.opacity(0.6), lineWidth: 1))
+    }
+}
+
+/// After Play: the level line of the card that moved most, and how the run ended.
+struct SimSummary: View {
+    let result: SimResult
+    let graph: GraphSnapshot
+
+    private var focusId: String {
+        let movers = result.movers(in: graph)
+        return movers.count > 1 ? movers[1] : result.start
+    }
+
+    var body: some View {
+        let values = result.beats.map { $0[focusId] ?? 0 }
+        VStack(alignment: .leading, spacing: 6) {
+            Text("\(graph.name(focusId)) level")
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.mutedOnDark)
+            Canvas { gc, size in
+                guard values.count > 1 else { return }
+                var p = Path()
+                for (i, v) in values.enumerated() {
+                    let x = size.width * CGFloat(i) / CGFloat(values.count - 1)
+                    let y = size.height * (1 - CGFloat((v + 1) / 2))
+                    if i == 0 { p.move(to: CGPoint(x: x, y: y)) } else { p.addLine(to: CGPoint(x: x, y: y)) }
+                }
+                gc.stroke(p, with: .color(Theme.coral), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+            }
+            .frame(height: 50)
+            HStack {
+                Text("loop 1")
+                Spacer()
+                Text("loop \(max(1, values.count - 1))")
+            }
+            .font(.system(size: 12))
+            .foregroundStyle(Theme.mutedOnDark)
+            HStack {
+                legend("Settles", on: { if case .settles = result.ending { return true }; return false }())
+                Spacer()
+                legend("Oscillates", on: result.ending == .swings)
+                Spacer()
+                legend("Runs away", on: { if case .runsAway = result.ending { return true }; return false }())
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: 520)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.05)))
+    }
+
+    private func legend(_ s: String, on: Bool) -> some View {
+        Text("● \(s)")
+            .font(.system(size: 13, weight: on ? .bold : .regular))
+            .foregroundStyle(on ? Theme.coralText : Color.white.opacity(0.5))
     }
 }
 
@@ -268,15 +393,15 @@ struct PDFPane: View {
                     .font(.footnote)
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.yellow.opacity(0.18))
+                    .background(Theme.gold.opacity(0.18))
             }
             HStack(spacing: 12) {
                 Button { ws.currentPage = max(1, ws.currentPage - 1) } label: {
                     Image(systemName: "chevron.left")
                 }
-                Text("Page \(ws.currentPage) of \(ws.document?.pageCount ?? 0)")
+                Text("p. \(ws.currentPage) of \(ws.document?.pageCount ?? 0)")
                     .monospacedDigit()
-                    .font(.callout)
+                    .font(.system(size: 14, weight: .semibold))
                 Button { ws.currentPage = min(ws.document?.pageCount ?? 1, ws.currentPage + 1) } label: {
                     Image(systemName: "chevron.right")
                 }
@@ -286,10 +411,11 @@ struct PDFPane: View {
                 } label: {
                     Label("Card from selection", systemImage: "text.badge.plus")
                 }
-                .font(.callout)
+                .font(.system(size: 14, weight: .semibold))
             }
+            .foregroundStyle(Theme.teal)
             .padding(10)
-            .background(.bar)
+            .background(Color.white)
         }
     }
 }

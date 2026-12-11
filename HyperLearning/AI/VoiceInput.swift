@@ -102,7 +102,7 @@ final class VoiceInput {
         task = nil
         isRecording = false
         activeField = nil
-        // Give the speaker back to Nova.
+        // Give the speaker back to Zu-zu.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
     }
 }

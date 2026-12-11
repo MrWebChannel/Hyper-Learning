@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// The editor on paper beside the stage: "Edit link" for an arrow, "Edit idea" for a card.
 struct InspectorPanel: View {
     @Bindable var ws: Workspace
     let cards: [CardRecord]
@@ -8,26 +9,45 @@ struct InspectorPanel: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack {
+                    Spacer()
+                    Button {
+                        ws.selectedCardId = nil
+                        ws.selectedArrowId = nil
+                    } label: {
+                        Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(Theme.muted)
+                    }
+                }
                 if let id = ws.selectedArrowId, let arrow = arrows.first(where: { $0.id == id }) {
                     ArrowInspector(ws: ws, arrow: arrow, cards: cards)
                 } else if let id = ws.selectedCardId, let card = cards.first(where: { $0.id == id }) {
                     CardInspector(ws: ws, card: card, cards: cards, arrows: arrows, graph: graph)
                 }
             }
-            .padding(16)
+            .padding(20)
         }
-        .background(Color(.systemBackground))
+        .background(Theme.paper)
     }
 }
 
-struct SectionTitle: View {
+struct Question: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text.uppercased())
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(.secondary)
+        Text(text).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.ink)
+    }
+}
+
+struct IdeaPill: View {
+    let text: String
+    var body: some View {
+        Text(text)
+            .font(.system(size: 15, weight: .bold))
+            .foregroundStyle(Theme.ink)
+            .lineLimit(2)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.tealPale))
     }
 }
 
@@ -37,20 +57,19 @@ struct PageCiteRow: View {
     let onShow: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            SectionTitle("Page that backs it")
-            HStack {
-                if page > 0 {
-                    Button("p. \(page)", action: onShow)
-                    Button { page = 0 } label: { Image(systemName: "xmark.circle.fill") }
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text("None yet (a hunch)").foregroundStyle(.secondary)
-                }
-                Spacer()
-                Button("Use p. \(current)") { page = current }
-                    .buttonStyle(.bordered)
+        HStack(spacing: 10) {
+            if page > 0 {
+                Button("p. \(page)", action: onShow)
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(Theme.teal)
+                Button { page = 0 } label: { Image(systemName: "xmark.circle.fill") }
+                    .foregroundStyle(Theme.muted)
+            } else {
+                Text("No page yet").font(.system(size: 15)).foregroundStyle(Theme.muted)
             }
+            Spacer()
+            Button("Use p. \(current)") { page = current }
+                .buttonStyle(ChipStyle(selected: false, dark: false))
         }
     }
 }
@@ -65,55 +84,54 @@ struct CardInspector: View {
     private func name(_ id: String) -> String { cards.first { $0.id == id }?.text ?? "?" }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 6) {
-                SectionTitle("Card")
-                TextField("Card", text: $card.text)
-                    .textFieldStyle(.roundedBorder)
-                    .font(.headline)
+        VStack(alignment: .leading, spacing: 18) {
+            SmallCaps("Edit idea")
+            HStack {
+                TextField("Idea", text: $card.text)
+                    .font(.system(size: 20, weight: .bold))
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Theme.tealPale))
+                MicButton(text: $card.text)
+            }
+            HStack(alignment: .top) {
                 TextField("Why? In your own words", text: $card.note, axis: .vertical)
-                    .textFieldStyle(.roundedBorder)
                     .lineLimit(2...5)
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Color.white))
+                MicButton(text: $card.note)
             }
-
-            PageCiteRow(page: $card.page, current: ws.currentPage) { ws.currentPage = card.page }
-
-            Button {
-                ws.connectFromId = card.id
-            } label: {
-                Label("Draw an arrow from here", systemImage: "arrow.up.right")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
 
             VStack(alignment: .leading, spacing: 8) {
-                SectionTitle("Test Nova")
-                Button {
-                    ws.playNova(from: card.id, in: graph)
-                } label: {
-                    Label("Nova, play from here", systemImage: "play.circle.fill")
-                        .frame(maxWidth: .infinity)
+                Question("Which page backs it?")
+                PageCiteRow(page: $card.page, current: ws.currentPage) { ws.currentPage = card.page; ws.showPDF = true }
+            }
+
+            Button { ws.connectFromId = card.id } label: {
+                Label("Draw an arrow from here", systemImage: "arrow.up.right")
+            }
+            .buttonStyle(BigButtonStyle())
+
+            VStack(alignment: .leading, spacing: 10) {
+                Question("Test \(Agent.name)")
+                Button { ws.playNova(from: card.id, in: graph) } label: {
+                    Label("\(Agent.name), play from here", systemImage: "play.fill")
                 }
-                .buttonStyle(.bordered)
-                Text("What happens if this card…")
-                    .font(.callout)
+                .buttonStyle(BigButtonStyle(color: Theme.coral))
+                Text("What happens if it…").font(.system(size: 14)).foregroundStyle(Theme.muted)
                 HStack {
-                    Button {
-                        ws.simulate(from: card.id, push: .raises, in: graph)
-                    } label: {
+                    Button { ws.simulate(from: card.id, push: .raises, in: graph) } label: {
                         Label("Goes up", systemImage: "arrow.up").frame(maxWidth: .infinity)
                     }
-                    Button {
-                        ws.simulate(from: card.id, push: .lowers, in: graph)
-                    } label: {
+                    Button { ws.simulate(from: card.id, push: .lowers, in: graph) } label: {
                         Label("Goes down", systemImage: "arrow.down").frame(maxWidth: .infinity)
                     }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(ChipStyle(selected: false, dark: false))
+                Text(ws.simMode == .fluid ? "Fluid: plays every arrow, hunches too." : "Crystal: plays only arrows backed by a page.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.muted)
                 if !ws.canTest(graph) {
-                    Text(ws.whatsMissing(graph))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text(ws.whatsMissing(graph)).font(.system(size: 13)).foregroundStyle(Theme.coral)
                 }
             }
             .disabled(ws.isPlaying)
@@ -122,32 +140,34 @@ struct CardInspector: View {
             arrowList("Arrows in", arrows.filter { $0.toCardId == card.id }) { name($0.fromCardId) }
 
             if card.isEnd {
-                Toggle("Stories end here", isOn: $card.isEnd)
+                Toggle("Stories end here", isOn: $card.isEnd).tint(Theme.teal)
             }
 
             Button(role: .destructive) {
                 ws.deleteCard(card, arrows: arrows)
             } label: {
-                Label("Delete card", systemImage: "trash")
+                Label("Delete idea", systemImage: "trash")
             }
+            .foregroundStyle(Theme.coral)
         }
     }
 
     @ViewBuilder
     private func arrowList(_ title: String, _ list: [ArrowRecord], other: @escaping (ArrowRecord) -> String) -> some View {
         if !list.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                SectionTitle(title)
+            VStack(alignment: .leading, spacing: 8) {
+                SmallCaps(title)
                 ForEach(list) { a in
-                    Button {
-                        ws.selectedArrowId = a.id
-                    } label: {
+                    Button { ws.selectedArrowId = a.id } label: {
                         HStack {
-                            Text(a.effect.symbol).fontWeight(.heavy).foregroundStyle(a.effect.color)
-                            Text(other(a))
+                            Text(a.effect.symbol).font(.system(size: 16, weight: .heavy))
+                                .foregroundStyle(a.effect == .raises ? Theme.teal : Theme.coral)
+                            Text(other(a)).foregroundStyle(Theme.ink)
                             Spacer()
-                            Text(a.strength.label).font(.caption).foregroundStyle(.secondary)
+                            Text(a.page > 0 ? "crystal" : "fluid").font(.system(size: 12)).foregroundStyle(Theme.muted)
                         }
+                        .padding(10)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
                     }
                     .buttonStyle(.plain)
                 }
@@ -164,59 +184,103 @@ struct ArrowInspector: View {
     private func name(_ id: String) -> String { cards.first { $0.id == id }?.text ?? "?" }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
-                SectionTitle("Arrow")
-                Text("\(name(arrow.fromCardId)) → \(name(arrow.toCardId))")
-                    .font(.headline)
-                Text("\(name(arrow.fromCardId)) \(arrow.effect == .raises ? "raises" : "lowers") \(name(arrow.toCardId)).")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 18) {
+            SmallCaps("Edit link")
+            HStack(spacing: 8) {
+                IdeaPill(text: name(arrow.fromCardId))
+                Image(systemName: "arrow.right").font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.ink)
+                IdeaPill(text: name(arrow.toCardId))
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                SectionTitle("Effect")
-                Picker("Effect", selection: $arrow.effect) {
-                    ForEach(Effect.allCases) { Text($0.label).tag($0) }
-                }
-                .pickerStyle(.segmented)
+            VStack(alignment: .leading, spacing: 8) {
+                Question("Does it push up or down?")
+                Segmented(options: Effect.allCases, selection: $arrow.effect) { $0 == .raises ? "+ Raises" : "− Lowers" }
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                SectionTitle("How strong is the evidence?")
-                Picker("Strength", selection: $arrow.strength) {
-                    ForEach(Strength.allCases) { Text($0.label).tag($0) }
-                }
-                .pickerStyle(.segmented)
+            VStack(alignment: .leading, spacing: 8) {
+                Question("How strong, by the book?")
+                Segmented(options: Strength.allCases, selection: $arrow.strength) { $0.label }
             }
 
-            PageCiteRow(page: $arrow.page, current: ws.currentPage) { ws.currentPage = arrow.page }
-
-            VStack(alignment: .leading, spacing: 6) {
-                SectionTitle("How does it feel? (optional)")
-                Picker("Feeling", selection: $arrow.feeling) {
-                    Text("No feeling").tag(Plutchik?.none)
-                    ForEach(Plutchik.allCases) { Text($0.label).tag(Optional($0)) }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Image(systemName: "diamond.fill")
+                        .foregroundStyle(arrow.page > 0 ? Color(hex: 0x9FD3E6) : Theme.rule)
+                    Text(arrow.page > 0 ? "Crystal" : "Fluid")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(arrow.page > 0 ? Theme.teal : Theme.muted)
+                    Text(arrow.page > 0 ? "· backed by PDF p. \(arrow.page)" : "· a hunch, no page yet")
+                        .font(.system(size: 14))
+                        .foregroundStyle(Theme.muted)
                 }
-                .pickerStyle(.menu)
-                if arrow.feeling != nil {
-                    Picker("Intensity", selection: $arrow.intensity) {
-                        ForEach(Intensity.allCases) { Text($0.label).tag($0) }
+                PageCiteRow(page: $arrow.page, current: ws.currentPage) { ws.currentPage = arrow.page; ws.showPDF = true }
+            }
+
+            VStack(alignment: .leading, spacing: 10) {
+                Question("How does it feel to you?")
+                FeelingRing(feeling: $arrow.feeling, intensity: $arrow.intensity)
+                HStack(spacing: 8) {
+                    Button { arrow.feeling = nil } label: {
+                        Circle().strokeBorder(Theme.rule, lineWidth: 2)
+                            .overlay(Image(systemName: "slash.circle").font(.system(size: 12)).foregroundStyle(Theme.muted))
+                            .frame(width: 26, height: 26)
+                            .overlay(Circle().stroke(Theme.ink, lineWidth: arrow.feeling == nil ? 2 : 0).padding(-4))
                     }
-                    .pickerStyle(.segmented)
+                    ForEach(Plutchik.allCases) { p in
+                        Button { arrow.feeling = p } label: {
+                            Circle().fill(p.wheelColor)
+                                .frame(width: 26, height: 26)
+                                .overlay(Circle().stroke(Theme.ink, lineWidth: arrow.feeling == p ? 2 : 0).padding(-4))
+                        }
+                    }
                 }
+                .buttonStyle(.plain)
             }
-
-            Label(arrow.page > 0 ? "Backed by a page: drawn solid." : "No page yet: drawn dashed, a hunch.",
-                  systemImage: arrow.page > 0 ? "checkmark.seal" : "questionmark.diamond")
-                .font(.caption)
-                .foregroundStyle(.secondary)
 
             Button(role: .destructive) {
                 ws.deleteArrow(arrow)
             } label: {
-                Label("Delete arrow", systemImage: "trash")
+                Label("Delete link", systemImage: "trash")
+            }
+            .foregroundStyle(Theme.coral)
+        }
+    }
+}
+
+/// The Plutchik ring: inner ring = mild, outer = intense. Tap a ring to set it.
+struct FeelingRing: View {
+    @Binding var feeling: Plutchik?
+    @Binding var intensity: Intensity
+
+    var body: some View {
+        let color = feeling?.wheelColor ?? Theme.rule
+        HStack(spacing: 14) {
+            ZStack {
+                ringButton(.intense, size: 76, color: color, opacity: 0.18)
+                ringButton(.basic, size: 54, color: color, opacity: 0.55)
+                ringButton(.mild, size: 32, color: color, opacity: 1)
+            }
+            .frame(width: 80, height: 80)
+            .disabled(feeling == nil)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(feeling.map { "\($0.label) · \(intensity.label.lowercased())" } ?? "No feeling yet")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(Theme.ink)
+                Text("Inner ring = mild, outer = intense. Tap a ring to set it.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.muted)
             }
         }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 18).fill(Color.white))
+    }
+
+    private func ringButton(_ level: Intensity, size: CGFloat, color: Color, opacity: Double) -> some View {
+        Circle()
+            .fill(color.opacity(opacity))
+            .overlay(Circle().strokeBorder(Theme.ink, lineWidth: intensity == level && feeling != nil ? 2 : 0))
+            .frame(width: size, height: size)
+            .onTapGesture { intensity = level }
     }
 }

@@ -1,19 +1,21 @@
 import SwiftUI
 
-/// The learner's cards and arrows. Drag a card to move it; tap to select; tap an arrow's label to edit it.
-/// Green arrows raise, red arrows lower; thicker is stronger; dashed means no page backs it yet.
+/// The learner's graph on the dark stage. Ideas are glowing teal nodes; drag to move, tap to select,
+/// tap an arrow's label to edit it. Crystal (page-backed) arrows are solid double lines; fluid hunches
+/// are glowing dashes. While Zu-zu plays, the current idea glows coral; during Play, nodes fill or drain.
 struct GraphCanvas: View {
     @Bindable var ws: Workspace
     let cards: [CardRecord]
     let arrows: [ArrowRecord]
     @State private var drag: [String: CGSize] = [:]
 
-    static let cardSize = CGSize(width: 160, height: 72)
+    static let hit = CGSize(width: 170, height: 96)    // a node's touch area, label included
+    static let radius: CGFloat = 17
 
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
-                Color(.systemGroupedBackground)
+                Theme.stage
                     .contentShape(Rectangle())
                     .onTapGesture {
                         ws.selectedCardId = nil
@@ -21,30 +23,29 @@ struct GraphCanvas: View {
                         ws.connectFromId = nil
                     }
 
+                Ellipse()
+                    .fill(Theme.tealBright.opacity(0.06))
+                    .frame(width: geo.size.width * 0.8, height: 70)
+                    .position(x: geo.size.width / 2, y: geo.size.height - 50)
+                    .allowsHitTesting(false)
+
                 Canvas { gc, _ in
                     for a in arrows { drawArrow(a, in: &gc) }
                 }
                 .allowsHitTesting(false)
 
-                ForEach(arrows) { a in
-                    arrowLabel(a)
-                }
+                ForEach(arrows) { a in arrowLabel(a) }
+                ForEach(cards) { c in node(c, in: geo.size) }
 
-                ForEach(cards) { c in
-                    cardView(c, in: geo.size)
-                }
-
-                if cards.isEmpty {
-                    emptyHint
-                }
+                if cards.isEmpty { emptyHint }
 
                 if ws.connectFromId != nil {
-                    Text("Now tap the card this arrow points to.")
-                        .font(.callout.weight(.semibold))
-                        .padding(.horizontal, 14).padding(.vertical, 8)
-                        .background(Capsule().fill(Color.accentColor.opacity(0.9)))
-                        .foregroundStyle(.white)
-                        .padding(12)
+                    Text("Now tap the idea this arrow points to.")
+                        .font(Theme.label(14))
+                        .padding(.horizontal, 16).padding(.vertical, 9)
+                        .background(Capsule().fill(Theme.gold))
+                        .foregroundStyle(Theme.ink)
+                        .padding(14)
                 }
             }
             .onAppear { ws.canvasSize = geo.size }
@@ -54,44 +55,42 @@ struct GraphCanvas: View {
     }
 
     private var emptyHint: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "rectangle.connected.to.line.below")
-                .font(.largeTitle)
+        VStack(spacing: 10) {
+            Image(systemName: "point.3.connected.trianglepath.dotted")
+                .font(.system(size: 44))
+                .foregroundStyle(Theme.tealBright)
             Text("Your graph is empty")
-                .font(.headline)
-            Text("Read the PDF, answer the lens prompt above, and tap **Card**.\nThen select a card and draw arrows between cards.")
+                .font(Theme.serif(26))
+                .foregroundStyle(.white)
+            Text("Answer the lens question on the left and tap Make a card.\nThen select an idea and draw arrows between ideas.")
                 .multilineTextAlignment(.center)
-                .font(.callout)
+                .font(.system(size: 15))
+                .foregroundStyle(Theme.mutedOnDark)
         }
-        .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .allowsHitTesting(false)
     }
 
     // MARK: Geometry
 
-    private func position(_ c: CardRecord) -> CGPoint {
+    private func center(_ c: CardRecord) -> CGPoint {
         let d = drag[c.id] ?? .zero
         return CGPoint(x: CGFloat(c.x) + d.width, y: CGFloat(c.y) + d.height)
     }
 
     private func card(_ id: String) -> CardRecord? { cards.first { $0.id == id } }
 
-    /// Start and end points, trimmed to the card edges and nudged apart when two cards point at each other.
     private func endpoints(_ a: ArrowRecord) -> (CGPoint, CGPoint)? {
         guard let f = card(a.fromCardId), let t = card(a.toCardId) else { return nil }
-        var p1 = position(f)
-        var p2 = position(t)
+        var p1 = center(f)
+        var p2 = center(t)
         let dx = p2.x - p1.x, dy = p2.y - p1.y
         let len = max(1, hypot(dx, dy))
         if arrows.contains(where: { $0.fromCardId == a.toCardId && $0.toCardId == a.fromCardId }) {
-            let nx = -dy / len * 9, ny = dx / len * 9
+            let nx = -dy / len * 7, ny = dx / len * 7
             p1.x += nx; p1.y += ny; p2.x += nx; p2.y += ny
         }
-        let hw = Self.cardSize.width / 2 + 4, hh = Self.cardSize.height / 2 + 4
-        let sx = dx == 0 ? CGFloat.greatestFiniteMagnitude : hw / abs(dx)
-        let sy = dy == 0 ? CGFloat.greatestFiniteMagnitude : hh / abs(dy)
-        let s = min(sx, sy, 0.45)
+        let s = min((Self.radius + 6) / len, 0.45)
         return (CGPoint(x: p1.x + dx * s, y: p1.y + dy * s), CGPoint(x: p2.x - dx * s, y: p2.y - dy * s))
     }
 
@@ -100,40 +99,54 @@ struct GraphCanvas: View {
         let start = pts.0, end = pts.1
         let active = ws.activeArrowId == a.id
         let selected = ws.selectedArrowId == a.id
-        let color: Color = active ? .orange : a.effect.color
-        let width = CGFloat(1.5 + a.strength.weight * 4) + (active || selected ? 2 : 0)
         var line = Path()
         line.move(to: start)
         line.addLine(to: end)
-        let dash: [CGFloat] = a.page > 0 ? [] : [7, 5]
-        gc.stroke(line, with: .color(color.opacity(selected || active ? 1 : 0.75)),
-                  style: StrokeStyle(lineWidth: width, lineCap: .round, dash: dash))
+        let width = CGFloat(1 + a.strength.weight * 2.5)
+        let headColor: Color
+
+        if active {
+            gc.stroke(line, with: .color(Theme.coral), style: StrokeStyle(lineWidth: width + 2.5, lineCap: .round))
+            headColor = Theme.coral
+        } else if a.page > 0 {
+            // Crystal: a solid double line.
+            gc.stroke(line, with: .color(Theme.crystal.opacity(selected ? 1 : 0.85)), style: StrokeStyle(lineWidth: width + 3))
+            gc.stroke(line, with: .color(Theme.stage), style: StrokeStyle(lineWidth: max(1, width - 0.5)))
+            headColor = Theme.crystal
+        } else {
+            // Fluid: a glowing dash.
+            gc.stroke(line, with: .color(Theme.tealBright.opacity(0.18)), style: StrokeStyle(lineWidth: width + 7, lineCap: .round))
+            gc.stroke(line, with: .color(Theme.tealBright.opacity(selected ? 1 : 0.85)),
+                      style: StrokeStyle(lineWidth: width + 1, lineCap: .round, dash: [7, 6]))
+            headColor = Theme.tealBright
+        }
 
         let angle = atan2(end.y - start.y, end.x - start.x)
-        let size: CGFloat = 10 + width
+        let size: CGFloat = 11 + width
         var head = Path()
         head.move(to: end)
         head.addLine(to: CGPoint(x: end.x - size * cos(angle - .pi / 7), y: end.y - size * sin(angle - .pi / 7)))
         head.addLine(to: CGPoint(x: end.x - size * cos(angle + .pi / 7), y: end.y - size * sin(angle + .pi / 7)))
         head.closeSubpath()
-        gc.fill(head, with: .color(color))
+        gc.fill(head, with: .color(headColor))
     }
 
     @ViewBuilder
     private func arrowLabel(_ a: ArrowRecord) -> some View {
         if let pts = endpoints(a) {
             let mid = CGPoint(x: (pts.0.x + pts.1.x) / 2, y: (pts.0.y + pts.1.y) / 2)
-            HStack(spacing: 3) {
-                Text(a.effect.symbol).fontWeight(.heavy)
-                Text(a.strength.short)
+            let selected = ws.selectedArrowId == a.id
+            HStack(spacing: 4) {
+                Text(a.effect.symbol).font(.system(size: 14, weight: .heavy))
+                    .foregroundStyle(a.effect == .raises ? Theme.tealBright : Theme.coralText)
+                Text(a.strength.short).font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.tealLabel)
                 if let f = a.feeling {
-                    Circle().fill(f.color).frame(width: 8, height: 8)
+                    Circle().fill(f.wheelColor).frame(width: 9, height: 9)
                 }
             }
-            .font(.caption)
             .padding(.horizontal, 8).padding(.vertical, 3)
-            .background(Capsule().fill(Color(.systemBackground)))
-            .overlay(Capsule().strokeBorder(a.effect.color, lineWidth: ws.selectedArrowId == a.id ? 2.5 : 1))
+            .background(Capsule().fill(Theme.stageRaised))
+            .overlay(Capsule().strokeBorder(selected ? Color.white : Color.white.opacity(0.15), lineWidth: selected ? 2 : 1))
             .contentShape(Capsule())
             .onTapGesture {
                 ws.selectedArrowId = a.id
@@ -144,33 +157,36 @@ struct GraphCanvas: View {
         }
     }
 
-    private func cardView(_ c: CardRecord, in size: CGSize) -> some View {
-        CardChip(text: c.text,
-                 page: c.page,
-                 isEnd: c.isEnd,
-                 meter: ws.meters[c.id],
-                 selected: ws.selectedCardId == c.id,
-                 active: ws.activeCardId == c.id,
-                 isSource: ws.connectFromId == c.id,
-                 lensColor: ws.framework.steps.first { $0.id == c.lensId }?.color ?? .gray)
-            .frame(width: Self.cardSize.width, height: Self.cardSize.height)
+    private func node(_ c: CardRecord, in size: CGSize) -> some View {
+        let gap = ws.step == .ask && ws.currentBreak?.kind == .deadEnd && ws.currentBreak?.cardIds.first == c.id
+        return IdeaNode(text: c.text,
+                        page: c.page,
+                        isEnd: c.isEnd,
+                        meter: ws.meters[c.id],
+                        selected: ws.selectedCardId == c.id,
+                        active: ws.activeCardId == c.id,
+                        isSource: ws.connectFromId == c.id,
+                        isGap: gap)
+            .frame(width: Self.hit.width, height: Self.hit.height, alignment: .top)
             .contentShape(Rectangle())
             .onTapGesture { ws.tapCard(c.id, arrows: arrows) }
             .gesture(
                 DragGesture(minimumDistance: 6)
                     .onChanged { v in drag[c.id] = v.translation }
                     .onEnded { v in
-                        let hw = Double(Self.cardSize.width / 2), hh = Double(Self.cardSize.height / 2)
+                        let hw = Double(Self.hit.width / 2), hh = Double(Self.hit.height / 2)
                         c.x = min(max(hw, c.x + Double(v.translation.width)), max(hw, Double(size.width) - hw))
-                        c.y = min(max(hh, c.y + Double(v.translation.height)), max(hh, Double(size.height) - hh))
+                        c.y = min(max(Double(Self.radius) + 6, c.y + Double(v.translation.height)), max(hh, Double(size.height) - hh))
                         drag[c.id] = nil
                     }
             )
-            .position(position(c))
+            // The node's circle sits at (x, y); the label hangs below it.
+            .position(x: center(c).x, y: center(c).y + Self.hit.height / 2 - (Self.radius + 4))
     }
 }
 
-struct CardChip: View {
+/// One idea: a glowing node with its label underneath.
+struct IdeaNode: View {
     let text: String
     let page: Int
     let isEnd: Bool
@@ -178,50 +194,62 @@ struct CardChip: View {
     let selected: Bool
     let active: Bool
     let isSource: Bool
-    let lensColor: Color
+    let isGap: Bool
 
-    private var border: Color {
-        if active { return .orange }
-        if isSource { return .accentColor }
-        if selected { return .accentColor }
-        return lensColor.opacity(0.6)
+    private var fill: Color {
+        guard let m = meter else { return Theme.tealBright }
+        if m > 0.05 { return Theme.coral }
+        if m < -0.05 { return Color(hex: 0x4F7BD9) }
+        return Theme.tealBright
     }
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 14)
-                .fill(Color(.secondarySystemGroupedBackground))
-            if let m = meter {
-                GeometryReader { g in
-                    VStack(spacing: 0) {
-                        Spacer(minLength: 0)
-                        Rectangle()
-                            .fill(m >= 0 ? Color.green.opacity(0.38) : Color.red.opacity(0.38))
-                            .frame(height: g.size.height * CGFloat(min(1, abs(m))))
-                    }
+        let r = GraphCanvas.radius * (1 + CGFloat(min(1, abs(meter ?? 0))) * 0.35)
+        VStack(spacing: 5) {
+            ZStack {
+                if active {
+                    Circle()
+                        .fill(RadialGradient(colors: [Theme.coral.opacity(0.7), Theme.coral.opacity(0)],
+                                             center: .center, startRadius: 0, endRadius: r * 2.6))
+                        .frame(width: r * 5.2, height: r * 5.2)
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 14))
-            }
-            VStack(spacing: 3) {
-                Text(text)
-                    .font(.callout.weight(.semibold))
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.7)
-                HStack(spacing: 6) {
-                    if page > 0 { Text("p.\(page)") }
-                    if isEnd { Image(systemName: "flag.checkered") }
-                    if let m = meter { Text(String(format: "%+.2f", m)).monospacedDigit() }
+                if isGap {
+                    Circle()
+                        .strokeBorder(Theme.coral, style: StrokeStyle(lineWidth: 2.5, dash: [5, 4]))
+                        .frame(width: r * 2 + 16, height: r * 2 + 16)
+                    Text("?").font(.system(size: 13, weight: .heavy)).foregroundStyle(Theme.coral)
+                        .offset(x: r + 10, y: -r - 6)
                 }
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+                Circle()
+                    .fill(fill)
+                    .frame(width: r * 2, height: r * 2)
+                    .shadow(color: fill.opacity(0.6), radius: active ? 12 : 5)
+                if selected || isSource {
+                    Circle()
+                        .strokeBorder(isSource ? Theme.gold : Color.white, lineWidth: 3)
+                        .frame(width: r * 2 + 8, height: r * 2 + 8)
+                }
+                if isEnd {
+                    Image(systemName: "flag.checkered")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.stage)
+                }
             }
-            .padding(8)
-            RoundedRectangle(cornerRadius: 14)
-                .strokeBorder(border, lineWidth: selected || active || isSource ? 3 : 1.5)
+            .frame(height: GraphCanvas.radius * 2 + 8)
+            Text(text)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(fill == Theme.coral ? Color(hex: 0xFFB4A3) : Theme.tealLabel)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.75)
+            HStack(spacing: 6) {
+                if page > 0 { Text("p.\(page)") }
+                if let m = meter { Text(String(format: "%+.2f", m)).monospacedDigit() }
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(Theme.mutedOnDark)
         }
-        .shadow(color: active ? Color.orange.opacity(0.7) : Color.black.opacity(0.1), radius: active ? 14 : 3, y: 1)
-        .scaleEffect(active ? 1.06 : 1)
+        .animation(.easeInOut(duration: 0.4), value: meter)
         .animation(.spring(duration: 0.3), value: active)
     }
 }

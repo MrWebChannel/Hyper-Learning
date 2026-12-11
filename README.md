@@ -2,17 +2,17 @@
 
 > "We perceive, encode, store, retrieve, but to learn is to link."
 
-Hyper-Learning is a Socratic learning app for iPad. The learner reads a PDF and teaches **Nova**, a teachable agent whose whole brain is the learner's own graph of cards and arrows built from that PDF. Nova answers only by following the learner's arrows, so when Nova gets something wrong, the graph is wrong, and fixing the graph is how the learner learns.
+Hyper-Learning is a Socratic learning app for iPad. The learner reads a PDF and teaches **Zu-zu** (Sumerian for "to teach"; formerly called Nova), a teachable agent whose whole brain is the learner's own graph of cards and arrows built from that PDF. Zu-zu answers only by following the learner's arrows, so when Zu-zu gets something wrong, the graph is wrong, and fixing the graph is how the learner learns.
 
 The app never quizzes facts or keeps answer-key graphs. Instead it asks one Socratic question at a time, on the "bridges" between what the book says and what the learner values, believes and is interested in.
 
 ## Status
 
-First playable slice (v0.1): open a PDF beside your graph, answer Kole's Empathic Sense Making questions (by typing or holding the mic), build cards and arrows, have Nova play the graph aloud and stop at gaps, press Play to run "what happens if", and compare with the PDF page. The design's source of truth is [`spec/domain-model.md`](spec/domain-model.md) (v0.2).
+First playable slice (v0.1): open a PDF beside your graph, answer Kole's Empathic Sense Making questions (by typing or holding the mic), build cards and arrows, have Zu-zu play the graph aloud and stop at gaps, press Play to run "what happens if", and compare with the PDF page. The design's source of truth is [`spec/domain-model.md`](spec/domain-model.md) (v0.2).
 
 ## Version
 
-The splash screen and the Library show the version, e.g. **v0.1.4 (build 4)**. Every pull request bumps it (`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in the Xcode project), so you can check you're running the latest build.
+The splash screen and the Library show the version, e.g. **v0.1.6 (build 6)**. Every pull request bumps it (`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in the Xcode project), so you can check you're running the latest build.
 
 ## Run it in the iPad Simulator
 
@@ -23,21 +23,21 @@ You need a Mac with **Xcode 26** (free on the Mac App Store). Steps:
 3. **Pick an iPad.** At the top of the Xcode window, in the middle, you'll see **HyperLearning ›** followed by a device name. Click the device name and choose an iPad under **iOS Simulators**, for example **iPad Air 11-inch (M3)** or **iPad Pro 13-inch (M4)**.
 4. **Run.** Press **⌘R** (or the ▶ button at the top left). The first build takes a minute or two. The Simulator opens and the app launches.
 5. **Turn it sideways.** In the Simulator press **⌘→** (Device → Rotate Right). The app is designed for landscape.
-6. **Add the PDF.** In the app, tap **Add the sample (5-E paper)**: the 5-E paper is bundled. To add any other PDF: drag the PDF file from Finder onto the Simulator window, choose **On My iPad** in the Files sheet and tap **Save**. Then in the app tap **+ → Import a PDF…**, tap **Browse**, then **On My iPad**, and pick the file.
+6. **Add the PDF.** In the Library, tap the dashed **+** cover and choose **Add the sample (5-E paper)**, then **Play the graph**: the 5-E paper is bundled. To add any other PDF: drag the PDF file from Finder onto the Simulator window, choose **On My iPad** in the Files sheet and tap **Save**. Then in the app tap **+ → Import a PDF…**, tap **Browse**, then **On My iPad**, and pick the file.
 
 **If something goes wrong**
 - *"Signing for HyperLearning requires a development team"*: click **HyperLearning** at the top of the left sidebar, then the **HyperLearning** target, then **Signing & Capabilities**, and choose your name (Personal Team) under **Team**. The simulator normally doesn't need this; a real iPad does.
 - *No iPads in the device list*: repeat step 1.
 - *Build errors*: copy the red error text from Xcode's left sidebar (the ⚠︎ tab) and send it to Claude.
 
-**On-device AI.** Nova uses Apple Foundation Models when Apple Intelligence is on (on the Mac for the Simulator, or on the iPad). When it is off, Nova's panel says "On-device AI off: using templates" and everything still works with plain template wording. No data leaves the device.
+**On-device AI.** Zu-zu uses Apple Foundation Models when Apple Intelligence is on (on the Mac for the Simulator, or on the iPad). When it is off, Zu-zu's panel says "On-device AI off: using templates" and everything still works with plain template wording. No data leaves the device.
 
 ## Try it in five minutes (with the 5-E paper)
 
 1. Read page 4. Tap **Card** and make "Acknowledge stressors" (cite p. 4). Make "Trust" (p. 5), "Asking for help" (p. 6) and "Fear".
 2. Select "Acknowledge stressors", tap **Draw an arrow from here**, then tap "Trust". In the panel on the right set **Raises, High**. Draw "Trust → Asking for help" (Raises, Medium) and "Fear → Trust" (Lowers, Medium).
-3. Select "Acknowledge stressors" and tap **Nova, play from here**. Nova walks your arrows aloud and gets stuck at "Asking for help", because nothing comes out of it. Nova asks you one question. Answer it, fix the graph (or tap **It ends there**), then **Test again**.
-4. Select "Fear" and tap **Goes up**. Watch the meters drain and fill beat by beat. Nova shows the page that best matches the outcome; say whether the book agrees. If it disagrees, Nova asks one question and you repair an arrow.
+3. Select "Acknowledge stressors" and tap **Zu-zu, play from here**. Zu-zu walks your arrows aloud and gets stuck at "Asking for help", because nothing comes out of it. Zu-zu asks you one question. Answer it, fix the graph (or tap **It ends there**), then **Test again**.
+4. Select "Fear" and tap **Goes up**. Watch the meters drain and fill beat by beat. Zu-zu shows the page that best matches the outcome; say whether the book agrees. If it disagrees, Zu-zu asks one question and you repair an arrow.
 
 ## What's in the first slice
 
@@ -48,9 +48,9 @@ You need a Mac with **Xcode 26** (free on the Mac App Store). Steps:
 | Hold-to-talk voice answers (on-device speech) | `AI/VoiceInput.swift` |
 | Cards and arrows: raises/lowers, low/med/high, page, Plutchik feeling; hunches dashed, page-backed solid | `Views/GraphCanvas.swift`, `Views/InspectorPanel.swift` |
 | SwiftData kept flat (arrows store card ids) | `Model/Records.swift` |
-| Nova's walk (strongest arrow first, 4 beats, stops at dead ends and loops), on-device voice | `Engine/NovaWalker.swift`, `AI/NovaVoice.swift` |
+| Zu-zu's walk (strongest arrow first, 4 beats, stops at dead ends and loops), on-device voice | `Engine/NovaWalker.swift`, `AI/NovaVoice.swift` (code names still say Nova; the display name is `Agent.name`) |
 | Simulation: fuzzy cognitive map pulse, settles / swings / runs away, then page check | `Engine/Simulator.swift`, `PDF/PageFinder.swift` |
-| Session rulebook: build → test Nova → find the break → one question → repair → reflect | `Engine/Workspace.swift` |
+| Session rulebook: build → test Zu-zu → find the break → one question → repair → reflect | `Engine/Workspace.swift` |
 | Bounded on-device AI (word the walk, draft ONE question, match a question to a card) with template fallback and output checks | `AI/AITasks.swift` |
 | Hash-chained event log | `Engine/EventLog.swift` (toolbar → Event log) |
 
@@ -59,10 +59,10 @@ Not in this slice yet: the self graph and bridges, scenarios, crystal arrows (re
 ## Decisions so far
 
 - **Platform:** iPad only, SwiftUI, iPadOS 26. Built and run in Xcode on a Mac.
-- **AI:** on-device only (Apple Foundation Models). The AI only words Nova's walk, drafts one question or finds a page; a fixed session rulebook stops it from lecturing.
+- **AI:** on-device only (Apple Foundation Models). The AI only words Zu-zu's walk, drafts one question or finds a page; a fixed session rulebook stops it from lecturing.
 - **Storage:** SwiftData (flat models) for the learner's live, private state (graphs, edits, self graph); YAML for authored, shareable content (frameworks and scenarios). GRDB is the fallback if SwiftData gets in the way.
 - **PDFs:** the app keeps only a page index to find and show passages. It never stores a graph derived from the PDF.
 
 ## The 6 S's
 
-The learning path, and the app's main navigation: Sense-Making, Scripting, Scenarios, Simulations, Stand & Deliver, Scaling. The MVP starts with Sense-Making and the Nova teaching loop.
+The learning path, and the app's main navigation: Sense-Making, Scripting, Scenarios, Simulations, Stand & Deliver, Scaling. The MVP starts with Sense-Making and the Zu-zu teaching loop.
