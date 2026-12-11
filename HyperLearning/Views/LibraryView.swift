@@ -13,6 +13,7 @@ struct LibraryView: View {
     @Query private var allArrows: [ArrowRecord]
     @State private var importing = false
     @State private var errorText: String?
+    @State private var showSelfTest = false
 
     private var selected: BookRecord? { books.first { $0.id == selectedId } ?? books.first }
 
@@ -26,7 +27,16 @@ struct LibraryView: View {
                     .padding(.horizontal, 12).padding(.vertical, 6)
                     .background(Capsule().fill(Color.white))
                     .padding(.leading, 20)
+                Button { showSelfTest = true } label: {
+                    Label("AI self-test", systemImage: "stethoscope")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(Capsule().fill(Theme.violet))
+                }
+                .padding(.leading, 8)
             }
+            .sheet(isPresented: $showSelfTest) { SelfTestView() }
             .padding(.horizontal, 32)
             .padding(.top, 16)
 
