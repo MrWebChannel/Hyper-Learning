@@ -121,6 +121,13 @@ struct GraphSnapshot {
     }
 
     func name(_ id: String) -> String { card(id)?.text ?? "that card" }
+
+    /// Only the arrows backed by a page: what "Crystal: does it hold?" plays.
+    var crystalOnly: GraphSnapshot { GraphSnapshot(cards: cards, arrows: arrows.filter { $0.page > 0 }) }
+}
+
+enum SimMode: String {
+    case fluid, crystal
 }
 
 enum BreakKind: String {

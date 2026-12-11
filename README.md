@@ -12,7 +12,7 @@ First playable slice (v0.1): open a PDF beside your graph, answer Kole's Empathi
 
 ## Version
 
-The splash screen and the Library show the version, e.g. **v0.1.4 (build 4)**. Every pull request bumps it (`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in the Xcode project), so you can check you're running the latest build.
+The splash screen and the Library show the version, e.g. **v0.1.5 (build 5)**. Every pull request bumps it (`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in the Xcode project), so you can check you're running the latest build.
 
 ## Run it in the iPad Simulator
 
@@ -23,7 +23,7 @@ You need a Mac with **Xcode 26** (free on the Mac App Store). Steps:
 3. **Pick an iPad.** At the top of the Xcode window, in the middle, you'll see **HyperLearning ›** followed by a device name. Click the device name and choose an iPad under **iOS Simulators**, for example **iPad Air 11-inch (M3)** or **iPad Pro 13-inch (M4)**.
 4. **Run.** Press **⌘R** (or the ▶ button at the top left). The first build takes a minute or two. The Simulator opens and the app launches.
 5. **Turn it sideways.** In the Simulator press **⌘→** (Device → Rotate Right). The app is designed for landscape.
-6. **Add the PDF.** In the app, tap **Add the sample (5-E paper)**: the 5-E paper is bundled. To add any other PDF: drag the PDF file from Finder onto the Simulator window, choose **On My iPad** in the Files sheet and tap **Save**. Then in the app tap **+ → Import a PDF…**, tap **Browse**, then **On My iPad**, and pick the file.
+6. **Add the PDF.** In the Library, tap the dashed **+** cover and choose **Add the sample (5-E paper)**, then **Play the graph**: the 5-E paper is bundled. To add any other PDF: drag the PDF file from Finder onto the Simulator window, choose **On My iPad** in the Files sheet and tap **Save**. Then in the app tap **+ → Import a PDF…**, tap **Browse**, then **On My iPad**, and pick the file.
 
 **If something goes wrong**
 - *"Signing for HyperLearning requires a development team"*: click **HyperLearning** at the top of the left sidebar, then the **HyperLearning** target, then **Signing & Capabilities**, and choose your name (Personal Team) under **Team**. The simulator normally doesn't need this; a real iPad does.

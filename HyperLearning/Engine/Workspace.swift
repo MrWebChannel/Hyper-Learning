@@ -31,6 +31,17 @@ final class Workspace {
     var showPDF = true
 
     var meters: [String: Double] = [:]
+
+    /// Progress of the current walk or run, for "Nova is playing your graph · 2 of 3".
+    var progressIndex = 0
+    var progressTotal = 0
+    /// Fluid plays every arrow; crystal plays only page-backed arrows ("does it hold?").
+    var simMode: SimMode = .fluid
+    /// The last simulation, kept for the ending card and the level line.
+    var simResult: SimResult?
+    var simBeatShown = 0
+    /// Which of the six S's the learner is on (0 Sense-Making, 3 Simulations).
+    var sixS: Int { (simResult != nil || (isPlaying && !meters.isEmpty)) ? 3 : 0 }
     var isPlaying = false
     var activeCardId: String?
     var activeArrowId: String?
@@ -140,6 +151,13 @@ final class Workspace {
         return "To test Nova, add " + parts.joined(separator: " and ") + "."
     }
 
+    func clearRun() {
+        stopPlaying()
+        simResult = nil
+        meters = [:]
+        progressTotal = 0
+    }
+
     func stopPlaying() {
         runTask?.cancel()
         runTask = nil
@@ -226,6 +244,9 @@ final class Workspace {
         currentBreak = nil
         pageCheck = nil
         meters = [:]
+        simResult = nil
+        progressIndex = 0
+        progressTotal = walk.beats.count
         isPlaying = true
         log("nova_walked", "\(g.name(startId)): \(walk.beats.count) beats")
 
@@ -240,6 +261,7 @@ final class Workspace {
                 if Task.isCancelled { return }
                 self.activeArrowId = beat.arrow.id
                 self.activeCardId = beat.to.id
+                self.progressIndex += 1
                 let line = NovaWalker.beatLine(beat)
                 lines.append(line)
                 self.say(line)
@@ -269,7 +291,8 @@ final class Workspace {
         if case .deadEnd(let id) = walk.outcome {
             let name = g.name(id)
             let template = "When \(name) changes, what changes next, and which page tells you so?"
-            await raiseBreak(Break(kind: .deadEnd, cardIds: [id], page: 0, question: template),
+            let hint = PageFinder.search(document, texts: [name])?.page ?? 0   // a page hint, never the missing arrow
+            await raiseBreak(Break(kind: .deadEnd, cardIds: [id], page: hint, question: template),
                         situation: "Nova followed the learner's arrows and got stuck at the card '\(name)', which has no arrows out of it.")
         } else {
             await checkFeelingGaps(in: g)
@@ -281,14 +304,19 @@ final class Workspace {
     func simulate(from startId: String, push: Effect, in g: GraphSnapshot) {
         guard canTest(g) else { say(whatsMissing(g)); return }
         stopPlaying()
-        let result = Simulator.run(start: startId, push: push, in: g)
+        let played = simMode == .crystal ? g.crystalOnly : g
+        let result = Simulator.run(start: startId, push: push, in: played)
         lastRun = .sim(startId, push)
+        simResult = nil
+        simBeatShown = 0
+        progressIndex = 0
+        progressTotal = result.beats.count - 1
         step = .testNova
         currentBreak = nil
         pageCheck = nil
         isPlaying = true
         activeCardId = startId
-        log("simulation_run", "\(g.name(startId)) \(push.rawValue): \(result.beats.count - 1) beats")
+        log("simulation_run", "\(g.name(startId)) \(push.rawValue) \(simMode.rawValue): \(result.beats.count - 1) beats")
 
         runTask = Task { [weak self] in
             guard let self else { return }
@@ -300,12 +328,15 @@ final class Workspace {
             for (i, state) in result.beats.enumerated().dropFirst() {
                 if Task.isCancelled { return }
                 withAnimation(.easeInOut(duration: 0.7)) { self.meters = state }
+                self.progressIndex = i
+                self.simBeatShown = i
                 let line = Simulator.narrate(beat: i, previous: previous, current: state, start: startId, in: g)
                 previous = state
                 self.say(line)
                 await self.pause(line)
             }
             if Task.isCancelled { return }
+            self.simResult = result
             let end = result.ending.sentence(in: g)
             self.say(end)
             await self.pause(end)

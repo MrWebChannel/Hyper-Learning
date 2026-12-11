@@ -9,7 +9,7 @@ struct HyperLearningApp: App {
     var body: some Scene {
         WindowGroup {
             ZStack {
-                LibraryView()
+                AppShell()
                 if showSplash {
                     SplashView { withAnimation(.easeInOut(duration: 0.4)) { showSplash = false } }
                         .transition(.opacity)
