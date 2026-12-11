@@ -125,20 +125,22 @@ final class AITasks {
         #endif
     }
 
-    /// The Simulator borrows the Mac's Apple Intelligence model. When the Mac hasn't downloaded it,
-    /// availability still says "available" but every request fails with GenerationError -1
-    /// (the console shows "UnifiedAssetFramework Code=5000 ... no underlying assets ... com.apple.modelcatalog").
+    /// The Simulator borrows the Mac's Apple Intelligence model. When the Simulator's iPadOS version doesn't match
+    /// the Mac's model, availability still says "available" but every request fails with GenerationError -1.
+    /// Console signs: "UnifiedAssetFramework Code=5000 ... com.apple.modelcatalog" or
+    /// "PromptTemplateError.promptTemplateNotFound" for com.apple.fm.language.instruct_300m.safety.
     static func missingModelFiles(_ error: Error) -> Bool {
         let ns = error as NSError
         let d = (String(describing: error) + " " + ns.domain).lowercased()
-        if d.contains("modelcatalog") || d.contains("unifiedassetframework") || d.contains("asset") { return true }
+        if d.contains("modelcatalog") || d.contains("unifiedassetframework") || d.contains("asset")
+            || d.contains("prompttemplate") || d.contains("modelmanager") { return true }
         return ns.code == -1 && d.contains("generationerror")
     }
 
     /// A plain-language reason for a model error, never the raw error text.
     static func friendly(_ error: Error) -> String {
         let d = String(describing: error).lowercased()
-        if missingModelFiles(error) { return "Apple Intelligence's model isn't downloaded on this Mac yet (turn it on in the Mac's System Settings → Apple Intelligence & Siri, let it finish downloading, then restart the Simulator)" }
+        if missingModelFiles(error) { return "this Simulator can't reach Apple's on-device model (its iPadOS version doesn't match the model on this Mac)" }
         if d.contains("guardrail") { return "the model's safety filter declined this passage" }
         if d.contains("context") { return "the passage was too long for the model" }
         if d.contains("asset") || d.contains("download") { return "the model is still downloading" }

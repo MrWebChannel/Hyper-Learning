@@ -12,7 +12,7 @@ First playable slice (v0.1): open a PDF beside your graph, answer Kole's Empathi
 
 ## Version
 
-The splash screen and the Library show the version, e.g. **v0.1.10 (build 10)**. Every pull request bumps it (`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in the Xcode project), so you can check you're running the latest build.
+The splash screen and the Library show the version, e.g. **v0.1.12 (build 12)**. Every pull request bumps it (`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `Config/Version.xcconfig`, not in the Xcode project file, so your signing team setting never clashes with Pull), so you can check you're running the latest build.
 
 ## Run it in the iPad Simulator
 
@@ -68,3 +68,17 @@ Not in this slice yet: the self graph and bridges, scenarios, crystal arrows (re
 ## The 6 S's
 
 The learning path, and the app's main navigation: Sense-Making, Scripting, Scenarios, Simulations, Stand & Deliver, Scaling. The MVP starts with Sense-Making and the Zu-zu teaching loop.
+
+## Run on a real iPad (free Apple ID)
+
+On-device AI (Apple Foundation Models) needs a device with Apple Intelligence, such as an M1 iPad or later on iPadOS 26.
+
+1. On the iPad: Settings → Apple Intelligence & Siri → turn it on and wait for the download to finish.
+2. Plug the iPad into the Mac with a cable, unlock it, and tap **Trust**.
+3. In Xcode: click the **HyperLearning** project (blue icon, top left) → target **HyperLearning** → **Signing & Capabilities** → keep "Automatically manage signing" on → **Team**: choose your Personal Team (or Add an Account… and sign in with your Apple ID).
+4. If Xcode says the bundle identifier isn't available, add something to it, e.g. `com.mrwebchannel.HyperLearning.kole`.
+5. On the iPad: Settings → Privacy & Security → **Developer Mode** → on, then restart the iPad when it asks.
+6. In Xcode's device menu at the top, pick your iPad, then press ⌘R. The first time, Xcode may spend a few minutes preparing the iPad.
+7. If the iPad says "Untrusted Developer": Settings → General → VPN & Device Management → your Apple ID → **Trust**, then ⌘R again.
+
+With a free Apple ID the app stops opening after 7 days. Press ⌘R again to reinstall it.
