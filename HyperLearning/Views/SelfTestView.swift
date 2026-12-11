@@ -122,9 +122,10 @@ struct SelfTestView: View {
                     """)
         if sawMissingModel {
             lines.append(Line(title: "What this means", ok: nil, detail: """
-            The model files aren't on this Mac. The Simulator uses the Mac's own Apple Intelligence model.
-            On the Mac: System Settings → Apple Intelligence & Siri → turn on Apple Intelligence.
-            Wait until it says it's ready (the download can take a while), then quit the Simulator and press ⌘R again.
+            This Simulator can't use Apple's on-device model. Apple Intelligence on the Mac is fine;
+            the Simulator's iPadOS version doesn't match the model the Mac has.
+            Try a newer simulator: Xcode → Settings → Components, install the newest iOS simulator,
+            then pick an iPad with that version in the device menu and press ⌘R.
             """))
         }
         #else
