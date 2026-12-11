@@ -1,0 +1,5 @@
+// The app's version, shown on the splash screen and in the Library.
+// Every pull request bumps these two lines here, so the Xcode project file itself stays unchanged.
+// That keeps your own signing team choice (saved in the project file) from clashing with Pull.
+MARKETING_VERSION = 0.1.11
+CURRENT_PROJECT_VERSION = 11
