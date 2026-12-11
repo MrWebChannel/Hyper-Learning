@@ -63,15 +63,18 @@ enum PDFStore {
         }
         let book = BookRecord(title: title, fileName: fileName, pageCount: doc.pageCount)
         context.insert(book)
+        try? context.save()
         EventLog.append("book_imported", detail: title, bookId: book.id, in: context)
         return book
     }
 
     static func delete(_ book: BookRecord, context: ModelContext) {
+        try? context.save()
         try? FileManager.default.removeItem(at: url(for: book.fileName))
         let bid = book.id
         for c in (try? context.fetch(FetchDescriptor<CardRecord>())) ?? [] where c.bookId == bid { context.delete(c) }
         for a in (try? context.fetch(FetchDescriptor<ArrowRecord>())) ?? [] where a.bookId == bid { context.delete(a) }
         context.delete(book)
+        try? context.save()
     }
 }
