@@ -16,6 +16,9 @@ struct LibraryView: View {
                     Text("“We perceive, encode, store, retrieve, but to learn is to link.”")
                         .font(.title3.italic())
                         .foregroundStyle(.secondary)
+                    Text(AppVersion.label)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.tertiary)
 
                     if books.isEmpty {
                         emptyState
