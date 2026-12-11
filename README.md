@@ -8,7 +8,56 @@ The app never quizzes facts or keeps answer-key graphs. Instead it asks one Socr
 
 ## Status
 
-Design only. There is no app code yet. The single source of truth for the design is [`spec/domain-model.md`](spec/domain-model.md) (v0.2).
+First playable slice (v0.1): open a PDF beside your graph, use the five lenses as prompts, build cards and arrows, have Nova play the graph aloud and stop at gaps, press Play to run "what happens if", and compare with the PDF page. The design's source of truth is [`spec/domain-model.md`](spec/domain-model.md) (v0.2).
+
+## Run it in the iPad Simulator
+
+You need a Mac with **Xcode 26** (free on the Mac App Store). Steps:
+
+1. **Install the iPad simulator, once.** Open Xcode. If it asks to install components, say yes. Then go to **Xcode → Settings… → Components** and make sure **iOS 26** (it covers iPadOS) shows as installed; if it shows **Get**, click it and wait.
+2. **Get the code.** Open **Terminal** and paste:
+   ```
+   cd ~/Developer 2>/dev/null || cd ~
+   git clone https://github.com/mrwebchannel/hyper-learning.git
+   cd hyper-learning
+   git checkout claude/project-thread-dwsgbx
+   open HyperLearning.xcodeproj
+   ```
+   (After the pull request is merged you can skip the `git checkout` line. If git asks you to sign in, use your GitHub account, since the repo is private.)
+3. **Pick an iPad.** At the top of the Xcode window, in the middle, you'll see **HyperLearning ›** followed by a device name. Click the device name and choose an iPad under **iOS Simulators**, for example **iPad Air 11-inch (M3)** or **iPad Pro 13-inch (M4)**.
+4. **Run.** Press **⌘R** (or the ▶ button at the top left). The first build takes a minute or two. The Simulator opens and the app launches.
+5. **Turn it sideways.** In the Simulator press **⌘→** (Device → Rotate Right). The app is designed for landscape.
+6. **Add the PDF.** In the app, tap **Add the sample (5-E paper)**: the 5-E paper is bundled. To add any other PDF: drag the PDF file from Finder onto the Simulator window, choose **On My iPad** in the Files sheet and tap **Save**. Then in the app tap **+ → Import a PDF…**, tap **Browse**, then **On My iPad**, and pick the file.
+
+**If something goes wrong**
+- *"Signing for HyperLearning requires a development team"*: click **HyperLearning** at the top of the left sidebar, then the **HyperLearning** target, then **Signing & Capabilities**, and choose your name (Personal Team) under **Team**. The simulator normally doesn't need this; a real iPad does.
+- *No iPads in the device list*: repeat step 1.
+- *Build errors*: copy the red error text from Xcode's left sidebar (the ⚠︎ tab) and send it to Claude.
+
+**On-device AI.** Nova uses Apple Foundation Models when Apple Intelligence is on (on the Mac for the Simulator, or on the iPad). When it is off, Nova's panel says "On-device AI off: using templates" and everything still works with plain template wording. No data leaves the device.
+
+## Try it in five minutes (with the 5-E paper)
+
+1. Read page 4. Tap **Card** and make "Acknowledge stressors" (cite p. 4). Make "Trust" (p. 5), "Asking for help" (p. 6) and "Fear".
+2. Select "Acknowledge stressors", tap **Draw an arrow from here**, then tap "Trust". In the panel on the right set **Raises, High**. Draw "Trust → Asking for help" (Raises, Medium) and "Fear → Trust" (Lowers, Medium).
+3. Select "Acknowledge stressors" and tap **Nova, play from here**. Nova walks your arrows aloud and gets stuck at "Asking for help", because nothing comes out of it. Nova asks you one question. Answer it, fix the graph (or tap **It ends there**), then **Test again**.
+4. Select "Fear" and tap **Goes up**. Watch the meters drain and fill beat by beat. Nova shows the page that best matches the outcome; say whether the book agrees. If it disagrees, Nova asks one question and you repair an arrow.
+
+## What's in the first slice
+
+| Spec piece | Where |
+|---|---|
+| Library and PDF import (PDFKit), sample PDF | `Views/LibraryView.swift`, `PDF/PDFStore.swift` |
+| Five-lens framework prompts (claim-to-claim) | `Model/Framework.swift`, lens bar in `Views/WorkspaceView.swift` |
+| Cards and arrows: raises/lowers, low/med/high, page, Plutchik feeling; hunches dashed, page-backed solid | `Views/GraphCanvas.swift`, `Views/InspectorPanel.swift` |
+| SwiftData kept flat (arrows store card ids) | `Model/Records.swift` |
+| Nova's walk (strongest arrow first, 4 beats, stops at dead ends and loops), on-device voice | `Engine/NovaWalker.swift`, `AI/NovaVoice.swift` |
+| Simulation: fuzzy cognitive map pulse, settles / swings / runs away, then page check | `Engine/Simulator.swift`, `PDF/PageFinder.swift` |
+| Session rulebook: build → test Nova → find the break → one question → repair → reflect | `Engine/Workspace.swift` |
+| Bounded on-device AI (word the walk, draft ONE question, match a question to a card) with template fallback and output checks | `AI/AITasks.swift` |
+| Hash-chained event log | `Engine/EventLog.swift` (toolbar → Event log) |
+
+Not in this slice yet: the self graph and bridges, scenarios, crystal arrows (recalls), reviews, before-session confidence, YAML loading (the five lenses are built in for now), voice input, video and sharing.
 
 ## Decisions so far
 
