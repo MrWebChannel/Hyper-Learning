@@ -1,0 +1,12 @@
+// Where the app can run.
+// iPad Simulator: no signing team needed.
+// Mac: run as a Mac Catalyst app on "My Mac (Mac Catalyst)". It is signed to run locally,
+// so it needs no Apple developer team, and it uses the Mac's own Apple Intelligence model.
+SUPPORTS_MACCATALYST = YES
+SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO
+
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_STYLE[sdk=macosx*] = Manual
+CODE_SIGN_IDENTITY[sdk=macosx*] = -
+DEVELOPMENT_TEAM[sdk=macosx*] =
+PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*] =

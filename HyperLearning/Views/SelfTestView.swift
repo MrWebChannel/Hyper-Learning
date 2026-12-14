@@ -86,7 +86,7 @@ struct SelfTestView: View {
         #if targetEnvironment(simulator)
         let where_ = "Simulator"
         #else
-        let where_ = "Device"
+        let where_ = ProcessInfo.processInfo.isMacCatalystApp ? "Mac (Catalyst)" : "Device"
         #endif
         lines.append(Line(title: "Where", ok: nil, detail: """
         \(where_), \(UIDevice.current.model), iPadOS \(UIDevice.current.systemVersion)

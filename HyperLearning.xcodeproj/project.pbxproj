@@ -190,7 +190,6 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = A10000000000000000000080 /* Version.xcconfig */;
 			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Hyper-Learning";
@@ -207,8 +206,6 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.mrwebchannel.HyperLearning;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SUPPORTS_MACCATALYST = NO;
-				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -220,7 +217,6 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = A10000000000000000000080 /* Version.xcconfig */;
 			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Hyper-Learning";
@@ -237,8 +233,6 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.mrwebchannel.HyperLearning;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SUPPORTS_MACCATALYST = NO;
-				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;

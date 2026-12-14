@@ -12,7 +12,7 @@ First playable slice (v0.1): open a PDF beside your graph, answer Kole's Empathi
 
 ## Version
 
-The splash screen and the Library show the version, e.g. **v0.1.12 (build 12)**. Every pull request bumps it (`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `Config/Version.xcconfig`, not in the Xcode project file, so your signing team setting never clashes with Pull), so you can check you're running the latest build.
+The splash screen and the Library show the version, e.g. **v0.1.13 (build 13)**. Every pull request bumps it (`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `Config/Version.xcconfig`, not in the Xcode project file, so your signing team setting never clashes with Pull), so you can check you're running the latest build.
 
 ## Run it in the iPad Simulator
 
@@ -68,6 +68,14 @@ Not in this slice yet: the self graph and bridges, scenarios, crystal arrows (re
 ## The 6 S's
 
 The learning path, and the app's main navigation: Sense-Making, Scripting, Scenarios, Simulations, Stand & Deliver, Scaling. The MVP starts with Sense-Making and the Zu-zu teaching loop.
+
+## Run on your Mac (no developer account needed)
+
+The iPad Simulator can't use Apple's on-device model, but a Mac with Apple Intelligence can. The app also builds as a Mac app (Mac Catalyst), signed to run locally:
+
+1. In Xcode's device menu at the top (where it says iPad Pro…), choose **My Mac (Mac Catalyst)**.
+2. Press ⌘R. The app opens in its own Mac window.
+3. If macOS asks for microphone or speech access, allow it to use voice input.
 
 ## Run on a real iPad (free Apple ID)
 
