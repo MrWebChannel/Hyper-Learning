@@ -221,6 +221,56 @@ final class AITasks {
         return "the on-device model didn't answer this time"
     }
 
+    /// suggestPetal: which square of the Mirror's lotus a reflection most likely belongs in, a second guess,
+    /// and a one-line reason. A suggestion only: the learner keeps it, moves it, or lets it go.
+    /// My core is never suggested; the learner promotes cards into it themselves.
+    func suggestPetal(for reflection: String) async -> PetalGuess {
+        let ring = Petal.ring
+        if isAvailable {
+            let list = ring.enumerated()
+                .map { "\($0.offset + 1). \($0.element.info.short): \($0.element.info.question)" }
+                .joined(separator: "\n")
+            let instructions = """
+            You sort a person's reflection about their own life into the square of their personal identity matrix it fits best. \
+            Reply on one line in this exact form: best number, second number | a short reason starting with "because you". \
+            Do not judge or give advice.
+            """
+            if let out = await respond(instructions: instructions, prompt: "Squares:\n\(list)\n\nReflection: \(reflection)") {
+                let parts = out.split(separator: "|", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                let numbers = (parts.first ?? "").split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+                    .filter { (1...ring.count).contains($0) }
+                if let a = numbers.first {
+                    let first = ring[a - 1]
+                    let second = numbers.dropFirst().first.map { ring[$0 - 1] }.flatMap { $0 == first ? nil : $0 }
+                    var reason = parts.count > 1 ? parts[1] : ""
+                    reason = reason.trimmingCharacters(in: CharacterSet(charactersIn: " \"'.“”*"))
+                    if !reason.lowercased().hasPrefix("because") || reason.count > 160 || reason.contains("?") {
+                        reason = Self.templateReason(first)
+                    }
+                    return PetalGuess(first: first, second: second, reason: reason)
+                }
+            }
+        }
+        return Self.keywordPetal(reflection)
+    }
+
+    static func templateReason(_ p: Petal) -> String {
+        "because it sounds like an answer to \u{201C}\(p.info.question)\u{201D}"
+    }
+
+    /// The fallback when the model is off: count each square's hint words in the reflection.
+    static func keywordPetal(_ reflection: String) -> PetalGuess {
+        let lower = " " + reflection.lowercased() + " "
+        let scored = Petal.ring.map { p -> (Petal, Int) in
+            (p, p.info.hints.filter { lower.contains(" " + $0) }.count)
+        }.sorted { $0.1 > $1.1 }
+        guard let top = scored.first, top.1 > 0 else {
+            return PetalGuess(first: .act, second: .drives, reason: "a first guess: move it if it fits better somewhere else")
+        }
+        let second = scored.dropFirst().first(where: { $0.1 > 0 })?.0
+        return PetalGuess(first: top.0, second: second, reason: templateReason(top.0))
+    }
+
     /// matchAskToCard: which card is the learner's question about?
     func matchAskToCard(_ ask: String, cards: [GCard]) async -> GCard? {
         guard !cards.isEmpty else { return nil }

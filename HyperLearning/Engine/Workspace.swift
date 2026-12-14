@@ -425,9 +425,18 @@ final class Workspace {
         log("reflected", note)
         let reflection = note.trimmingCharacters(in: .whitespacesAndNewlines)
         if !reflection.isEmpty, let context {
-            // What the learner said about their own life waits in the Self matrix until they keep it.
-            context.insert(SelfCardRecord(text: reflection, bookId: bookId, sessionId: session?.id ?? ""))
+            // What the learner said about their own life waits in the Mirror until they keep it.
+            // Zu-zu guesses which lotus square it belongs in; the learner still decides.
+            let card = SelfCardRecord(text: reflection, bookId: bookId, sessionId: session?.id ?? "")
+            context.insert(card)
             log("self_card_proposed", reflection)
+            Task { @MainActor in
+                let guess = await AITasks.shared.suggestPetal(for: reflection)
+                card.suggestedRaw = guess.first.rawValue
+                card.secondRaw = guess.second?.rawValue ?? ""
+                card.reason = guess.reason
+                try? context.save()
+            }
         }
         log("session_ended", session?.id ?? "")
         reflectPauseEnds = nil
@@ -436,7 +445,7 @@ final class Workspace {
         startSession()
         persist()
         let change = before > 0 ? "You went from \(before) to \(confidence) out of 5. " : ""
-        let kept = reflection.isEmpty ? "" : "Your reflection is waiting in the Self matrix. "
+        let kept = reflection.isEmpty ? "" : "Your reflection is waiting in your Mirror. "
         say("Thanks. \(change)\(kept)Keep building whenever you're ready.")
     }
 

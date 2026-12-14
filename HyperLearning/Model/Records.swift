@@ -159,20 +159,28 @@ final class SessionRecord {
     }
 }
 
-/// A card about the learner (values, beliefs, interests), for the Self matrix.
+/// A card about the learner (values, beliefs, interests), for the Mirror's lotus.
 /// For now they come from Reflect: what the learner said about their own life arrives as `pending`
 /// until the learner keeps it (Principle 1: nothing enters the self graph unless the learner made or accepted it).
 @Model
 final class SelfCardRecord {
     @Attribute(.unique) var id: String
     var text: String
-    /// "reflection" for now; values, foundations and interests come with the full Self matrix.
+    /// "reflection" for now; foundation tags come in a later build.
     var kindRaw: String
     /// "pending", "kept" or "dismissed".
     var statusRaw: String
     var bookId: String
     var sessionId: String
     var createdAt: Date
+    /// Where the card sits in the Mirror's lotus (a `Petal` raw value). Empty until the learner keeps it somewhere.
+    var petalRaw: String = ""
+    /// Zu-zu's suggestion, its second guess, and a one-line reason. Suggestions only; the learner decides.
+    var suggestedRaw: String = ""
+    var secondRaw: String = ""
+    var reason: String = ""
+    /// The learner promoted this card into My core. Never set automatically.
+    var isCore: Bool = false
 
     init(text: String, bookId: String, sessionId: String) {
         self.id = "self." + UUID().uuidString
@@ -182,7 +190,16 @@ final class SelfCardRecord {
         self.bookId = bookId
         self.sessionId = sessionId
         self.createdAt = Date()
+        self.petalRaw = ""
+        self.suggestedRaw = ""
+        self.secondRaw = ""
+        self.reason = ""
+        self.isCore = false
     }
+
+    var petal: Petal? { Petal(rawValue: petalRaw) }
+    var suggested: Petal? { Petal(rawValue: suggestedRaw) }
+    var second: Petal? { Petal(rawValue: secondRaw) }
 }
 
 /// Append-only, hash-chained log (spec: "Event log").

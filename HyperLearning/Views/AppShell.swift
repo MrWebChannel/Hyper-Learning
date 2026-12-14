@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-/// The app's frame: the room you're in, with the rooms in the bottom bar (Library, Graphs, Self matrix, Media room).
+/// The app's frame: the room you're in, with the rooms in the bottom bar (Library, Workshop, Mirror, Studio, Office).
 struct AppShell: View {
     @Query(sort: \BookRecord.addedAt, order: .reverse) private var books: [BookRecord]
     @State private var room: Room = .library
@@ -18,9 +18,9 @@ struct AppShell: View {
                 case .library:
                     LibraryView(selectedId: $openBookId) { id in
                         openBookId = id
-                        room = .graphs
+                        room = .workshop
                     }
-                case .graphs:
+                case .workshop:
                     if let book = openBook {
                         WorkspaceView(book: book).id(book.id)
                     } else {
@@ -28,18 +28,22 @@ struct AppShell: View {
                                         text: "Drop a book on the turntable in the Library, then press Play the graph.",
                                         icon: "point.3.connected.trianglepath.dotted", dark: true)
                     }
-                case .selfMatrix:
-                    SelfMatrixView()
-                case .media:
-                    PlaceholderRoom(title: "Media room",
-                                    text: "Intro videos, scripts, your takes and the teleprompter. Coming in a later build.",
+                case .mirror:
+                    MirrorView()
+                case .studio:
+                    PlaceholderRoom(title: "Studio",
+                                    text: "Tell a story from what you learned: what was going on, what got in the way, what you tried and what happened. Coming in a later build.",
                                     icon: "play.rectangle.fill", dark: false)
+                case .office:
+                    PlaceholderRoom(title: "Office",
+                                    text: "Three dashboards (values, moral foundations, interests) that check whether your Mirror, Workshop and Studio agree. Coming in a later build.",
+                                    icon: "chart.bar.doc.horizontal", dark: false)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            RoomBar(room: $room, dark: room == .graphs)
+            RoomBar(room: $room, dark: room == .workshop)
         }
-        .background(room == .graphs ? Theme.stage : Theme.paper)
+        .background(room == .workshop ? Theme.stage : Theme.paper)
     }
 }
 
