@@ -245,6 +245,16 @@ struct ArrowInspector: View {
                 .buttonStyle(.plain)
             }
 
+            // Values and foundations this link argues for or against (read by the Office's consilience check).
+            FoundationTagsEditor(
+                text: "\(name(arrow.fromCardId)) \(arrow.effect == .raises ? "raises" : "lowers") \(name(arrow.toCardId))",
+                tagsRaw: $arrow.tagsRaw, suggestedRaw: $arrow.suggestedTagsRaw
+            ) { note in
+                if let context = ws.context {
+                    EventLog.append("arrow_tagged", detail: note, bookId: arrow.bookId, in: context)
+                }
+            }
+
             Button(role: .destructive) {
                 ws.deleteArrow(arrow)
             } label: {
