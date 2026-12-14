@@ -271,6 +271,48 @@ final class AITasks {
         return PetalGuess(first: top.0, second: second, reason: templateReason(top.0))
     }
 
+    /// suggestTags: up to three values or foundations (Schwartz, Haidt, RIASEC) that a self card or an arrow
+    /// upholds or works against. Suggestions only: the learner confirms or removes each one.
+    func suggestTags(for text: String) async -> [FoundationTag] {
+        let all = ValueFoundation.allCases
+        if isAvailable {
+            let list = all.enumerated()
+                .map { "\($0.offset + 1). \($0.element.title): \($0.element.gloss)" }
+                .joined(separator: "\n")
+            let instructions = """
+            You tag a short statement with the values it touches, from a numbered list. \
+            Pick at most three. For each, write the number and then + if the statement upholds or serves that value, \
+            or - if it works against it. Reply with one per line, like "11+" or "15-", and nothing else. \
+            Reply NONE if no value clearly fits.
+            """
+            if let out = await respond(instructions: instructions, prompt: "Values:\n\(list)\n\nStatement: \(text)") {
+                var tags: [FoundationTag] = []
+                for line in out.components(separatedBy: .newlines) {
+                    let digits = line.prefix(while: { !$0.isNumber }).count
+                    let rest = line.dropFirst(digits)
+                    let numText = rest.prefix(while: \.isNumber)
+                    guard let n = Int(numText), (1...all.count).contains(n) else { continue }
+                    let after = rest.dropFirst(numText.count).trimmingCharacters(in: .whitespaces)
+                    let tag = FoundationTag(all[n - 1], upholds: !after.hasPrefix("-"))
+                    if !tags.contains(where: { $0.foundation == tag.foundation }) { tags.append(tag) }
+                    if tags.count == 3 { break }
+                }
+                if !tags.isEmpty || out.uppercased().contains("NONE") { return tags }
+            }
+        }
+        return Self.keywordTags(text)
+    }
+
+    /// The fallback when the model is off: hint words, always read as "upholds".
+    static func keywordTags(_ text: String) -> [FoundationTag] {
+        let lower = " " + text.lowercased() + " "
+        let scored = ValueFoundation.allCases
+            .map { f in (f, f.hints.filter { lower.contains($0) }.count) }
+            .filter { $0.1 > 0 }
+            .sorted { $0.1 > $1.1 }
+        return scored.prefix(3).map { FoundationTag($0.0, upholds: true) }
+    }
+
     /// matchAskToCard: which card is the learner's question about?
     func matchAskToCard(_ ask: String, cards: [GCard]) async -> GCard? {
         guard !cards.isEmpty else { return nil }

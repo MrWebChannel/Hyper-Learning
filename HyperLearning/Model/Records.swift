@@ -65,6 +65,10 @@ final class ArrowRecord {
     var feelingRaw: String
     var intensityRaw: String
     var createdAt: Date
+    /// Values and foundations this arrow upholds or works against ("care+,authority-"), confirmed by the learner.
+    var tagsRaw: String = ""
+    /// Zu-zu's suggested tags, waiting for the learner. "-" means it asked and found none.
+    var suggestedTagsRaw: String = ""
 
     init(bookId: String, from: String, to: String, page: Int) {
         self.id = "arrow." + UUID().uuidString
@@ -77,6 +81,8 @@ final class ArrowRecord {
         self.feelingRaw = ""
         self.intensityRaw = Intensity.basic.rawValue
         self.createdAt = Date()
+        self.tagsRaw = ""
+        self.suggestedTagsRaw = ""
     }
 
     var effect: Effect {
@@ -181,6 +187,9 @@ final class SelfCardRecord {
     var reason: String = ""
     /// The learner promoted this card into My core. Never set automatically.
     var isCore: Bool = false
+    /// Values and foundations this card upholds or works against, confirmed by the learner; and Zu-zu's suggestions.
+    var tagsRaw: String = ""
+    var suggestedTagsRaw: String = ""
 
     init(text: String, bookId: String, sessionId: String) {
         self.id = "self." + UUID().uuidString
@@ -195,6 +204,8 @@ final class SelfCardRecord {
         self.secondRaw = ""
         self.reason = ""
         self.isCore = false
+        self.tagsRaw = ""
+        self.suggestedTagsRaw = ""
     }
 
     var petal: Petal? { Petal(rawValue: petalRaw) }

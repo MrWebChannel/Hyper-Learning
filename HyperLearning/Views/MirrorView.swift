@@ -409,6 +409,7 @@ private struct EmptyPetal: View {
 // MARK: - One blossom, opened
 
 private struct BlossomDetail: View {
+    @Environment(\.modelContext) private var context
     let petal: Petal
     let cards: [SelfCardRecord]
     let pending: [SelfCardRecord]
@@ -427,7 +428,7 @@ private struct BlossomDetail: View {
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
                     ForEach(Array(cells.enumerated()), id: \.offset) { _, cell in
-                        cell.frame(height: 190)
+                        cell.frame(height: 250)
                     }
                 }
             }
@@ -471,6 +472,12 @@ private struct BlossomDetail: View {
                 if c.isCore { SmallCaps("Core", color: Theme.violet) }
             }
             Text("Reflect \u{00B7} \(bookTitle(c.bookId))").font(.system(size: 11)).foregroundStyle(Theme.muted)
+            if !ghost {
+                FoundationTagsEditor(text: c.text, tagsRaw: Bindable(c).tagsRaw,
+                                     suggestedRaw: Bindable(c).suggestedTagsRaw, compact: true) { note in
+                    EventLog.append("self_card_tagged", detail: note, bookId: c.bookId, in: context)
+                }
+            }
             Spacer(minLength: 0)
             HStack(spacing: 6) {
                 if ghost {
