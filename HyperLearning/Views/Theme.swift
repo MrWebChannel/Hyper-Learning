@@ -15,6 +15,8 @@ enum Theme {
     static let coralText = Color(hex: 0xFF9B84)
     static let coralDeep = Color(hex: 0x2A1A17)
     static let violet = Color(hex: 0x7A5AF8)
+    static let violetPale = Color(hex: 0xECE6FF)
+    static let violetDeep = Color(hex: 0x5B3FD6)
     static let gold = Color(hex: 0xE0A100)
     static let crystal = Color(hex: 0xBFE3F0)
     static let muted = Color(hex: 0x6B7280)
@@ -89,22 +91,24 @@ struct SixSPath: View {
 }
 
 enum Room: String, CaseIterable, Identifiable {
-    case library, graphs, selfMatrix, media
+    case library, workshop, mirror, studio, office
     var id: String { rawValue }
     var title: String {
         switch self {
         case .library: return "Library"
-        case .graphs: return "Graphs"
-        case .selfMatrix: return "Self matrix"
-        case .media: return "Media room"
+        case .workshop: return "Workshop"
+        case .mirror: return "Mirror"
+        case .studio: return "Studio"
+        case .office: return "Office"
         }
     }
     var icon: String {
         switch self {
         case .library: return "books.vertical.fill"
-        case .graphs: return "point.3.connected.trianglepath.dotted"
-        case .selfMatrix: return "person.fill"
-        case .media: return "play.rectangle.fill"
+        case .workshop: return "point.3.connected.trianglepath.dotted"
+        case .mirror: return "camera.macro"
+        case .studio: return "play.rectangle.fill"
+        case .office: return "chart.bar.doc.horizontal"
         }
     }
 }
