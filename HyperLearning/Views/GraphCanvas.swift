@@ -48,6 +48,7 @@ struct GraphCanvas: View {
                         .padding(14)
                 }
             }
+            .coordinateSpace(name: "graph")
             .onAppear { ws.canvasSize = geo.size }
             .onChange(of: geo.size) { _, size in ws.canvasSize = size }
         }
@@ -157,6 +158,14 @@ struct GraphCanvas: View {
         }
     }
 
+    /// The drag offset, limited so the node stays inside the canvas.
+    private func clamped(_ c: CardRecord, _ t: CGSize, in size: CGSize) -> CGSize {
+        let hw = Self.hit.width / 2, hh = Self.hit.height / 2
+        let x = min(max(hw, CGFloat(c.x) + t.width), max(hw, size.width - hw))
+        let y = min(max(Self.radius + 6, CGFloat(c.y) + t.height), max(hh, size.height - hh))
+        return CGSize(width: x - CGFloat(c.x), height: y - CGFloat(c.y))
+    }
+
     private func node(_ c: CardRecord, in size: CGSize) -> some View {
         let gap = ws.step == .ask && ws.currentBreak?.kind == .deadEnd && ws.currentBreak?.cardIds.first == c.id
         return IdeaNode(text: c.text,
@@ -171,13 +180,23 @@ struct GraphCanvas: View {
             .contentShape(Rectangle())
             .onTapGesture { ws.tapCard(c.id, arrows: arrows) }
             .gesture(
-                DragGesture(minimumDistance: 6)
-                    .onChanged { v in drag[c.id] = v.translation }
+                // Measured in the canvas's own space, not the moving node's, so the node doesn't fight the pointer.
+                // Kept inside the canvas while dragging, so nothing snaps on release.
+                DragGesture(minimumDistance: 4, coordinateSpace: .named("graph"))
+                    .onChanged { v in
+                        var t = Transaction()
+                        t.disablesAnimations = true
+                        withTransaction(t) { drag[c.id] = clamped(c, v.translation, in: size) }
+                    }
                     .onEnded { v in
-                        let hw = Double(Self.hit.width / 2), hh = Double(Self.hit.height / 2)
-                        c.x = min(max(hw, c.x + Double(v.translation.width)), max(hw, Double(size.width) - hw))
-                        c.y = min(max(Double(Self.radius) + 6, c.y + Double(v.translation.height)), max(hh, Double(size.height) - hh))
-                        drag[c.id] = nil
+                        let d = clamped(c, v.translation, in: size)
+                        var t = Transaction()
+                        t.disablesAnimations = true
+                        withTransaction(t) {
+                            c.x += Double(d.width)
+                            c.y += Double(d.height)
+                            drag[c.id] = nil
+                        }
                     }
             )
             // The node's circle sits at (x, y); the label hangs below it.

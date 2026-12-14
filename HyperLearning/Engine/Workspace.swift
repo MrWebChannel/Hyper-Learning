@@ -76,9 +76,9 @@ final class Workspace {
 
     var lens: FrameworkStep { framework.steps[lensIndex] }
     var promptItem: LensPrompt { lens.prompts[min(promptIndex, lens.prompts.count - 1)] }
-    /// The question as shown: Kole's question rewritten for the page being read, or Kole's wording as is.
+    /// The question as shown: Kole's question with a hook from the page in its blank, or Kole's wording as is.
     var prompt: String { slotPhrase ?? promptItem.text }
-    /// True when the shown question is the on-device rewrite (Kole's wording is then shown beneath it).
+    /// True when the shown question has a hook from the page (Kole's wording is then shown beneath it).
     var isRewritten: Bool { slotPhrase != nil }
 
     /// The phrase pulled from the PDF for the current question's slot, and its page.
@@ -129,9 +129,9 @@ final class Workspace {
         pageQuote = quote?.text
         quotePage = quote?.page ?? 0
 
-        let original = promptItem.text
-        let lensName = "\(lens.title), \(lens.thinker)"
-        let focus = lens.focus
+        // Kole's question stays his. The AI only supplies a short hook from the page for the question's blank,
+        // so the question asks about the learner's own situation, never the author's (Kole, 2026-12-14).
+        guard let template = promptItem.template, let slot = promptItem.slot else { slotStatus = .noBlank; return }
         let key = "\(lens.id).\(promptIndex).\(page)"
         if let cached = slotCache[key] {
             slotPhrase = cached.isEmpty ? nil : cached
@@ -149,12 +149,13 @@ final class Workspace {
         slotTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(0.6))      // wait until the learner stops scrolling
             if Task.isCancelled { return }
-            let result = await AITasks.shared.rewriteQuestion(original, lens: lensName, focus: focus, passage: text)
+            let result = await AITasks.shared.fillSlot(slot, passage: text)
             guard let self, !Task.isCancelled, self.currentPage == page else { return }
             switch result {
             case .phrase(let phrase):
-                self.slotCache[key] = phrase
-                self.slotPhrase = phrase
+                let question = template.replacingOccurrences(of: "{}", with: phrase)
+                self.slotCache[key] = question
+                self.slotPhrase = question
                 self.slotPage = page
                 self.slotStatus = .filled
             case .notFound:
@@ -422,6 +423,12 @@ final class Workspace {
         session?.endedAt = Date()
         log("confidence_recorded", "after \(confidence)")
         log("reflected", note)
+        let reflection = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !reflection.isEmpty, let context {
+            // What the learner said about their own life waits in the Self matrix until they keep it.
+            context.insert(SelfCardRecord(text: reflection, bookId: bookId, sessionId: session?.id ?? ""))
+            log("self_card_proposed", reflection)
+        }
         log("session_ended", session?.id ?? "")
         reflectPauseEnds = nil
         go(.reflected)
@@ -429,7 +436,8 @@ final class Workspace {
         startSession()
         persist()
         let change = before > 0 ? "You went from \(before) to \(confidence) out of 5. " : ""
-        say("Thanks. \(change)Keep building whenever you're ready.")
+        let kept = reflection.isEmpty ? "" : "Your reflection is waiting in the Self matrix. "
+        say("Thanks. \(change)\(kept)Keep building whenever you're ready.")
     }
 
     // MARK: Test Zu-zu: walk the arrows

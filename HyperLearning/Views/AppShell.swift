@@ -29,9 +29,7 @@ struct AppShell: View {
                                         icon: "point.3.connected.trianglepath.dotted", dark: true)
                     }
                 case .selfMatrix:
-                    PlaceholderRoom(title: "Self matrix",
-                                    text: "Your values, moral foundations, interests and beliefs, tagged with feelings. Coming in a later build.",
-                                    icon: "person.fill", dark: false)
+                    SelfMatrixView()
                 case .media:
                     PlaceholderRoom(title: "Media room",
                                     text: "Intro videos, scripts, your takes and the teleprompter. Coming in a later build.",

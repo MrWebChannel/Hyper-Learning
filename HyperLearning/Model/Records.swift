@@ -159,6 +159,32 @@ final class SessionRecord {
     }
 }
 
+/// A card about the learner (values, beliefs, interests), for the Self matrix.
+/// For now they come from Reflect: what the learner said about their own life arrives as `pending`
+/// until the learner keeps it (Principle 1: nothing enters the self graph unless the learner made or accepted it).
+@Model
+final class SelfCardRecord {
+    @Attribute(.unique) var id: String
+    var text: String
+    /// "reflection" for now; values, foundations and interests come with the full Self matrix.
+    var kindRaw: String
+    /// "pending", "kept" or "dismissed".
+    var statusRaw: String
+    var bookId: String
+    var sessionId: String
+    var createdAt: Date
+
+    init(text: String, bookId: String, sessionId: String) {
+        self.id = "self." + UUID().uuidString
+        self.text = text
+        self.kindRaw = "reflection"
+        self.statusRaw = "pending"
+        self.bookId = bookId
+        self.sessionId = sessionId
+        self.createdAt = Date()
+    }
+}
+
 /// Append-only, hash-chained log (spec: "Event log").
 /// Note: never name a SwiftData property `hash` or `description`: they clash with NSObject in the store and crash.
 @Model
