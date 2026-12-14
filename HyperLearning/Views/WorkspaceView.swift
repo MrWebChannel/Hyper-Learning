@@ -192,6 +192,13 @@ struct LensPanel: View {
                     .font(Theme.serif(21))
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
+                    .animation(.easeInOut(duration: 0.25), value: ws.prompt)
+                if ws.isRewritten {
+                    Text("Your question: \(ws.promptItem.text)")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 slotNote
                 HStack {
                     Button("Next question") { ws.nextPrompt() }
@@ -242,12 +249,12 @@ struct LensPanel: View {
     private var statusText: String {
         switch ws.slotStatus {
         case .idle: return "Open a page to tie the question to the PDF."
-        case .noBlank: return "This question has no blank; the quote above is from the page you're on."
-        case .filling: return "Reading p. \(ws.currentPage) to fill the blank…"
-        case .filled: return "Blank filled from p. \(ws.slotPage) by on-device AI."
-        case .modelOff: return "Apple Intelligence is off, so the blank stays general. The quote still comes from the page."
-        case .notFound: return "Nothing on p. \(ws.currentPage) fits this blank, so it stays general."
-        case .failed(let why): return "The blank stays general because \(why). The quote above is from the page."
+        case .noBlank: return "The quote above is from the page you're on."
+        case .filling: return "Reading p. \(ws.currentPage) to tailor the question…"
+        case .filled: return "Tailored to p. \(ws.slotPage) by on-device AI."
+        case .modelOff: return "Apple Intelligence is off, so this is your question as written. The quote still comes from the page."
+        case .notFound: return "Nothing on p. \(ws.currentPage) gave a good fit, so this is your question as written."
+        case .failed(let why): return "This is your question as written because \(why). The quote above is from the page."
         }
     }
 

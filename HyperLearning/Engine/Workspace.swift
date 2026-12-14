@@ -68,8 +68,10 @@ final class Workspace {
 
     var lens: FrameworkStep { framework.steps[lensIndex] }
     var promptItem: LensPrompt { lens.prompts[min(promptIndex, lens.prompts.count - 1)] }
-    /// The question as shown: Kole's wording, with a phrase from the PDF page in its slot when there is one.
-    var prompt: String { promptItem.filled(with: slotPhrase) }
+    /// The question as shown: Kole's question rewritten for the page being read, or Kole's wording as is.
+    var prompt: String { slotPhrase ?? promptItem.text }
+    /// True when the shown question is the on-device rewrite (Kole's wording is then shown beneath it).
+    var isRewritten: Bool { slotPhrase != nil }
 
     /// The phrase pulled from the PDF for the current question's slot, and its page.
     var slotPhrase: String?
@@ -115,8 +117,10 @@ final class Workspace {
         pageQuote = quote?.text
         quotePage = quote?.page ?? 0
 
-        guard let kind = promptItem.slot, promptItem.template != nil else { slotStatus = .noBlank; return }
         guard AITasks.shared.isAvailable else { slotStatus = .modelOff; return }
+        let original = promptItem.text
+        let lensName = "\(lens.title), \(lens.thinker)"
+        let focus = lens.focus
         let key = "\(lens.id).\(promptIndex).\(page)"
         if let cached = slotCache[key] {
             slotPhrase = cached.isEmpty ? nil : cached
@@ -131,7 +135,7 @@ final class Workspace {
         slotTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(0.6))      // wait until the learner stops scrolling
             if Task.isCancelled { return }
-            let result = await AITasks.shared.fillSlot(kind, passage: text)
+            let result = await AITasks.shared.rewriteQuestion(original, lens: lensName, focus: focus, passage: text)
             guard let self, !Task.isCancelled, self.currentPage == page else { return }
             switch result {
             case .phrase(let phrase):
