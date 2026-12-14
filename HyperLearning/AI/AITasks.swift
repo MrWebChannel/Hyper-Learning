@@ -97,7 +97,12 @@ final class AITasks {
         guard isAvailable else { return .failed("Apple Intelligence is off") }
         guard text.count > 80 else { return .notFound }
         #if canImport(FoundationModels)
-        let instructions = "Extract one short noun phrase (3 to 12 words) from the passage, using its own words. Reply with the phrase only, or NONE."
+        let instructions = """
+        Extract one short noun phrase (3 to 12 words) from the passage, using its own words. \
+        The passage's "I", "my", "we" and "our" are the author, not the reader: write the phrase in the third person, \
+        as a general situation anyone could be in (for example "an exit interview with two bosses"), never with I, me, my, we, us or our. \
+        Reply with the phrase only, or NONE.
+        """
         let prompt = "Phrase naming \(kind.ask):\n\n\(text)"
         var out = ""
         var lastError: Error?
@@ -119,6 +124,9 @@ final class AITasks {
         if let firstLine = out.components(separatedBy: .newlines).first { out = firstLine }
         for lead in ["Phrase: ", "The phrase is ", "Answer: "] where out.hasPrefix(lead) { out = String(out.dropFirst(lead.count)) }
         guard out.uppercased() != "NONE", !out.contains("?"), (6...120).contains(out.count) else { return .notFound }
+        // The author's experience stays the author's: no first person in a hook that will be read as "you".
+        guard let neutral = Self.thirdPerson(out) else { return .notFound }
+        out = neutral
         // Grounding check: most of the phrase's words must appear on the page.
         let keys = PageFinder.keywords([out])
         guard !keys.isEmpty else { return .notFound }
@@ -129,6 +137,21 @@ final class AITasks {
         #else
         return .failed("Foundation Models isn't in this SDK")
         #endif
+    }
+
+    /// Turns "my exit interview" into "the author's exit interview"; refuses a phrase built on I, me, we or us.
+    static func thirdPerson(_ phrase: String) -> String? {
+        var words: [String] = []
+        for w in phrase.split(separator: " ") {
+            let bare = w.lowercased().trimmingCharacters(in: .punctuationCharacters)
+            switch bare {
+            case "i", "me", "we", "us", "i'm", "i've", "myself", "ourselves": return nil
+            case "my", "our": words.append("the author's")
+            case "mine", "ours": words.append("the author's")
+            default: words.append(String(w))
+            }
+        }
+        return words.joined(separator: " ")
     }
 
     /// The Simulator borrows the Mac's Apple Intelligence model. When the Simulator's iPadOS version doesn't match

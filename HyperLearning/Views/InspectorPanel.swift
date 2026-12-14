@@ -106,11 +106,19 @@ struct CardInspector: View {
                 PageCiteRow(page: $card.page, current: ws.currentPage) { ws.currentPage = card.page; ws.showPDF = true }
             }
 
-            Button { ws.connectFromId = card.id } label: {
-                Label("Draw an arrow from here", systemImage: "arrow.up.right")
+            // Only offer what has something to point at: arrows need a second card, tests need a graph.
+            if cards.count < 2 {
+                Text("Add a second card. Then you can draw an arrow between them, and say how one raises or lowers the other.")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Theme.muted)
+            } else {
+                Button { ws.connectFromId = card.id } label: {
+                    Label("Draw an arrow from here", systemImage: "arrow.up.right")
+                }
+                .buttonStyle(BigButtonStyle())
             }
-            .buttonStyle(BigButtonStyle())
 
+            if ws.canTest(graph) {
             VStack(alignment: .leading, spacing: 10) {
                 Question("Test \(Agent.name)")
                 Button { ws.playNova(from: card.id, in: graph) } label: {
@@ -130,11 +138,11 @@ struct CardInspector: View {
                 Text(ws.simMode == .fluid ? "Fluid: plays every arrow, hunches too." : "Crystal: plays only arrows backed by a page.")
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.muted)
-                if !ws.canTest(graph) {
-                    Text(ws.whatsMissing(graph)).font(.system(size: 13)).foregroundStyle(Theme.coral)
-                }
             }
             .disabled(ws.isPlaying)
+            } else if cards.count >= 2 {
+                Text(ws.whatsMissing(graph)).font(.system(size: 13)).foregroundStyle(Theme.muted)
+            }
 
             arrowList("Arrows out", arrows.filter { $0.fromCardId == card.id }) { name($0.toCardId) }
             arrowList("Arrows in", arrows.filter { $0.toCardId == card.id }) { name($0.fromCardId) }

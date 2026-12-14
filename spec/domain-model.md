@@ -6,6 +6,8 @@ v0.3 (2026-12-11, **PROPOSED, not decided**): section-specific lens questions wr
 
 **Decided 2026-12-14 (Q-18):** Kole chose the on-device rewrite. Apple Foundation Models rewrites each of the 17 questions for the page being read, with the same checks (one question, about "you", never a quiz about the text) and a per-page cache. It runs on the Mac (Mac Catalyst) today, because the iPad Simulator can't reach the model. The Haiku Edge Function is not being built.
 
+**Changed 2026-12-14 (Kole's testing, v0.1.17):** full rewrites read the author's "I" as the learner ("your exit interview") and drifted off the lens. Now Kole's question is never reworded: for the questions with a blank, the on-device model only picks a short third-person phrase from the page ("an exit interview with two bosses"), the app drops it into Kole's template, and any I/me/we phrase is refused ("my" becomes "the author's"). Questions without a blank show as written.
+
 **Platform decided 2026-12-14:** Mac only for now (run as Mac Catalyst), all AI on device, aimed at M3 and newer Macs for power, storage and responsiveness. A mobile (iPad/iPhone) version comes later and will be quite different. This supersedes "iPad only".
 Status: **design only. No code yet.** This file is the single source of truth, as in Avalon.
 Diagrams: Miro board, sections "Interaction Map" and "Domain Model" below the v4 FCM screens.
@@ -535,7 +537,7 @@ Built in v0.1.15 as `Engine/Rulebook.swift`: `Rulebook.next(step, on: trigger)` 
 | `repair` | Adds, removes or changes an arrow or card, or takes a page hint | Hint = the page, never the missing arrow | nothing | Saved → `testZu-zu`; skipped → `reflect` |
 | `reflect` | Pauses 10 s; optional voice reflection on own life; confidence again | Shows before vs after confidence, tests and tests without a break; schedules reviews [later] | nothing | Done → the session ends; a new one starts at `build` |
 
-**Lens per break** (the question is asked through Kole's lens; the AI only words it): dead end → #2 Map Activity with Players (Weick); feeling gap → #1 Probe Situation (Dervin); missing bridge → #4 Brain Tool (Klein); page disagrees → no question, step back. Lens questions on the paper side are rewritten for the page only in `build`; in other steps they show as written.
+**Lens per break** (the question is asked through Kole's lens; the AI only words it): dead end → #2 Map Activity with Players (Weick); feeling gap → #1 Probe Situation (Dervin); missing bridge → #4 Brain Tool (Klein); page disagrees → no question, step back. Lens questions on the paper side get their page hook only in `build`; in other steps they show as written.
 
 Rules the machine enforces:
 - The AI is never asked for explanations, summaries or corrections, so it cannot lecture. Its output is checked: a `wordWalk` that names an idea that is not a card on the walk is thrown away and replaced by a plain template ("A raises B, so C drops").

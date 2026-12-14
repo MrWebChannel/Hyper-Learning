@@ -59,6 +59,7 @@ struct NovaPanel: View {
                             Image(systemName: ws.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                                 .foregroundStyle(Theme.tealBright)
                         }
+                        VoiceMenu(ws: ws)
                         Text(AITasks.shared.isAvailable ? "On-device AI" : "Templates")
                             .font(.system(size: 11))
                             .foregroundStyle(Theme.mutedOnDark)
@@ -125,8 +126,9 @@ struct NovaPanel: View {
             ReflectControls(ws: ws, reflection: $reflection, confidence: $confidence)
         } else {
             VStack(alignment: .leading, spacing: 6) {
-                if ws.needsConfidenceBefore {
-                    ConfidenceRow(title: "Before you start: how sure are you that you understand this?") { ws.setConfidenceBefore($0) }
+                // Asked once the graph can be tested, not on the first card: there's nothing to be sure about yet.
+                if ws.needsConfidenceBefore && ws.canTest(graph) {
+                    ConfidenceRow(title: "Before you test \(Agent.name): how sure are you that you understand this?") { ws.setConfidenceBefore($0) }
                 }
                 HStack(spacing: 10) {
                     DarkField(placeholder: "Ask \(Agent.name) something about your graph", text: $question, onSubmit: send)
@@ -135,10 +137,19 @@ struct NovaPanel: View {
                         .buttonStyle(ChipStyle(selected: true))
                         .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-                Text(ws.canTest(graph) ? "Or select an idea and press \(Agent.name), play from here." : ws.whatsMissing(graph))
+                Text(ws.canTest(graph) ? "Or select an idea and press \(Agent.name), play from here." : buildHint)
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.mutedOnDark)
             }
+        }
+    }
+
+    /// What to do next while building, one step at a time.
+    private var buildHint: String {
+        switch graph.cards.count {
+        case 0: return "Start with a card: one idea from the page, in your own words."
+        case 1: return "Add a second card, then draw an arrow between them."
+        default: return ws.whatsMissing(graph)
         }
     }
 
@@ -245,5 +256,38 @@ struct ReflectControls: View {
         parts.append("\(s.cleanTests) with no break")
         parts.append("\(s.breaksFound) break\(s.breaksFound == 1 ? "" : "s") found")
         return parts.joined(separator: " · ")
+    }
+}
+
+/// Pick Zu-zu's voice from the English voices installed on this Mac, best first.
+struct VoiceMenu: View {
+    let ws: Workspace
+    @AppStorage(NovaVoice.chosenKey) private var chosenId = ""
+
+    var body: some View {
+        Menu {
+            let current = NovaVoice.current?.identifier
+            ForEach(NovaVoice.choices.prefix(20), id: \.identifier) { v in
+                Button {
+                    NovaVoice.choose(v)
+                    chosenId = v.identifier
+                    ws.say("Hi, I'm \(Agent.name). This is how I sound now.")
+                } label: {
+                    if v.identifier == current {
+                        Label("\(v.name) · \(NovaVoice.qualityLabel(v))", systemImage: "checkmark")
+                    } else {
+                        Text("\(v.name) · \(NovaVoice.qualityLabel(v))")
+                    }
+                }
+            }
+            Divider()
+            Text("More voices: System Settings → Accessibility → Spoken Content → System Voice → Manage Voices")
+        } label: {
+            Label(NovaVoice.current?.name ?? "Voice", systemImage: "person.wave.2")
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.tealBright)
+        }
+        .fixedSize()
+        .id(chosenId)            // redraw the label when the pick changes
     }
 }
