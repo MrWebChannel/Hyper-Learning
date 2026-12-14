@@ -31,9 +31,7 @@ struct AppShell: View {
                 case .mirror:
                     MirrorView()
                 case .studio:
-                    PlaceholderRoom(title: "Studio",
-                                    text: "Tell a story from what you learned: what was going on, what got in the way, what you tried and what happened. Coming in a later build.",
-                                    icon: "play.rectangle.fill", dark: false)
+                    StudioView(bookId: openBook?.id ?? "")
                 case .office:
                     PlaceholderRoom(title: "Office",
                                     text: "Three dashboards (values, moral foundations, interests) that check whether your Mirror, Workshop and Studio agree. Coming in a later build.",

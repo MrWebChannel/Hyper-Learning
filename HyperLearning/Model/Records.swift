@@ -213,6 +213,55 @@ final class SelfCardRecord {
     var second: Petal? { Petal(rawValue: secondRaw) }
 }
 
+/// A story told in the Studio (Kole's four beats; the app never shows his acronym for them):
+/// what was going on, what got in the way, what you tried and expected ("if I..., then..."), and what happened.
+/// The "if I..., then..." is a link between two cards in the book's graph, so the outcome tests the graph,
+/// and the story's value tags say what the learner actually did. Both feed the Office's consilience check.
+@Model
+final class StoryRecord {
+    @Attribute(.unique) var id: String
+    var bookId: String
+    var title: String
+    var situation: String
+    var obstacle: String
+    var attempt: String
+    /// The hypothesis as a link: from card, raises or lowers, to card. Empty ids until the learner picks them.
+    var expectFromCardId: String
+    var expectToCardId: String
+    var expectEffectRaw: String
+    var outcome: String
+    /// "", "yes", "partly" or "no": did it happen as expected?
+    var matchedRaw: String
+    var tagsRaw: String = ""
+    var suggestedTagsRaw: String = ""
+    var createdAt: Date
+
+    init(bookId: String) {
+        self.id = "story." + UUID().uuidString
+        self.bookId = bookId
+        self.title = ""
+        self.situation = ""
+        self.obstacle = ""
+        self.attempt = ""
+        self.expectFromCardId = ""
+        self.expectToCardId = ""
+        self.expectEffectRaw = Effect.raises.rawValue
+        self.outcome = ""
+        self.matchedRaw = ""
+        self.tagsRaw = ""
+        self.suggestedTagsRaw = ""
+        self.createdAt = Date()
+    }
+
+    var expectEffect: Effect {
+        get { Effect(rawValue: expectEffectRaw) ?? .raises }
+        set { expectEffectRaw = newValue.rawValue }
+    }
+
+    /// The words the value tags are read from: what happened and what the learner did about it.
+    var tagText: String { [situation, obstacle, attempt].filter { !$0.isEmpty }.joined(separator: " ") }
+}
+
 /// Append-only, hash-chained log (spec: "Event log").
 /// Note: never name a SwiftData property `hash` or `description`: they clash with NSObject in the store and crash.
 @Model
