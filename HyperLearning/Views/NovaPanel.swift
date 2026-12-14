@@ -259,35 +259,74 @@ struct ReflectControls: View {
     }
 }
 
-/// Pick Zu-zu's voice from the English voices installed on this Mac, best first.
+/// Pick Zu-zu's voice: Kokoro (neural, on this Mac), your Personal Voice, or an installed Mac voice.
 struct VoiceMenu: View {
     let ws: Workspace
     @AppStorage(NovaVoice.chosenKey) private var chosenId = ""
+    @State private var kokoro = KokoroVoice.shared
+    @State private var personalNote: String?
 
     var body: some View {
         Menu {
-            let current = NovaVoice.current?.identifier
-            ForEach(NovaVoice.choices.prefix(20), id: \.identifier) { v in
+            Section("Kokoro · neural voice on this Mac") {
                 Button {
-                    NovaVoice.choose(v)
-                    chosenId = v.identifier
-                    ws.say("Hi, I'm \(Agent.name). This is how I sound now.")
+                    pick(NovaVoice.kokoroId, say: false)
+                    if kokoro.state == .ready { ws.say("Hi, I'm \(Agent.name). This is my Kokoro voice.") }
                 } label: {
-                    if v.identifier == current {
-                        Label("\(v.name) · \(NovaVoice.qualityLabel(v))", systemImage: "checkmark")
-                    } else {
-                        Text("\(v.name) · \(NovaVoice.qualityLabel(v))")
-                    }
+                    mark(chosenId == NovaVoice.kokoroId, "Kokoro · Heart (\(kokoro.statusText))")
                 }
             }
-            Divider()
-            Text("More voices: System Settings → Accessibility → Spoken Content → System Voice → Manage Voices")
+            Section("Your Personal Voice") {
+                let personal = NovaVoice.personalVoices
+                if personal.isEmpty {
+                    Button("Use my Personal Voice…") { askPersonal() }
+                } else {
+                    ForEach(personal, id: \.identifier) { v in
+                        Button { pick(v.identifier) } label: { mark(chosenId == v.identifier, "\(v.name) (Personal Voice)") }
+                    }
+                }
+                Button("Open Personal Voice settings") { NovaVoice.openPersonalVoiceSettings() }
+                Text(personalNote ?? NovaVoice.personalVoiceSteps)
+            }
+            Section("Mac voices") {
+                ForEach(NovaVoice.macVoices.prefix(15), id: \.identifier) { v in
+                    Button { pick(v.identifier) } label: {
+                        mark(chosenId == v.identifier || (chosenId.isEmpty && v.identifier == NovaVoice.systemVoice?.identifier),
+                             "\(v.name) · \(NovaVoice.qualityLabel(v))")
+                    }
+                }
+                Text("More: System Settings → Accessibility → Spoken Content → System Voice → Manage Voices")
+            }
         } label: {
-            Label(NovaVoice.current?.name ?? "Voice", systemImage: "person.wave.2")
+            Label(chosenId == NovaVoice.kokoroId && kokoro.state == .loading ? "Kokoro (downloading…)" : NovaVoice.currentName,
+                  systemImage: "person.wave.2")
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.tealBright)
         }
         .fixedSize()
         .id(chosenId)            // redraw the label when the pick changes
+    }
+
+    @ViewBuilder
+    private func mark(_ on: Bool, _ title: String) -> some View {
+        if on { Label(title, systemImage: "checkmark") } else { Text(title) }
+    }
+
+    private func pick(_ id: String, say: Bool = true) {
+        NovaVoice.choose(id: id)
+        chosenId = id
+        if say { ws.say("Hi, I'm \(Agent.name). This is how I sound now.") }
+    }
+
+    private func askPersonal() {
+        NovaVoice.requestPersonalVoice { ok in
+            if ok {
+                chosenId = NovaVoice.chosenId
+                ws.say("Hi, I'm \(Agent.name). Now I sound like you.")
+            } else {
+                personalNote = "No Personal Voice to use yet. " + NovaVoice.personalVoiceSteps + " If you just allowed it, quit and reopen the app."
+                NovaVoice.openPersonalVoiceSettings()
+            }
+        }
     }
 }

@@ -12,7 +12,7 @@ First playable slice (v0.1): open a PDF beside your graph, answer Kole's Empathi
 
 ## Version
 
-The splash screen and the Library show the version, e.g. **v0.1.21 (build 21)**. Every pull request bumps it (`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `Config/Version.xcconfig`, not in the Xcode project file, so your signing team setting never clashes with Pull), so you can check you're running the latest build.
+The splash screen and the Library show the version, e.g. **v0.1.22 (build 22)**. Every pull request bumps it (`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `Config/Version.xcconfig`, not in the Xcode project file, so your signing team setting never clashes with Pull), so you can check you're running the latest build.
 
 ## Run it in the iPad Simulator
 
@@ -90,3 +90,13 @@ On-device AI (Apple Foundation Models) needs a device with Apple Intelligence, s
 7. If the iPad says "Untrusted Developer": Settings → General → VPN & Device Management → your Apple ID → **Trust**, then ⌘R again.
 
 With a free Apple ID the app stops opening after 7 days. Press ⌘R again to reinstall it.
+
+## Zu-zu's voice
+
+Pick it from the voice menu beside Zu-zu (it shows the voice's name). Everything runs on the Mac.
+
+- **Kokoro · Heart**: a neural voice (Kokoro-82M, Apache-2.0, run through the FluidAudio Swift package, Apache-2.0). The first time you pick it, about 150 MB downloads once from Hugging Face; until then Zu-zu uses the Mac voice.
+- **Your Personal Voice**: make one in System Settings → Accessibility → Personal Voice and turn on "Allow applications to request to use", then choose "Use my Personal Voice…" in the menu. If you just allowed it, quit and reopen the app.
+- **Mac voices**: Premium and Enhanced English voices first. Download more in System Settings → Accessibility → Spoken Content → System Voice → Manage Voices.
+
+The first build after this change fetches the FluidAudio package, which takes a minute.
