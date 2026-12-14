@@ -65,13 +65,19 @@ final class AITasks {
     }
 
     /// draftQuestion: ONE open question. Must be a single sentence ending in a question mark.
-    func draftQuestion(template: String, situation: String) async -> String {
+    /// The rulebook picks the break and the lens; this only words the question, in that lens's spirit.
+    func draftQuestion(template: String, situation: String, lens: FrameworkStep? = nil) async -> String {
         let instructions = """
         You write ONE short, open Socratic question for a learner who is building a map of cards and arrows \
         from a text. Write a single sentence that ends with a question mark. Do not give answers, facts, or hints. \
-        Ask about the learner's own reasoning.
+        Ask about the learner's own reasoning, situation and feelings.
         """
-        let prompt = "Situation: \(situation)\nExample of the kind of question: \(template)\nWrite one question."
+        var prompt = "Situation: \(situation)\n"
+        if let lens {
+            prompt += "Ask it through this lens: \(lens.title) (\(lens.thinker)), about \(lens.focus.lowercased()). "
+            prompt += "Questions in this lens sound like: " + lens.prompts.prefix(3).map { "\"\($0.text)\"" }.joined(separator: " ") + "\n"
+        }
+        prompt += "Example of the kind of question: \(template)\nWrite one question."
         guard let out = await respond(instructions: instructions, prompt: prompt) else { return template }
         let oneQuestion = out.hasSuffix("?") && out.filter { $0 == "?" }.count == 1
         return (oneQuestion && (15...220).contains(out.count)) ? out : template
@@ -135,6 +141,49 @@ final class AITasks {
         if d.contains("modelcatalog") || d.contains("unifiedassetframework") || d.contains("asset")
             || d.contains("prompttemplate") || d.contains("modelmanager") { return true }
         return ns.code == -1 && d.contains("generationerror")
+    }
+
+    /// rewriteQuestion: Kole's question, reworded so it points at the passage being read.
+    /// Keeps the lens's intent and keeps it about the learner's own experience; never a quiz about the text.
+    func rewriteQuestion(_ original: String, lens: String, focus: String, passage: String) async -> SlotResult {
+        let text = String(passage.prefix(1200))
+        guard isAvailable else { return .failed("Apple Intelligence is off") }
+        guard text.count > 80 else { return .notFound }
+        #if canImport(FoundationModels)
+        let instructions = """
+        You rewrite a reflection question so it refers to the situation in the passage given. \
+        Keep the question's intent and keep it about the reader's own feelings, work and experience, using "you". \
+        Never ask what the passage, text or author says. Do not answer it. Reply with one question only.
+        """
+        let prompt = "Lens: \(lens) (\(focus))\nQuestion: \(original)\n\nPassage: \(text)"
+        var out = ""
+        var lastError: Error?
+        for attempt in 0..<2 {
+            do {
+                let model = attempt == 0 ? SystemLanguageModel(guardrails: .permissiveContentTransformations) : SystemLanguageModel.default
+                let session = LanguageModelSession(model: model, instructions: instructions)
+                out = try await session.respond(to: prompt).content
+                lastError = nil
+                break
+            } catch {
+                lastError = error
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+        if let lastError { return .failed(Self.friendly(lastError)) }
+        out = out.trimmingCharacters(in: CharacterSet(charactersIn: " \"'“”\n*"))
+        if let firstLine = out.components(separatedBy: .newlines).first(where: { $0.contains("?") }) { out = firstLine }
+        for lead in ["Question: ", "Rewritten question: ", "Rewritten: "] where out.hasPrefix(lead) { out = String(out.dropFirst(lead.count)) }
+        out = out.trimmingCharacters(in: .whitespaces)
+        let lower = out.lowercased()
+        let oneQuestion = out.hasSuffix("?") && out.filter { $0 == "?" }.count == 1
+        let aboutYou = lower.contains("you")
+        let quizzy = ["the passage", "the text", "the author", "according to", "the article", "the paper"].contains { lower.contains($0) }
+        guard oneQuestion, aboutYou, !quizzy, (20...240).contains(out.count) else { return .notFound }
+        return .phrase(out)
+        #else
+        return .failed("Foundation Models isn't in this SDK")
+        #endif
     }
 
     /// A plain-language reason for a model error, never the raw error text.
