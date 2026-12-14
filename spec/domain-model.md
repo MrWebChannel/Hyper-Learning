@@ -5,6 +5,8 @@ v0.2 (2026-12-11): plain-language definitions up front; Kole's answers on AI, st
 v0.3 (2026-12-11, **PROPOSED, not decided**): section-specific lens questions written once per PDF section by Claude Haiku through one small Supabase Edge Function, cached on the iPad, offline after that. See "PROPOSED: section questions from Claude Haiku" and Q-18. Everything else in v0.2 stands.
 
 **Decided 2026-12-14 (Q-18):** Kole chose the on-device rewrite. Apple Foundation Models rewrites each of the 17 questions for the page being read, with the same checks (one question, about "you", never a quiz about the text) and a per-page cache. It runs on the Mac (Mac Catalyst) today, because the iPad Simulator can't reach the model. The Haiku Edge Function is not being built.
+
+**Platform decided 2026-12-14:** Mac only for now (run as Mac Catalyst), all AI on device, aimed at M3 and newer Macs for power, storage and responsiveness. A mobile (iPad/iPhone) version comes later and will be quite different. This supersedes "iPad only".
 Status: **design only. No code yet.** This file is the single source of truth, as in Avalon.
 Diagrams: Miro board, sections "Interaction Map" and "Domain Model" below the v4 FCM screens.
 
