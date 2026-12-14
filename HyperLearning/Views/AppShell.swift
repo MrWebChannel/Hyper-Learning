@@ -33,9 +33,7 @@ struct AppShell: View {
                 case .studio:
                     StudioView(bookId: openBook?.id ?? "")
                 case .office:
-                    PlaceholderRoom(title: "Office",
-                                    text: "Three dashboards (values, moral foundations, interests) that check whether your Mirror, Workshop and Studio agree. Coming in a later build.",
-                                    icon: "chart.bar.doc.horizontal", dark: false)
+                    OfficeView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
