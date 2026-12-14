@@ -125,8 +125,9 @@ struct NovaPanel: View {
             ReflectControls(ws: ws, reflection: $reflection, confidence: $confidence)
         } else {
             VStack(alignment: .leading, spacing: 6) {
-                if ws.needsConfidenceBefore {
-                    ConfidenceRow(title: "Before you start: how sure are you that you understand this?") { ws.setConfidenceBefore($0) }
+                // Asked once the graph can be tested, not on the first card: there's nothing to be sure about yet.
+                if ws.needsConfidenceBefore && ws.canTest(graph) {
+                    ConfidenceRow(title: "Before you test \(Agent.name): how sure are you that you understand this?") { ws.setConfidenceBefore($0) }
                 }
                 HStack(spacing: 10) {
                     DarkField(placeholder: "Ask \(Agent.name) something about your graph", text: $question, onSubmit: send)
@@ -135,10 +136,19 @@ struct NovaPanel: View {
                         .buttonStyle(ChipStyle(selected: true))
                         .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-                Text(ws.canTest(graph) ? "Or select an idea and press \(Agent.name), play from here." : ws.whatsMissing(graph))
+                Text(ws.canTest(graph) ? "Or select an idea and press \(Agent.name), play from here." : buildHint)
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.mutedOnDark)
             }
+        }
+    }
+
+    /// What to do next while building, one step at a time.
+    private var buildHint: String {
+        switch graph.cards.count {
+        case 0: return "Start with a card: one idea from the page, in your own words."
+        case 1: return "Add a second card, then draw an arrow between them."
+        default: return ws.whatsMissing(graph)
         }
     }
 
