@@ -240,6 +240,7 @@ final class Workspace {
         log("card_added", t)
         selectedCardId = card.id
         selectedArrowId = nil
+        nextPrompt()             // Kole: once a card is made, the next lens question comes up by itself
     }
 
     func tapCard(_ id: String, arrows: [ArrowRecord]) {
