@@ -518,24 +518,32 @@ As in Avalon: immutable, hash-chained, `verify()` returns the first broken event
 ## The session rulebook (state machine) **[MVP]**
 
 ```
-build → testZu-zu → findBreak → ask → repair → testZu-zu … → reflect → done
-                       └── no break and time is up ──────→ reflect
+build → testZu-zu → findBreak → ask → repair → testZu-zu … → reflect → (new session) build
+                       ├── page disagrees → back to build, at the lens prompt the learner was on
+                       └── no break → build
+Reflect button (build, repair, page check) → reflect;  60 s idle → "Ready to reflect?" pop-up, once
 ```
+
+Built in v0.1.15 as `Engine/Rulebook.swift`: `Rulebook.next(step, on: trigger)` is the only place a step can change, and `Rulebook.allows(job, in: step)` is the only gate for an AI call. Decided by Kole on 2026-12-14: the break order, "page disagrees" stepping back instead of asking, the Reflect button plus the 60 s idle offer, asking at once (Q-10), and resuming where the learner left off.
 
 | Step | The learner | The app | The AI may only | Next |
 |---|---|---|---|---|
 | `build` | Works through a framework prompt; reads; makes cards and arrows; sets strength, page, feeling; adds a bridge. Gives a 1–5 confidence first. | Shows one prompt at a time; shows AI card suggestions as Proposals | `suggestCards` from the passage on screen | "Ready to test" with ≥ 3 cards and ≥ 2 arrows → `testZu-zu` |
 | `testZu-zu` | Asks Zu-zu a question, presses Play on a card, or (v2) gives Zu-zu a scenario | Walks or runs the graph; shows the beats | `matchAskToCard`, `wordWalk` | Always → `findBreak` |
-| `findBreak` | Reads the page the app found; says agrees, disagrees or not covered | Looks for a dead end, the learner's "disagrees", a feeling gap, a missing bridge | `findPage` | A break → `ask`; none and time left → `build`; none and time up → `reflect` |
-| `ask` | Answers ONE question by voice, or says "I don't know yet" | Picks the single most important break (dead end, then disagreement, then gap, then bridge (guess)) | `draftQuestion` (one sentence, must end in a question mark, no facts from outside the graph and page) | Answered → `repair`; "I don't know yet" → `reflect` (kept as an open question) |
+| `findBreak` | Reads the page the app found; says agrees, disagrees or not covered | Looks for a dead end, a feeling gap, a missing bridge [after the self matrix]; keyword page search, no AI today | `findPage` | "Disagrees" → back to `build` at the lens prompt the learner was on, page open, no question; another break → `ask`; none → `build` |
+| `ask` | Answers ONE question by voice, or says "I don't know yet" | Picks the single most important break (dead end, then disagreement, then feeling gap, then missing bridge: decided) and the lens that fits it | `draftQuestion` through that lens (one sentence, must end in a question mark, no facts from outside the graph and page) | Answered → `repair`; "I don't know yet" → `reflect` (kept as an open question); "It ends there" (dead end) → `build` |
 | `repair` | Adds, removes or changes an arrow or card, or takes a page hint | Hint = the page, never the missing arrow | nothing | Saved → `testZu-zu`; skipped → `reflect` |
-| `reflect` | Pauses 10 s; optional voice reflection on own life; confidence again | Schedules reviews; shows before vs after confidence and walks without breaks | nothing | → `done` |
+| `reflect` | Pauses 10 s; optional voice reflection on own life; confidence again | Shows before vs after confidence, tests and tests without a break; schedules reviews [later] | nothing | Done → the session ends; a new one starts at `build` |
+
+**Lens per break** (the question is asked through Kole's lens; the AI only words it): dead end → #2 Map Activity with Players (Weick); feeling gap → #1 Probe Situation (Dervin); missing bridge → #4 Brain Tool (Klein); page disagrees → no question, step back. Lens questions on the paper side are rewritten for the page only in `build`; in other steps they show as written.
 
 Rules the machine enforces:
 - The AI is never asked for explanations, summaries or corrections, so it cannot lecture. Its output is checked: a `wordWalk` that names an idea that is not a card on the walk is thrown away and replaced by a plain template ("A raises B, so C drops").
 - Only one question is on screen at a time.
 - No step advances on an AI result alone; a Proposal waits until the learner decides.
-- Leaving mid-session saves the step; the next session resumes there (guess).
+- Leaving mid-session saves the step, the lens prompt, the open question and any page check (`SessionRecord`); the next visit resumes there (decided). A run that was cut off resumes at `build`.
+- The session ends only when the learner finishes Reflect. After 60 s with no input in `build` or `repair`, once Zu-zu has been tested, the app offers Reflect once (decided).
+- Testing is refused during `ask` ("answer my one question first") and `reflect`.
 
 ## Other lifecycles
 
@@ -568,9 +576,9 @@ One book; the Empathic Sense Making framework (Kole's five lenses, with PDF slot
 
 1. Strength 0.3 / 0.6 / 0.9; feeling rings 0.33 / 0.66 / 1.0; a gap of 0.4 or more is a break.
 2. Zu-zu walks up to 4 beats, strongest arrow first; a simulation plays up to 10 beats.
-3. Break order: dead end, disagreement, feeling gap, missing bridge.
+3. Break order: dead end, disagreement, feeling gap, missing bridge (decided 2026-12-14).
 4. Page search uses on-device embeddings, with keywords as the fallback.
-5. Undecided proposals expire at session end; an interrupted session resumes where it stopped.
+5. Undecided proposals expire at session end. (An interrupted session resumes where it stopped: decided 2026-12-14.)
 6. Sharing (later) runs on one small Supabase project as a plain transport.
 
 ## Decided (2026-12-11)
@@ -589,7 +597,7 @@ One book; the Empathic Sense Making framework (Kole's five lenses, with PDF slot
 - **Q-7** How do bridges and self arrows become crystal, with no page to cite?
 - **Q-8** Schwartz 10 values or the refined 19?
 - **Q-9** What is the "Geyser style matrix brand"?
-- **Q-10** Does a question the AI drafted need approval before Zu-zu asks it, or is asking it the approval?
+- **Q-10 (decided 2026-12-14)** Zu-zu asks the drafted question straight away; no approval step.
 - **Q-11** Should feelings ever change a simulation (a "felt" mode)?
 - **Q-12** If a PDF is scanned and has no text, does the app still work, without page search?
 - **Q-13** Does Zu-zu also host the v2 Sensemaking flow, or is there a separate guide?

@@ -17,6 +17,7 @@ struct WorkspaceView: View {
     @State private var ws: Workspace
     @State private var newCard: NewCardRequest?
     @State private var showLog = false
+    @State private var offerReflect = false
 
     init(book: BookRecord) {
         self.book = book
@@ -93,12 +94,32 @@ struct WorkspaceView: View {
             if ws.document == nil {
                 ws.document = PDFStore.document(for: book)
                 ws.currentPage = max(1, book.lastPage)
+                ws.openSession()          // pick up where the learner left off
                 ws.refreshSlot()
             }
         }
         .onChange(of: ws.currentPage) { _, page in
             book.lastPage = page
+            ws.touch()
             ws.refreshSlot()
+        }
+        .onChange(of: ws.answerDraft) { _, _ in ws.touch() }
+        .onChange(of: fingerprint(cards, arrows)) { _, _ in ws.touch() }
+        .task {
+            // Kole: Reflect is the learner's button, but after 60 s of idle the app offers it once.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(5))
+                if newCard == nil && !showLog && !offerReflect && ws.shouldOfferReflect() {
+                    ws.idleOffered = true
+                    offerReflect = true
+                }
+            }
+        }
+        .alert("Ready to reflect?", isPresented: $offerReflect) {
+            Button("Reflect now") { ws.pressReflect() }
+            Button("Keep going", role: .cancel) { ws.touch() }
+        } message: {
+            Text("You've been quiet for a minute. Want to pause and reflect on this session?")
         }
         .alert("Voice input", isPresented: Binding(get: { VoiceInput.shared.errorText != nil },
                                                    set: { if !$0 { VoiceInput.shared.errorText = nil } })) {
@@ -106,7 +127,16 @@ struct WorkspaceView: View {
         } message: {
             Text(VoiceInput.shared.errorText ?? "")
         }
-        .onDisappear { ws.stopPlaying() }
+        .onDisappear {
+            ws.stopRun()
+            ws.persist()
+        }
+    }
+
+    /// Changes whenever the learner edits a card or an arrow, so editing counts as activity.
+    private func fingerprint(_ cards: [CardRecord], _ arrows: [ArrowRecord]) -> String {
+        cards.map { "\($0.text)\($0.page)\($0.isEnd)" }.joined() + "|" +
+        arrows.map { "\($0.effectRaw)\($0.strengthRaw)\($0.feelingRaw)\($0.intensityRaw)\($0.page)" }.joined()
     }
 }
 
@@ -136,6 +166,10 @@ struct StageBar: View {
             Spacer(minLength: 8)
             Button(action: onAddCard) { Label("Card", systemImage: "plus") }
                 .buttonStyle(ChipStyle(selected: true))
+            Button { ws.pressReflect() } label: { Label("Reflect", systemImage: "leaf") }
+                .buttonStyle(ChipStyle(selected: false))
+                .disabled(!ws.canReflect)
+                .opacity(ws.canReflect ? 1 : 0.4)
             Button(action: onLog) { Image(systemName: "list.bullet.rectangle") }
                 .buttonStyle(ChipStyle(selected: false))
         }
@@ -254,6 +288,7 @@ struct LensPanel: View {
         case .filled: return "Tailored to p. \(ws.slotPage) by on-device AI."
         case .modelOff: return "Apple Intelligence is off, so this is your question as written. The quote still comes from the page."
         case .notFound: return "Nothing on p. \(ws.currentPage) gave a good fit, so this is your question as written."
+        case .waiting: return "Your question as written while \(Agent.name) is being tested."
         case .failed(let why): return "This is your question as written because \(why). The quote above is from the page."
         }
     }
@@ -347,11 +382,16 @@ struct SkipCallout: View {
             return "You said page \(brk.page) disagrees with what your graph predicted."
         case .feelingGap:
             return "This arrow's feeling and its evidence are far apart."
+        case .missingBridge:
+            return "Nothing in this graph connects to what you value yet."
         }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
+            if let lens = Framework.empathicSenseMaking.steps.first(where: { $0.id == brk.lensId }) {
+                SmallCaps("Lens \(lens.number) · \(lens.title)", color: Theme.coralText.opacity(0.8))
+            }
             Text("Skip: \(brk.question)")
                 .font(.system(size: 16, weight: .bold))
                 .foregroundStyle(Theme.coralText)

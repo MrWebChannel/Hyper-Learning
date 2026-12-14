@@ -78,7 +78,7 @@ struct NovaPanel: View {
     @ViewBuilder
     private var controls: some View {
         if ws.isPlaying {
-            Button { ws.stopPlaying() } label: { Label("Stop", systemImage: "stop.fill") }
+            Button { ws.stopRun() } label: { Label("Stop", systemImage: "stop.fill") }
                 .buttonStyle(BigButtonStyle(color: Color.white.opacity(0.12)))
         } else if ws.pageCheck != nil {
             HStack(spacing: 10) {
@@ -89,6 +89,14 @@ struct NovaPanel: View {
                 Button("Not covered") { Task { await ws.verdict(.notCovered, in: graph) } }
                     .buttonStyle(BigButtonStyle(color: Color.white.opacity(0.12)))
             }
+        } else if ws.step == .ask && ws.currentBreak == nil {
+            HStack(spacing: 10) {
+                ProgressView().tint(Theme.coral)
+                Text("\(Agent.name) is thinking of one question…")
+                    .font(.system(size: 15))
+                    .foregroundStyle(Theme.mutedOnDark)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         } else if asking, let b = ws.currentBreak {
             VStack(spacing: 10) {
                 HStack(spacing: 10) {
@@ -110,24 +118,16 @@ struct NovaPanel: View {
             HStack(spacing: 10) {
                 Button { ws.retest(in: graph) } label: { Label("Test again", systemImage: "arrow.clockwise") }
                     .buttonStyle(BigButtonStyle(color: Theme.coral))
-                Button("Skip for now") { ws.dontKnow() }
+                Button("Skip for now") { ws.skipRepair() }
                     .buttonStyle(ChipStyle(selected: false))
             }
         } else if ws.step == .reflect {
-            HStack(spacing: 10) {
-                DarkField(placeholder: "What did you notice? Where does this show up in your own life?", text: $reflection) {}
-                MicButton(text: $reflection)
-                Stepper("Sure: \(confidence)/5", value: $confidence, in: 1...5)
-                    .foregroundStyle(.white)
-                    .fixedSize()
-                Button("Done") {
-                    ws.finishReflect(note: reflection, confidence: confidence)
-                    reflection = ""
-                }
-                .buttonStyle(ChipStyle(selected: true))
-            }
+            ReflectControls(ws: ws, reflection: $reflection, confidence: $confidence)
         } else {
             VStack(alignment: .leading, spacing: 6) {
+                if ws.needsConfidenceBefore {
+                    ConfidenceRow(title: "Before you start: how sure are you that you understand this?") { ws.setConfidenceBefore($0) }
+                }
                 HStack(spacing: 10) {
                     DarkField(placeholder: "Ask \(Agent.name) something about your graph", text: $question, onSubmit: send)
                     MicButton(text: $question)
@@ -163,5 +163,87 @@ struct DarkField: View {
             .padding(.horizontal, 14).padding(.vertical, 11)
             .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.08)))
             .onSubmit(onSubmit)
+    }
+}
+
+/// 1–5 confidence as five chips (spec: "Gives a 1–5 confidence first").
+struct ConfidenceRow: View {
+    let title: String
+    var selected: Int = 0
+    var onPick: (Int) -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .font(.system(size: 14))
+                .foregroundStyle(Theme.mutedOnDark)
+            ForEach(1...5, id: \.self) { n in
+                Button("\(n)") { onPick(n) }
+                    .buttonStyle(ChipStyle(selected: n == selected))
+            }
+        }
+    }
+}
+
+/// Reflect: a ten-second pause first, then an optional reflection on the learner's own life,
+/// confidence again, and before vs after (spec: the `reflect` step).
+struct ReflectControls: View {
+    @Bindable var ws: Workspace
+    @Binding var reflection: String
+    @Binding var confidence: Int
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let left = Int(ceil((ws.reflectPauseEnds ?? .distantPast).timeIntervalSince(context.date)))
+            if left > 0 {
+                HStack(spacing: 12) {
+                    ZStack {
+                        Circle().stroke(Color.white.opacity(0.15), lineWidth: 4)
+                        Circle()
+                            .trim(from: 0, to: CGFloat(left) / CGFloat(Rulebook.reflectPause))
+                            .stroke(Theme.tealBright, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                            .animation(.linear(duration: 1), value: left)
+                        Text("\(left)").font(.system(size: 15).monospacedDigit()).foregroundStyle(.white)
+                    }
+                    .frame(width: 40, height: 40)
+                    Text("Pause. Look away from the screen and breathe.")
+                        .font(.system(size: 15))
+                        .foregroundStyle(Theme.mutedOnDark)
+                    Spacer()
+                    Button("Skip the pause") { ws.skipReflectPause() }
+                        .buttonStyle(ChipStyle(selected: false))
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(summary)
+                        .font(.system(size: 14))
+                        .foregroundStyle(Theme.mutedOnDark)
+                    HStack(spacing: 10) {
+                        DarkField(placeholder: "What did you notice? Where does this show up in your own life?", text: $reflection) {}
+                        MicButton(text: $reflection)
+                    }
+                    HStack(spacing: 10) {
+                        ConfidenceRow(title: "How sure are you now?", selected: confidence) { confidence = $0 }
+                        Spacer()
+                        Button("Done") {
+                            ws.finishReflect(note: reflection, confidence: confidence)
+                            reflection = ""
+                        }
+                        .buttonStyle(ChipStyle(selected: true))
+                    }
+                }
+            }
+        }
+    }
+
+    private var summary: String {
+        guard let s = ws.session else { return "" }
+        var parts: [String] = []
+        if s.confidenceBefore > 0 { parts.append("Before: \(s.confidenceBefore) of 5") }
+        parts.append("\(Agent.name) tested \(s.tests) time\(s.tests == 1 ? "" : "s")")
+        parts.append("\(s.cleanTests) with no break")
+        parts.append("\(s.breaksFound) break\(s.breaksFound == 1 ? "" : "s") found")
+        return parts.joined(separator: " · ")
     }
 }

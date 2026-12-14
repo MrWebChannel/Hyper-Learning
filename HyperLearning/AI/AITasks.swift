@@ -65,13 +65,19 @@ final class AITasks {
     }
 
     /// draftQuestion: ONE open question. Must be a single sentence ending in a question mark.
-    func draftQuestion(template: String, situation: String) async -> String {
+    /// The rulebook picks the break and the lens; this only words the question, in that lens's spirit.
+    func draftQuestion(template: String, situation: String, lens: FrameworkStep? = nil) async -> String {
         let instructions = """
         You write ONE short, open Socratic question for a learner who is building a map of cards and arrows \
         from a text. Write a single sentence that ends with a question mark. Do not give answers, facts, or hints. \
-        Ask about the learner's own reasoning.
+        Ask about the learner's own reasoning, situation and feelings.
         """
-        let prompt = "Situation: \(situation)\nExample of the kind of question: \(template)\nWrite one question."
+        var prompt = "Situation: \(situation)\n"
+        if let lens {
+            prompt += "Ask it through this lens: \(lens.title) (\(lens.thinker)), about \(lens.focus.lowercased()). "
+            prompt += "Questions in this lens sound like: " + lens.prompts.prefix(3).map { "\"\($0.text)\"" }.joined(separator: " ") + "\n"
+        }
+        prompt += "Example of the kind of question: \(template)\nWrite one question."
         guard let out = await respond(instructions: instructions, prompt: prompt) else { return template }
         let oneQuestion = out.hasSuffix("?") && out.filter { $0 == "?" }.count == 1
         return (oneQuestion && (15...220).contains(out.count)) ? out : template

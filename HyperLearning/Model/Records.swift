@@ -100,6 +100,65 @@ final class ArrowRecord {
     }
 }
 
+/// One session with one book (spec: "Review, calibration, sessions"). Leaving mid-session keeps the step,
+/// and the next visit picks up there (Kole, 2026-12-14). A session ends when the learner finishes Reflect.
+@Model
+final class SessionRecord {
+    @Attribute(.unique) var id: String
+    var bookId: String
+    var frameworkId: String
+    var stepRaw: String
+    /// The lens prompt on screen.
+    var lensIndex: Int
+    var promptIndex: Int
+    /// The lens prompt the learner was on when testing began: where "the page disagrees" steps back to.
+    var backLensIndex: Int
+    var backPromptIndex: Int
+    /// 1–5; 0 means not given yet.
+    var confidenceBefore: Int
+    var confidenceAfter: Int
+    /// Times Zu-zu was tested, and how many of those found no break.
+    var tests: Int
+    var cleanTests: Int
+    var breaksFound: Int
+    /// The open question, kept so it is still there after a restart.
+    var breakKindRaw: String
+    var breakCardIds: String
+    var breakPage: Int
+    var breakQuestion: String
+    var breakLensId: String
+    /// The page check waiting for "agrees / disagrees / not covered".
+    var checkPage: Int
+    var checkCardIds: String
+    var startedAt: Date
+    var endedAt: Date?
+
+    init(bookId: String, frameworkId: String) {
+        self.id = "session." + UUID().uuidString
+        self.bookId = bookId
+        self.frameworkId = frameworkId
+        self.stepRaw = SessionStep.build.rawValue
+        self.lensIndex = 0
+        self.promptIndex = 0
+        self.backLensIndex = 0
+        self.backPromptIndex = 0
+        self.confidenceBefore = 0
+        self.confidenceAfter = 0
+        self.tests = 0
+        self.cleanTests = 0
+        self.breaksFound = 0
+        self.breakKindRaw = ""
+        self.breakCardIds = ""
+        self.breakPage = 0
+        self.breakQuestion = ""
+        self.breakLensId = ""
+        self.checkPage = 0
+        self.checkCardIds = ""
+        self.startedAt = Date()
+        self.endedAt = nil
+    }
+}
+
 /// Append-only, hash-chained log (spec: "Event log").
 /// Note: never name a SwiftData property `hash` or `description`: they clash with NSObject in the store and crash.
 @Model

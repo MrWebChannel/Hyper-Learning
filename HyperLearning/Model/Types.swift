@@ -130,8 +130,10 @@ enum SimMode: String {
     case fluid, crystal
 }
 
-enum BreakKind: String {
+enum BreakKind: String, Codable {
     case deadEnd, bookDisagrees, feelingGap
+    /// No bridge to the learner's values yet. Detected once the self matrix exists; ordered and given a lens now.
+    case missingBridge
 }
 
 struct Break: Identifiable {
@@ -140,6 +142,8 @@ struct Break: Identifiable {
     let cardIds: [String]
     let page: Int
     var question: String
+    /// The Empathic Sense Making lens the question is asked through (see `Rulebook.lensId(for:)`).
+    var lensId: String? = nil
 }
 
 /// The teachable agent's display and spoken name, in one place so it is easy to change.
