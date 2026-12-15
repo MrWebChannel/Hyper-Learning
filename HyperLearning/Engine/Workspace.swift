@@ -175,7 +175,8 @@ final class Workspace {
             quotePage = page
             slotPage = page
             slotStatus = .filled
-        case .quote(let sentence):
+        case .quote(let sentence, _, let why):
+            log("page_line_rejected", why)
             pageQuote = sentence
             quotePage = page
             slotStatus = .quoteOnly
