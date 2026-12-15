@@ -119,9 +119,15 @@ extension AITasks {
     Use only what the sentence says, in its own words. Third person only.
     Never write "you", "I", "we", "my", "our" or "us". No advice, no opinions, no questions. At most 25 words.
 
+    Do not open with "The author faced". Use the sentence's own verb instead.
+
     Example. Lens looks for: causes and effects.
     Sentence: Because of that, handovers were rushed and notes went missing.
     Line: The author links being two nurses short to rushed handovers and missing notes.
+
+    Example. Lens looks for: the group or team and how it decided.
+    Sentence: The night team voted to share the extra shifts.
+    Line: The author's night team voted to share the extra shifts.
     """
 
     /// Kole's question stays as written; this finds the page's example of what it asks about.
@@ -274,7 +280,7 @@ extension AITasks {
         let added = newWords(in: line, allowed: sentence + " " + reportingWords + " " + lensWords
                                                  + (stagesLens ? " faced faces face" : ""))
         guard added.count <= 2 else { return (nil, "adds words that aren't in the sentence: \(added.joined(separator: ", "))") }
-        let exampleOnly = PageFinder.keywords(["nurses handovers clinic regional"]).filter { !sentenceLower.contains($0) }
+        let exampleOnly = PageFinder.keywords(["nurses handovers clinic regional voted shifts"]).filter { !sentenceLower.contains($0) }
         guard !exampleOnly.contains(where: { lower.contains($0) }) else { return (nil, "copies the instructions' example") }
         if !line.hasSuffix(".") { line += "." }
         return (line, "")
