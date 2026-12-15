@@ -11,6 +11,8 @@ The model never writes freely. Each job is a small choice plus a short typed ans
 3. The model is told what the lens looks for (`FrameworkStep.looksFor`).
 4. Only real sentences are quoted or offered (`PageFinder.isRealSentence`): 8+ words, a full stop, no title, name, course, heading or citation lines.
 5. Step 1 picks one numbered sentence (or none). Step 2 writes the line from that sentence. Checks: starts "The author", 25ish words max, no you/I/my/we, no question, reuses 2+ key words of the sentence, no words from the invented examples.
+6. "The team…" is also accepted when the author's sentence was about their team (we/our). "The author faced…" and "The team faced…" are padding, except for the stages lens.
+7. When a line fails a check, the app shows its own third-person version of the sentence ("I felt trapped…" becomes "The author felt trapped…") as the On this page line, if the sentence had a first person to swap. Otherwise the quote stands alone.
 
 ## Zu-zu's walk (`AITasks.linkSentence`, `NovaWalker`)
 
@@ -20,4 +22,4 @@ The model never writes freely. Each job is a small choice plus a short typed ans
 4. The learner's "I" becomes "you" in code before the model sees it (`NovaWalker.spoken`).
 5. The app adds the joins ("Also,", "On the other side,", "In turn,"), the value meeting line when two paths with different values meet, and the closing line about where Zu-zu is stuck.
 
-The AI self-test in the Library runs fixed cases through these rules and shows a score.
+The AI self-test in the Library runs two invented pages (a café and a community garden) through every lens and six connections through these rules. It shows the rules score and how many page lines read well, counting the app's own fallback lines.

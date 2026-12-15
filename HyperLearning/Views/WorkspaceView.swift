@@ -299,6 +299,7 @@ struct LensPanel: View {
         case .idle: return "Open a page to tie the question to the PDF."
         case .filling: return "Reading p. \(ws.currentPage) for an example…"
         case .filled: return "The example is from p. \(ws.slotPage), checked by on-device AI. Answer about your own situation."
+        case .rewritten: return "The example is the sentence from p. \(ws.slotPage), told about the author. Answer about your own situation."
         case .quoteOnly: return "The quote above is from p. \(ws.quotePage). Answer about your own situation."
         case .modelOff: return "Apple Intelligence is off. The quote above is picked from the page without AI."
         case .nothingFits: return "Nothing on p. \(ws.currentPage) fits this question yet. Turn the page, or answer from your own work."
@@ -310,7 +311,7 @@ struct LensPanel: View {
 
     private var statusIcon: String {
         switch ws.slotStatus {
-        case .filled: return "checkmark.circle.fill"
+        case .filled, .rewritten: return "checkmark.circle.fill"
         case .filling: return "ellipsis.circle"
         case .modelOff, .failed: return "exclamationmark.circle"
         case .nothingFits, .noSentences: return "book.closed"
@@ -320,7 +321,7 @@ struct LensPanel: View {
 
     private var statusColor: Color {
         switch ws.slotStatus {
-        case .filled: return Theme.teal
+        case .filled, .rewritten: return Theme.teal
         case .modelOff: return Theme.coral
         default: return Theme.muted
         }

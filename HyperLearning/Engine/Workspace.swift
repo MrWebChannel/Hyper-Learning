@@ -95,7 +95,7 @@ final class Workspace {
     @ObservationIgnored private var speakQuestionWhenReady = false
 
     enum SlotStatus: Equatable {
-        case idle, filling, filled, quoteOnly, modelOff, nothingFits, noSentences, waiting, failed(String)
+        case idle, filling, filled, rewritten, quoteOnly, modelOff, nothingFits, noSentences, waiting, failed(String)
     }
 
     var slotLoading: Bool { slotStatus == .filling }
@@ -175,11 +175,17 @@ final class Workspace {
             quotePage = page
             slotPage = page
             slotStatus = .filled
-        case .quote(let sentence, _, let why):
+        case .quote(let sentence, _, let why, let voiced):
             log("page_line_rejected", why)
             pageQuote = sentence
             quotePage = page
-            slotStatus = .quoteOnly
+            if let voiced {
+                pageLine = voiced
+                slotPage = page
+                slotStatus = .rewritten
+            } else {
+                slotStatus = .quoteOnly
+            }
         case .nothingFits:
             slotStatus = .nothingFits
         case .failed(let why):

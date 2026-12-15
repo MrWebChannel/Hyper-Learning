@@ -44,9 +44,11 @@ struct BeliefLink {
 enum PageLineResult: Equatable {
     /// A checked line, and the page sentence it was made from (shown as the quote).
     case line(String, sentence: String)
-    /// The model picked a sentence, but its line failed a check: show the quote alone.
+    /// The model picked a sentence, but its line failed a check: show the quote.
     /// `rejected` and `why` say what the model wrote and which check it failed (shown in the AI self-test).
-    case quote(String, rejected: String, why: String)
+    /// `voiced` is the app's own third-person version of the sentence ("I felt…" → "The author felt…"),
+    /// shown as the On this page line instead, when the sentence had a first person to swap.
+    case quote(String, rejected: String, why: String, voiced: String?)
     /// Nothing on the page fits this lens.
     case nothingFits
     case failed(String)
@@ -155,7 +157,9 @@ extension AITasks {
                                          prompt: "Lens looks for: \(lens.looksFor).\nSentence: \(voiced)")
             let check = Self.checkPageLine(out.line, sentence: voiced, lensWords: lens.looksFor)
             if let line = check.line { return .line(line, sentence: picked) }
-            return .quote(picked, rejected: out.line, why: check.why)
+            // A failed line still reads well: show the sentence in the author's third person, made by the app.
+            let fallback: String? = voiced != picked && (voiced.hasPrefix("The author") || voiced.hasPrefix("The team")) ? voiced : nil
+            return .quote(picked, rejected: out.line, why: check.why, voiced: fallback)
         } catch {
             return .failed(Self.friendly(error))
         }
