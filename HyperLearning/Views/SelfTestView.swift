@@ -141,41 +141,66 @@ struct SelfTestView: View {
     /// (a café owner, not in any PDF and not in the model's examples), run through the real rules and checks.
     /// PASS means the model's answer got through every check; FAIL means the app would fall back to plain wording.
     @MainActor
+    /// Two invented pages (never the test PDF) through every lens, and six connections.
+    /// Two pages so the rules are scored overall, not tuned to one set of answers.
     private func rulesCheck() async {
-        let page = [
-            "The café had been open for three years when the landlord doubled the rent.",
-            "I felt trapped, because every option meant letting someone on my team go.",
-            "Our three baristas decided together to cut hours rather than lose a person.",
-            "We tracked returning customers each week, and that number told us we were on the right path.",
-            "First we listened to the regulars, then we changed the menu, and last we moved the opening hours.",
-            "The whole street was struggling because a new office park drew people away."
+        let pages: [(name: String, sentences: [String])] = [
+            ("Café", [
+                "The café had been open for three years when the landlord doubled the rent.",
+                "I felt trapped, because every option meant letting someone on my team go.",
+                "Our three baristas decided together to cut hours rather than lose a person.",
+                "We tracked returning customers each week, and that number told us we were on the right path.",
+                "First we listened to the regulars, then we changed the menu, and last we moved the opening hours.",
+                "The whole street was struggling because a new office park drew people away."
+            ]),
+            ("Garden", [
+                "The community garden grew on an empty lot behind the library for almost ten years.",
+                "I was worried, because the city planned to sell the lot to a developer.",
+                "Our gardeners agreed to open the gates every weekend so neighbours could see the beds.",
+                "We counted visitors at the gate, and the rising numbers showed us the council was paying attention.",
+                "First we held a picnic, then we wrote to the council, and finally we filled the public hearing.",
+                "Rising land prices across the city put every open space under pressure."
+            ])
         ]
         let steps = Framework.empathicSenseMaking.steps
-        var passed = 0, total = 0
-        for step in steps {
-            guard let question = step.prompts.first?.text else { continue }
-            total += 1
-            let start = Date()
-            let result = await AITasks.shared.pageLine(question: question, lens: step, sentences: page)
-            let secs = String(format: "%.1f", Date().timeIntervalSince(start))
-            switch result {
-            case .line(let line, let sentence):
-                passed += 1
-                lines.append(Line(title: "Lens #\(step.number) page line", ok: true, detail: "(\(secs) s) \(line)\nfrom: \(sentence)"))
-            case .quote(let sentence, let rejected, let why):
-                lines.append(Line(title: "Lens #\(step.number) page line", ok: false,
-                                  detail: "(\(secs) s) rejected because it \(why):\n\(rejected)\nquote shown instead: \(sentence)"))
-            case .nothingFits:
-                lines.append(Line(title: "Lens #\(step.number) page line", ok: false, detail: "(\(secs) s) the model said nothing fits"))
-            case .failed(let why):
-                lines.append(Line(title: "Lens #\(step.number) page line", ok: false, detail: why))
+        var passed = 0, total = 0, readable = 0, lensTotal = 0
+        for page in pages {
+            for step in steps {
+                guard let question = step.prompts.first?.text else { continue }
+                total += 1
+                lensTotal += 1
+                let title = "\(page.name), lens #\(step.number) page line"
+                let start = Date()
+                let result = await AITasks.shared.pageLine(question: question, lens: step, sentences: page.sentences)
+                let secs = String(format: "%.1f", Date().timeIntervalSince(start))
+                switch result {
+                case .line(let line, let sentence):
+                    passed += 1
+                    readable += 1
+                    lines.append(Line(title: title, ok: true, detail: "(\(secs) s) \(line)\nfrom: \(sentence)"))
+                case .quote(let sentence, let rejected, let why, let voiced):
+                    if voiced != nil { readable += 1 }
+                    let shown = voiced.map { "app's line shown instead: \($0)" } ?? "quote shown instead: \(sentence)"
+                    lines.append(Line(title: title, ok: false,
+                                      detail: "(\(secs) s) rejected because it \(why):\n\(rejected)\n\(shown)"))
+                case .nothingFits:
+                    lines.append(Line(title: title, ok: false, detail: "(\(secs) s) the model said nothing fits"))
+                case .failed(let why):
+                    lines.append(Line(title: title, ok: false, detail: why))
+                }
             }
         }
         let facts = [
             LinkFact(from: "the rent doubled", to: "you felt trapped", effect: .raises, strength: .high, feeling: .fear, value: nil),
             LinkFact(from: "the team decided together", to: "someone had to go", effect: .lowers, strength: .medium, feeling: nil,
                      value: FoundationTag(.benevolence, upholds: true)),
-            LinkFact(from: "listening to the regulars", to: "a better menu", effect: .raises, strength: .low, feeling: .trust, value: nil)
+            LinkFact(from: "listening to the regulars", to: "a better menu", effect: .raises, strength: .low, feeling: .trust, value: nil),
+            LinkFact(from: "the city planned to sell the lot", to: "you were worried", effect: .raises, strength: .high,
+                     feeling: .anticipation, value: nil),
+            LinkFact(from: "filling the public hearing", to: "the sale going ahead", effect: .lowers, strength: .medium, feeling: nil,
+                     value: FoundationTag(.universalism, upholds: true)),
+            LinkFact(from: "counting visitors", to: "the council paying attention", effect: .raises, strength: .low, feeling: .joy,
+                     value: nil)
         ]
         for (i, f) in facts.enumerated() {
             total += 1
@@ -188,6 +213,8 @@ struct SelfTestView: View {
             lines.append(Line(title: "Connection \(i + 1) in Zu-zu's words", ok: out.sentence != nil, detail: detail))
         }
         lines.append(Line(title: "Rules score", ok: passed * 3 >= total * 2, detail: "\(passed) of \(total) answers passed every check."))
+        lines.append(Line(title: "Readable page lines", ok: readable * 3 >= lensTotal * 2,
+                          detail: "\(readable) of \(lensTotal) page lines read well (the model's line, or the app's own when it failed)."))
     }
 
     static func describe(_ error: Error) -> String {
