@@ -84,22 +84,31 @@ enum NovaWalker {
     static func capitalized(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
 
     /// The plain wording for one connection, used when the on-device model is off or its sentence fails a check.
+    /// The colon gives a spoken pause, so clause-shaped thoughts still read: "The team decided together, and that
+    /// works against: someone had to go."
     static func templateLink(_ fact: LinkFact) -> String {
-        let verb: String
+        let push: String
         switch (fact.effect, fact.strength) {
-        case (.raises, .low): return feelingTail(fact, "\(capitalized(fact.from)), and that nudges toward \(fact.to)")
-        case (.raises, .high): verb = "leads strongly to"
-        case (.raises, _): verb = "leads to"
-        case (.lowers, .low): verb = "slightly weakens"
-        case (.lowers, .high): verb = "strongly weakens"
-        case (.lowers, _): verb = "weakens"
+        case (.raises, .low): push = "nudges toward"
+        case (.raises, .high): push = "leads strongly to"
+        case (.raises, _): push = "leads to"
+        case (.lowers, .low): push = "works a little against"
+        case (.lowers, .high): push = "works strongly against"
+        case (.lowers, _): push = "works against"
         }
-        return feelingTail(fact, "\(capitalized(fact.from)), and that \(verb) \(fact.to)")
+        return "\(capitalized(fact.from)), and that \(push): \(fact.to)." + valueAndFeeling(fact)
     }
 
-    private static func feelingTail(_ fact: LinkFact, _ base: String) -> String {
-        guard let f = fact.feeling else { return base + "." }
-        return base + ", which felt like \(f.label.lowercased())."
+    /// The app's own words for a connection's value and feeling, added after the push sentence.
+    /// The model never words these (v0.1.24 self-test: it copied an example's reason and invented reasons).
+    static func valueAndFeeling(_ fact: LinkFact) -> String {
+        var out = ""
+        if let v = fact.value {
+            out += v.upholds ? " That's about \(v.foundation.title.lowercased()): \(v.foundation.gloss)."
+                             : " That works against \(v.foundation.title.lowercased()): \(v.foundation.gloss)."
+        }
+        if let f = fact.feeling { out += " It felt like \(f.label.lowercased())." }
+        return out
     }
 
     /// The facts for one connection, as Zu-zu may say them.
