@@ -158,7 +158,7 @@ extension AITasks {
             let check = Self.checkPageLine(out.line, sentence: voiced, lensWords: lens.looksFor)
             if let line = check.line { return .line(line, sentence: picked) }
             // A failed line still reads well: show the sentence in the author's third person, made by the app.
-            let fallback = voiced != picked && (voiced.hasPrefix("The author") || voiced.hasPrefix("The team")) ? voiced : nil
+            let fallback: String? = voiced != picked && (voiced.hasPrefix("The author") || voiced.hasPrefix("The team")) ? voiced : nil
             return .quote(picked, rejected: out.line, why: check.why, voiced: fallback)
         } catch {
             return .failed(Self.friendly(error))
