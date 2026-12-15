@@ -100,6 +100,8 @@ struct GArrow: Identifiable, Hashable {
     let page: Int
     let feeling: Plutchik?
     let intensity: Intensity
+    /// Values and foundations the learner confirmed on this connection (what it upholds or works against).
+    var tags: [FoundationTag] = []
 
     /// Signed weight used by the simulation.
     var weight: Double { strength.weight * effect.sign }
@@ -120,9 +122,9 @@ struct GraphSnapshot {
         arrows.filter { $0.to == id }
     }
 
-    func name(_ id: String) -> String { card(id)?.text ?? "that card" }
+    func name(_ id: String) -> String { card(id)?.text ?? "that thought" }
 
-    /// Only the arrows backed by a page: what "Crystal: does it hold?" plays.
+    /// Only the connections backed by a page: what "Crystal: does it hold?" plays.
     var crystalOnly: GraphSnapshot { GraphSnapshot(cards: cards, arrows: arrows.filter { $0.page > 0 }) }
 }
 

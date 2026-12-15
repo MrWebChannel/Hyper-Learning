@@ -292,6 +292,6 @@ extension CardRecord {
 extension ArrowRecord {
     var gArrow: GArrow {
         GArrow(id: id, from: fromCardId, to: toCardId, effect: effect, strength: strength,
-               page: page, feeling: feeling, intensity: intensity)
+               page: page, feeling: feeling, intensity: intensity, tags: FoundationTag.list(tagsRaw))
     }
 }

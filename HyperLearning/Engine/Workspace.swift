@@ -10,6 +10,7 @@ struct PageCheckPrompt {
 enum LastRun {
     case walk(String)
     case sim(String, Effect)
+    case understanding
 }
 
 /// The session for one book: the rulebook (build → test Zu-zu → find the break → one question → repair → reflect),
@@ -30,6 +31,8 @@ final class Workspace {
     /// For the idle pop-up: when the learner last did something, and whether we already offered to reflect.
     @ObservationIgnored var lastActivity = Date()
     @ObservationIgnored var idleOffered = false
+    /// Kole: a snooze on the "Ready to reflect?" pop-up, so it stops coming back over and over.
+    @ObservationIgnored var reflectSnoozedUntil: Date?
     /// Reflect starts with a quiet pause; the reflection fields appear when it ends.
     var reflectPauseEnds: Date?
     var selectedCardId: String?
@@ -54,7 +57,7 @@ final class Workspace {
     var activeCardId: String?
     var activeArrowId: String?
 
-    var novaLine = "Hi, I'm \(Agent.name). My brain is your graph: I only know the cards and arrows you give me. Read, make a few cards, draw arrows, then test me."
+    var novaLine = "Hi, I'm \(Agent.name). My brain is your graph: I only know the thoughts and connections you give me. Read, add a few thoughts, connect them, then tap my face to hear what I understand."
     var currentBreak: Break?
     var pageCheck: PageCheckPrompt?
     var answerDraft = ""
@@ -76,23 +79,23 @@ final class Workspace {
 
     var lens: FrameworkStep { framework.steps[lensIndex] }
     var promptItem: LensPrompt { lens.prompts[min(promptIndex, lens.prompts.count - 1)] }
-    /// The question as shown: Kole's question with a hook from the page in its blank, or Kole's wording as is.
-    var prompt: String { slotPhrase ?? promptItem.text }
-    /// True when the shown question has a hook from the page (Kole's wording is then shown beneath it).
-    var isRewritten: Bool { slotPhrase != nil }
+    /// Kole's question, word for word. It is never reworded (rules doc, rule 1).
+    var prompt: String { promptItem.text }
 
-    /// The phrase pulled from the PDF for the current question's slot, and its page.
-    var slotPhrase: String?
+    /// The checked "On this page" line under Kole's question: the author's case as an example, in the third person.
+    var pageLine: String?
     var slotPage = 0
     var slotStatus: SlotStatus = .idle
-    /// A sentence from the page that speaks to the current lens, picked without AI. Always shown.
+    /// The page sentence shown as the quote: the one the model picked, or the cue-word pick when the model is off.
     var pageQuote: String?
     var quotePage = 0
     @ObservationIgnored private var slotTask: Task<Void, Never>?
-    @ObservationIgnored private var slotCache: [String: String] = [:]
+    @ObservationIgnored private var slotCache: [String: PageLineResult] = [:]
+    /// Set when a new question comes up, so Zu-zu reads it aloud (with its page line) once the line is ready.
+    @ObservationIgnored private var speakQuestionWhenReady = false
 
     enum SlotStatus: Equatable {
-        case idle, noBlank, filling, filled, modelOff, notFound, waiting, failed(String)
+        case idle, filling, filled, quoteOnly, modelOff, nothingFits, noSentences, waiting, failed(String)
     }
 
     var slotLoading: Bool { slotStatus == .filling }
@@ -102,6 +105,7 @@ final class Workspace {
         promptIndex = 0
         touch()
         persist()
+        speakQuestionWhenReady = true
         refreshSlot()
     }
 
@@ -114,56 +118,71 @@ final class Workspace {
         }
         touch()
         persist()
+        speakQuestionWhenReady = true
         refreshSlot()
     }
 
-    /// Ties the question to the PDF page being read: a quoted sentence for the lens (no AI),
-    /// and, for questions with a blank, a phrase from the page filled in by the on-device model.
+    /// Ties Kole's question to the PDF page being read (rules doc, "the lens question card").
+    /// The question itself never changes. The app cleans the page into real sentences, the on-device model picks
+    /// the one that shows the author's case of what the lens looks for and writes one checked "On this page" line.
+    /// Model off or unsure: a sentence picked by cue words is shown as the quote, and no line.
     func refreshSlot() {
         slotTask?.cancel()
-        slotPhrase = nil
+        pageLine = nil
         guard let doc = document else { slotStatus = .idle; return }
         let page = currentPage
 
-        let quote = PageFinder.keySentence(doc, from: page, cues: promptItem.slot.map { slotCues($0) } ?? lens.cues)
+        // The quote without AI (also the fallback): the best real sentence on this page or the next few.
+        let quote = PageFinder.keySentence(doc, from: page, cues: lens.cues)
         pageQuote = quote?.text
         quotePage = quote?.page ?? 0
 
-        // Kole's question stays his. The AI only supplies a short hook from the page for the question's blank,
-        // so the question asks about the learner's own situation, never the author's (Kole, 2026-12-14).
-        guard let template = promptItem.template, let slot = promptItem.slot else { slotStatus = .noBlank; return }
         let key = "\(lens.id).\(promptIndex).\(page)"
         if let cached = slotCache[key] {
-            slotPhrase = cached.isEmpty ? nil : cached
-            slotPage = page
-            slotStatus = cached.isEmpty ? .notFound : .filled
+            apply(cached, page: page)
+            speakQuestionIfAsked()
             return
         }
-        guard AITasks.shared.isAvailable else { slotStatus = .modelOff; return }
-        // Rulebook: the AI rewrites lens questions only while the learner is building.
-        guard Rulebook.allows(.rewriteLensQuestion, in: step) else { slotStatus = .waiting; return }
-        // The page being read, plus the next one when this one is short (a title page).
-        // A short passage around the quoted sentence (short prompts fail less often on device).
-        let text = PageFinder.passage(doc, around: quote?.text, page: quote?.page ?? page, maxChars: 900)
+        guard AITasks.shared.isAvailable else { slotStatus = .modelOff; speakQuestionIfAsked(); return }
+        // Rulebook: the AI ties lens questions to the page only while the learner is building.
+        guard Rulebook.allows(.rewriteLensQuestion, in: step) else { slotStatus = .waiting; speakQuestionIfAsked(); return }
+        let sentences = PageFinder.realSentences(doc, page: page)
+        guard !sentences.isEmpty else {
+            // A title or reference page: nothing to tie the question to (and nothing worth quoting from it).
+            slotStatus = .noSentences
+            speakQuestionIfAsked()
+            return
+        }
         slotStatus = .filling
+        let question = promptItem.text
+        let lens = self.lens
         slotTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(0.6))      // wait until the learner stops scrolling
             if Task.isCancelled { return }
-            let result = await AITasks.shared.fillSlot(slot, passage: text)
+            let result = await AITasks.shared.pageLine(question: question, lens: lens, sentences: sentences)
             guard let self, !Task.isCancelled, self.currentPage == page else { return }
-            switch result {
-            case .phrase(let phrase):
-                let question = template.replacingOccurrences(of: "{}", with: phrase)
-                self.slotCache[key] = question
-                self.slotPhrase = question
-                self.slotPage = page
-                self.slotStatus = .filled
-            case .notFound:
-                self.slotCache[key] = ""
-                self.slotStatus = .notFound
-            case .failed(let why):
-                self.slotStatus = .failed(why)          // not cached: "Try again" or the next page retries
-            }
+            if case .failed = result {} else { self.slotCache[key] = result }   // failures aren't cached: "Try again" retries
+            self.apply(result, page: page)
+            self.speakQuestionIfAsked()
+        }
+    }
+
+    private func apply(_ result: PageLineResult, page: Int) {
+        switch result {
+        case .line(let line, let sentence):
+            pageLine = line
+            pageQuote = sentence
+            quotePage = page
+            slotPage = page
+            slotStatus = .filled
+        case .quote(let sentence):
+            pageQuote = sentence
+            quotePage = page
+            slotStatus = .quoteOnly
+        case .nothingFits:
+            slotStatus = .nothingFits
+        case .failed(let why):
+            slotStatus = .failed(why)
         }
     }
 
@@ -172,14 +191,26 @@ final class Workspace {
         refreshSlot()
     }
 
-    private func slotCues(_ kind: SlotKind) -> [String] {
-        switch kind {
-        case .situation: return framework.steps[0].cues
-        case .group: return framework.steps[1].cues
-        case .signposts: return framework.steps[2].cues
-        case .activity: return framework.steps[3].cues
-        case .outsideSystems: return framework.steps[4].cues
-        }
+    /// Kole: the lens questions are spoken too. Zu-zu reads the question as written, then the page line after a pause.
+    /// Never over a walk or a run, and only once per new question (turning pages doesn't repeat it).
+    private func speakQuestionIfAsked() {
+        guard speakQuestionWhenReady else { return }
+        speakQuestionWhenReady = false
+        guard !isPlaying, !muted else { return }
+        voice.speak(spokenQuestion)
+    }
+
+    /// The question as Zu-zu reads it: Kole's words, then "On this page," and the line when there is one.
+    var spokenQuestion: String {
+        var text = promptItem.text
+        if let line = pageLine { text += " … On this page: " + line }
+        return text
+    }
+
+    /// The speaker button on the lens card.
+    func readQuestionAloud() {
+        guard !isPlaying else { return }
+        voice.speak(spokenQuestion)
     }
 
     // MARK: Helpers
@@ -202,8 +233,8 @@ final class Workspace {
     func whatsMissing(_ g: GraphSnapshot) -> String {
         let c = max(0, 3 - g.cards.count), a = max(0, 2 - g.arrows.count)
         var parts: [String] = []
-        if c > 0 { parts.append("\(c) more card\(c == 1 ? "" : "s")") }
-        if a > 0 { parts.append("\(a) more arrow\(a == 1 ? "" : "s")") }
+        if c > 0 { parts.append("\(c) more thought\(c == 1 ? "" : "s")") }
+        if a > 0 { parts.append("\(a) more connection\(a == 1 ? "" : "s")") }
         return "To test \(Agent.name), add " + parts.joined(separator: " and ") + "."
     }
 
@@ -348,7 +379,7 @@ final class Workspace {
                                      lensId: s.breakLensId.isEmpty ? nil : s.breakLensId)
                 step = saved
                 novaLine = saved == .ask ? "Welcome back. I was asking: \(s.breakQuestion)"
-                                         : "Welcome back. You were fixing my brain. Change a card or an arrow, then press Test again."
+                                         : "Welcome back. You were fixing my brain. Change a thought or a connection, then press Test again."
             } else {
                 step = .build
             }
@@ -411,10 +442,18 @@ final class Workspace {
     func shouldOfferReflect(now: Date = Date()) -> Bool {
         guard !idleOffered, canReflect, step == .build || step == .repair,
               (session?.tests ?? 0) > 0 else { return false }
+        if let until = reflectSnoozedUntil, now < until { return false }
         return now.timeIntervalSince(lastActivity) >= Rulebook.idleBeforeReflectOffer
     }
 
     func skipReflectPause() { reflectPauseEnds = nil }
+
+    /// Snooze the idle pop-up: for some minutes, or (with nil) for the rest of this session.
+    func snoozeReflectOffer(minutes: Double?) {
+        reflectSnoozedUntil = minutes.map { Date().addingTimeInterval($0 * 60) } ?? .distantFuture
+        log("reflect_snoozed", minutes.map { "\(Int($0)) min" } ?? "this session")
+        touch()
+    }
 
     func finishReflect(note: String, confidence: Int) {
         guard step == .reflect else { return }
@@ -440,6 +479,7 @@ final class Workspace {
         }
         log("session_ended", session?.id ?? "")
         reflectPauseEnds = nil
+        reflectSnoozedUntil = nil            // a new session may offer Reflect again
         go(.reflected)
         session = nil
         startSession()
@@ -475,11 +515,90 @@ final class Workspace {
         guard Rulebook.allows(.matchAskToCard, in: step),
               let card = await AITasks.shared.matchAskToCard(question, cards: g.cards) else {
             go(.backToBuild)
-            say("I don't have a card for that yet. That's a gap in my brain. Want to make one?")
+            say("I don't have a thought about that yet. That's a gap in my brain. Want to make one?")
             return
         }
         selectedCardId = card.id
         playNova(from: card.id, in: g, intro: "You're asking about \(card.text). ")
+    }
+
+    /// Words every connection of a walk in order, one model call after another, while Zu-zu is already speaking:
+    /// sentence 1 is spoken while sentence 2 is being written. Each falls back to plain wording if it fails a check.
+    private func wordLinks(_ arrows: [GArrow], in g: GraphSnapshot) -> [Task<String, Never>] {
+        var tasks: [Task<String, Never>] = []
+        let useAI = Rulebook.allows(.wordWalk, in: step)
+        for a in arrows {
+            let fact = NovaWalker.fact(a, in: g)
+            let previous = tasks.last
+            tasks.append(Task { @MainActor in
+                _ = await previous?.value
+                if useAI, !Task.isCancelled, let s = await AITasks.shared.linkSentence(fact) { return s }
+                return NovaWalker.templateLink(fact)
+            })
+        }
+        return tasks
+    }
+
+    /// Joins the app's linking words to a sentence: "Also, " + "A lack of process…" → "Also, a lack of process…".
+    private func joined(_ joiner: String, _ sentence: String) -> String {
+        guard !joiner.isEmpty else { return sentence }
+        let first = sentence.split(separator: " ").first.map(String.init) ?? ""
+        let keepCase = first == "I" || (first.count > 1 && first.allSatisfy { $0.isUppercase || !$0.isLetter })
+        return joiner + (keepCase ? sentence : sentence.prefix(1).lowercased() + sentence.dropFirst())
+    }
+
+    /// Kole: tapping Zu-zu's face starts Zu-zu speaking. "I understand so far…", then every connection in the
+    /// direction it points (NovaWalker.understandingOrder), each thought and connection lighting up as it is said.
+    /// Then where Zu-zu gets stuck, and the rulebook takes over (a dead end becomes the one question).
+    func playUnderstanding(in g: GraphSnapshot) {
+        guard mayStartTest(g) else { return }
+        stopPlaying()
+        let order = NovaWalker.understandingOrder(g)
+        guard !order.isEmpty, let firstCard = g.card(order[0].from) else { return }
+        beginTest()
+        lastRun = .understanding
+        meters = [:]
+        progressIndex = 0
+        progressTotal = order.count
+        isPlaying = true
+        log("nova_walked", "understanding: \(order.count) connections")
+        let sentences = wordLinks(order, in: g)
+
+        runTask = Task { [weak self] in
+            guard let self else { return }
+            var spoken: [GArrow] = []
+            for (i, a) in order.enumerated() {
+                if Task.isCancelled { sentences.forEach { $0.cancel() }; return }
+                let sentence = await sentences[i].value
+                if Task.isCancelled { return }
+                let joiner = NovaWalker.joiner(for: a, previous: spoken.last, spokenSoFar: spoken, in: g)
+                var line = joined(joiner, sentence)
+                if i == 0 { line = joined("I understand so far: ", line) }
+                spoken.append(a)
+                // Two paths carrying different values meet here: say so once the last of them is spoken.
+                if g.incoming(a.to).allSatisfy({ s in spoken.contains { $0.id == s.id } }),
+                   let meeting = NovaWalker.valueMeeting(at: a.to, in: g) {
+                    line += " " + meeting
+                }
+                self.activeCardId = a.from
+                self.activeArrowId = a.id
+                self.progressIndex = i + 1
+                self.say(line)
+                try? await Task.sleep(for: .seconds(0.6))
+                self.activeCardId = a.to
+                await self.pause(line)
+            }
+            if Task.isCancelled { return }
+            let end = NovaWalker.closing(g)
+            self.activeArrowId = nil
+            self.say(end)
+            await self.pause(end)
+            if Task.isCancelled { return }
+            self.isPlaying = false
+            self.activeCardId = nil
+            let outcome: WalkOutcome = NovaWalker.deadEnds(g).first.map { .deadEnd(cardId: $0.id) } ?? .answered
+            await self.afterWalk(NovaWalk(start: firstCard, beats: [], outcome: outcome), in: g)
+        }
     }
 
     func playNova(from startId: String, in g: GraphSnapshot, intro: String = "") {
@@ -496,36 +615,29 @@ final class Workspace {
         progressTotal = walk.beats.count
         isPlaying = true
         log("nova_walked", "\(g.name(startId)): \(walk.beats.count) beats")
+        let sentences = wordLinks(walk.beats.map(\.arrow), in: g)
 
         runTask = Task { [weak self] in
             guard let self else { return }
             self.activeCardId = walk.start.id
-            let first = intro + NovaWalker.introLine(walk)
-            self.say(first)
-            await self.pause(first)
-            var lines: [String] = []
-            for beat in walk.beats {
+            if walk.beats.isEmpty {
+                let first = intro + NovaWalker.introLine(walk)
+                self.say(first)
+                await self.pause(first)
+            }
+            for (i, beat) in walk.beats.enumerated() {
+                if Task.isCancelled { sentences.forEach { $0.cancel() }; return }
+                let sentence = await sentences[i].value
                 if Task.isCancelled { return }
+                var line = i == 0 ? joined("I understand so far: ", sentence) : joined("In turn, ", sentence)
+                if i == 0 { line = intro + line }
                 self.activeArrowId = beat.arrow.id
                 self.activeCardId = beat.to.id
                 self.progressIndex += 1
-                let line = NovaWalker.beatLine(beat)
-                lines.append(line)
                 self.say(line)
                 await self.pause(line)
             }
             if Task.isCancelled { return }
-            if !walk.beats.isEmpty {
-                let names = [walk.start.text] + walk.beats.map(\.to.text)
-                let template = NovaWalker.summaryTemplate(walk)
-                var summary = template
-                if Rulebook.allows(.wordWalk, in: self.step) {
-                    summary = await AITasks.shared.wordWalk(template: template, beatLines: lines, cardNames: names)
-                }
-                if Task.isCancelled { return }
-                self.say(summary)
-                await self.pause(summary)
-            }
             let end = NovaWalker.outcomeLine(walk, in: g)
             self.say(end)
             await self.pause(end)
@@ -551,7 +663,7 @@ final class Workspace {
         var found: [Break] = []
         if case .deadEnd(let id) = walk.outcome {
             let name = g.name(id)
-            let template = "When \(name) changes, who or what moves next, and which page tells you so?"
+            let template = "You haven't told me what follows from \u{201C}\(name)\u{201D}. What comes next, and which page tells you so?"
             let hint = PageFinder.search(document, texts: [name])?.page ?? 0   // a page hint, never the missing arrow
             found.append(Break(kind: .deadEnd, cardIds: [id], page: hint, question: template))
         }
@@ -617,7 +729,7 @@ final class Workspace {
             showPDF = true
             say("Here's page \(hit.page). Read it. Does the book agree with what my graph just predicted?")
         } else {
-            say("I couldn't find a page about those cards. Does anything you've read agree with what my graph predicted?")
+            say("I couldn't find a page about those thoughts. Does anything you've read agree with what my graph predicted?")
         }
     }
 
@@ -647,7 +759,7 @@ final class Workspace {
         selectedCardId = cardIds.first
         go(.pageDisagrees)
         let source = (page ?? 0) > 0 ? "Page \(page ?? 0) tells it differently." : "The book tells it differently."
-        say("\(source) Let's go back to \(lens.title): \(promptItem.text) Then change a card or an arrow, and test me again.")
+        say("\(source) Let's go back to \(lens.title): \(promptItem.text) Then change a thought or a connection, and test me again.")
     }
 
     // MARK: Breaks and the one question
@@ -658,8 +770,8 @@ final class Workspace {
               let feeling = a.feeling else { return nil }
         let felt = a.intensity.value > a.strength.weight
         let template = felt
-            ? "The arrow from \(g.name(a.from)) to \(g.name(a.to)) feels \(a.intensity.label.lowercased()) \(feeling.label.lowercased()) to you, but you rated its evidence \(a.strength.label.lowercased()): what is the feeling responding to?"
-            : "You rated the arrow from \(g.name(a.from)) to \(g.name(a.to)) \(a.strength.label.lowercased()), yet it barely stirs any feeling: why might it matter less to you than the evidence says?"
+            ? "The connection from \u{201C}\(g.name(a.from))\u{201D} to \u{201C}\(g.name(a.to))\u{201D} feels \(a.intensity.label.lowercased()) \(feeling.label.lowercased()) to you, but you rated its evidence \(a.strength.label.lowercased()): what is the feeling responding to?"
+            : "You rated the connection from \u{201C}\(g.name(a.from))\u{201D} to \u{201C}\(g.name(a.to))\u{201D} \(a.strength.label.lowercased()), yet it barely stirs any feeling: why might it matter less to you than the evidence says?"
         return Break(kind: .feelingGap, cardIds: [a.from, a.to], page: a.page, question: template)
     }
 
@@ -667,11 +779,11 @@ final class Workspace {
         guard let b = Rulebook.mostImportant(breaks) else { return "" }
         switch b.kind {
         case .deadEnd:
-            return "\(Agent.name) followed the learner's arrows and got stuck at the card '\(g.name(b.cardIds.first ?? ""))', which has no arrows out of it."
+            return "\(Agent.name) followed the learner's connections and got stuck at the thought '\(g.name(b.cardIds.first ?? ""))', which has no connections out of it."
         case .feelingGap:
-            return "One arrow's evidence strength and its felt intensity are far apart."
+            return "One connection's evidence strength and its felt intensity are far apart."
         case .missingBridge:
-            return "None of the learner's cards connect to what the learner values."
+            return "None of the learner's thoughts connect to what the learner values."
         case .bookDisagrees:
             return ""
         }
@@ -682,20 +794,21 @@ final class Workspace {
         guard let b = Rulebook.mostImportant(breaks) else {
             session?.cleanTests += 1
             go(.noBreak)
-            say("No break this time. Add another card, or press Play on a card to see what happens if.")
+            say("No break this time. Add another thought, or press Play on a thought to see what happens if.")
             return
         }
-        await raiseBreak(b, situation: situation)
+        await raiseBreak(b, situation: situation, in: g)
     }
 
-    private func raiseBreak(_ b: Break, situation: String) async {
+    private func raiseBreak(_ b: Break, situation: String, in g: GraphSnapshot) async {
         guard go(.breakFound(b.kind)) else { return }
         session?.breaksFound += 1
         var b = b
         b.lensId = Rulebook.lensId(for: b.kind)
         let lens = framework.steps.first { $0.id == b.lensId }
         if Rulebook.allows(.draftQuestion, in: step) {
-            b.question = await AITasks.shared.draftQuestion(template: b.question, situation: situation, lens: lens)
+            b.question = await AITasks.shared.draftQuestion(template: b.question, situation: situation, lens: lens,
+                                                            mustMention: b.cardIds.prefix(2).map { g.name($0) })
         }
         guard step == .ask else { return }
         currentBreak = b
@@ -712,7 +825,7 @@ final class Workspace {
         log("question_answered", a)
         answerDraft = ""
         go(.answered)
-        say("Thanks. Now fix my brain: add or change a card or an arrow. Then press Test again.")
+        say("Thanks. Now fix my brain: add or change a thought or a connection. Then press Test again.")
     }
 
     func dontKnow() {
@@ -750,10 +863,12 @@ final class Workspace {
             playNova(from: id, in: g)
         case .sim(let id, let push)? where g.card(id) != nil:
             simulate(from: id, push: push, in: g)
+        case .understanding?:
+            playUnderstanding(in: g)
         default:
             currentBreak = nil
             go(.backToBuild)
-            say("Pick a card and test me again.")
+            say("Pick a thought and test me again.")
         }
     }
 }

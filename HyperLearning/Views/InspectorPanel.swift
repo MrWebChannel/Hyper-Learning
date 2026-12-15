@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The editor on paper beside the stage: "Edit link" for an arrow, "Edit idea" for a card.
+/// The editor on paper beside the stage: "Edit connection" for an arrow, "Edit thought" for a card (Kole: nodes are thoughts, arrows are connections).
 struct InspectorPanel: View {
     @Bindable var ws: Workspace
     let cards: [CardRecord]
@@ -85,7 +85,7 @@ struct CardInspector: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            SmallCaps("Edit idea")
+            SmallCaps("Edit thought")
             HStack {
                 TextField("Idea", text: $card.text)
                     .font(.system(size: 20, weight: .bold))
@@ -108,12 +108,12 @@ struct CardInspector: View {
 
             // Only offer what has something to point at: arrows need a second card, tests need a graph.
             if cards.count < 2 {
-                Text("Add a second card. Then you can draw an arrow between them, and say how one raises or lowers the other.")
+                Text("Add a second thought. Then you can draw a connection between them, and say how one raises or lowers the other.")
                     .font(.system(size: 14))
                     .foregroundStyle(Theme.muted)
             } else {
                 Button { ws.connectFromId = card.id } label: {
-                    Label("Draw an arrow from here", systemImage: "arrow.up.right")
+                    Label("Connect from here", systemImage: "arrow.up.right")
                 }
                 .buttonStyle(BigButtonStyle())
             }
@@ -135,7 +135,7 @@ struct CardInspector: View {
                     }
                 }
                 .buttonStyle(ChipStyle(selected: false, dark: false))
-                Text(ws.simMode == .fluid ? "Fluid: plays every arrow, hunches too." : "Crystal: plays only arrows backed by a page.")
+                Text(ws.simMode == .fluid ? "Fluid: plays every connection, hunches too." : "Crystal: plays only connections backed by a page.")
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.muted)
             }
@@ -144,8 +144,8 @@ struct CardInspector: View {
                 Text(ws.whatsMissing(graph)).font(.system(size: 13)).foregroundStyle(Theme.muted)
             }
 
-            arrowList("Arrows out", arrows.filter { $0.fromCardId == card.id }) { name($0.toCardId) }
-            arrowList("Arrows in", arrows.filter { $0.toCardId == card.id }) { name($0.fromCardId) }
+            arrowList("Connections out", arrows.filter { $0.fromCardId == card.id }) { name($0.toCardId) }
+            arrowList("Connections in", arrows.filter { $0.toCardId == card.id }) { name($0.fromCardId) }
 
             if card.isEnd {
                 Toggle("Stories end here", isOn: $card.isEnd).tint(Theme.teal)
@@ -154,7 +154,7 @@ struct CardInspector: View {
             Button(role: .destructive) {
                 ws.deleteCard(card, arrows: arrows)
             } label: {
-                Label("Delete idea", systemImage: "trash")
+                Label("Delete thought", systemImage: "trash")
             }
             .foregroundStyle(Theme.coral)
         }
@@ -193,7 +193,7 @@ struct ArrowInspector: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            SmallCaps("Edit link")
+            SmallCaps("Edit connection")
             HStack(spacing: 8) {
                 IdeaPill(text: name(arrow.fromCardId))
                 Image(systemName: "arrow.right").font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.ink)
@@ -258,7 +258,7 @@ struct ArrowInspector: View {
             Button(role: .destructive) {
                 ws.deleteArrow(arrow)
             } label: {
-                Label("Delete link", systemImage: "trash")
+                Label("Delete connection", systemImage: "trash")
             }
             .foregroundStyle(Theme.coral)
         }

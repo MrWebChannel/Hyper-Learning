@@ -117,9 +117,11 @@ struct WorkspaceView: View {
         }
         .alert("Ready to reflect?", isPresented: $offerReflect) {
             Button("Reflect now") { ws.pressReflect() }
+            Button("Snooze 30 minutes") { ws.snoozeReflectOffer(minutes: 30) }
+            Button("Don't ask again this session") { ws.snoozeReflectOffer(minutes: nil) }
             Button("Keep going", role: .cancel) { ws.touch() }
         } message: {
-            Text("You've been quiet for a minute. Want to pause and reflect on this session?")
+            Text("You've been quiet for a minute. Want to pause and reflect on this session? Snooze it if you're reading or thinking.")
         }
         .alert("Voice input", isPresented: Binding(get: { VoiceInput.shared.errorText != nil },
                                                    set: { if !$0 { VoiceInput.shared.errorText = nil } })) {
@@ -164,7 +166,7 @@ struct StageBar: View {
             Button("Crystal: does it hold?") { ws.simMode = .crystal }
                 .buttonStyle(ChipStyle(selected: ws.simMode == .crystal))
             Spacer(minLength: 8)
-            Button(action: onAddCard) { Label("Card", systemImage: "plus") }
+            Button(action: onAddCard) { Label("Thought", systemImage: "plus") }
                 .buttonStyle(ChipStyle(selected: true))
             Button { ws.pressReflect() } label: { Label("Reflect", systemImage: "leaf") }
                 .buttonStyle(ChipStyle(selected: false))
@@ -222,23 +224,35 @@ struct LensPanel: View {
                 if let intro = ws.lens.intro {
                     Text(intro).font(.system(size: 14)).foregroundStyle(Theme.muted)
                 }
-                Text(ws.prompt)
-                    .font(Theme.serif(21))
-                    .foregroundStyle(Theme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .animation(.easeInOut(duration: 0.25), value: ws.prompt)
-                if ws.isRewritten {
-                    Text("Your question: \(ws.promptItem.text)")
-                        .font(.system(size: 13))
-                        .foregroundStyle(Theme.muted)
+                HStack(alignment: .top, spacing: 8) {
+                    Text(ws.prompt)
+                        .font(Theme.serif(21))
+                        .foregroundStyle(Theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
+                        .animation(.easeInOut(duration: 0.25), value: ws.prompt)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button { ws.readQuestionAloud() } label: {
+                        Image(systemName: "speaker.wave.2.fill").foregroundStyle(Theme.teal)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Hear the question")
+                }
+                if let line = ws.pageLine {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("On this page").font(Theme.label(11)).foregroundStyle(Theme.violet)
+                        Text(line)
+                            .font(.system(size: 15))
+                            .foregroundStyle(Theme.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .transition(.opacity)
                 }
                 slotNote
                 HStack {
                     Button("Next question") { ws.nextPrompt() }
                         .buttonStyle(ChipStyle(selected: false, dark: false))
                     Spacer()
-                    Button(action: onAddCard) { Label("Make a card", systemImage: "plus") }
+                    Button(action: onAddCard) { Label("Add a thought", systemImage: "plus") }
                         .buttonStyle(ChipStyle(selected: true, dark: false))
                 }
             }
@@ -283,13 +297,14 @@ struct LensPanel: View {
     private var statusText: String {
         switch ws.slotStatus {
         case .idle: return "Open a page to tie the question to the PDF."
-        case .noBlank: return "The quote above is from the page you're on."
-        case .filling: return "Reading p. \(ws.currentPage) to tailor the question…"
-        case .filled: return "Tailored to p. \(ws.slotPage) by on-device AI."
-        case .modelOff: return "Apple Intelligence is off, so this is your question as written. The quote still comes from the page."
-        case .notFound: return "Nothing on p. \(ws.currentPage) gave a good fit, so this is your question as written."
+        case .filling: return "Reading p. \(ws.currentPage) for an example…"
+        case .filled: return "The example is from p. \(ws.slotPage), checked by on-device AI. Answer about your own situation."
+        case .quoteOnly: return "The quote above is from p. \(ws.quotePage). Answer about your own situation."
+        case .modelOff: return "Apple Intelligence is off. The quote above is picked from the page without AI."
+        case .nothingFits: return "Nothing on p. \(ws.currentPage) fits this question yet. Turn the page, or answer from your own work."
+        case .noSentences: return "p. \(ws.currentPage) has no text to tie the question to (a title or reference page). Turn the page."
         case .waiting: return "Your question as written while \(Agent.name) is being tested."
-        case .failed(let why): return "This is your question as written because \(why). The quote above is from the page."
+        case .failed(let why): return "No example this time because \(why). The quote above is from the page."
         }
     }
 
@@ -298,6 +313,7 @@ struct LensPanel: View {
         case .filled: return "checkmark.circle.fill"
         case .filling: return "ellipsis.circle"
         case .modelOff, .failed: return "exclamationmark.circle"
+        case .nothingFits, .noSentences: return "book.closed"
         default: return "doc.text.magnifyingglass"
         }
     }
@@ -377,11 +393,11 @@ struct SkipCallout: View {
         switch brk.kind {
         case .deadEnd:
             let name = graph.name(brk.cardIds.first ?? "")
-            return "Your graph has no arrow out of \(name)." + (brk.page > 0 ? " The PDF may cover it on p. \(brk.page)." : "")
+            return "Your graph has no connection out of \(name)." + (brk.page > 0 ? " The PDF may cover it on p. \(brk.page)." : "")
         case .bookDisagrees:
             return "You said page \(brk.page) disagrees with what your graph predicted."
         case .feelingGap:
-            return "This arrow's feeling and its evidence are far apart."
+            return "This connection's feeling and its evidence are far apart."
         case .missingBridge:
             return "Nothing in this graph connects to what you value yet."
         }
@@ -500,7 +516,7 @@ struct PDFPane: View {
                 Button {
                     if let s = ws.pdfController.selectionText { onCardFromSelection(s) }
                 } label: {
-                    Label("Card from selection", systemImage: "text.badge.plus")
+                    Label("Thought from selection", systemImage: "text.badge.plus")
                 }
                 .font(.system(size: 14, weight: .semibold))
             }
@@ -547,7 +563,7 @@ struct NewCardSheet: View {
                         MicButton(text: $text)
                     }
                 } header: {
-                    Text("Card: one idea, 1 to 6 words, in your own words")
+                    Text("Thought: one belief or idea, in your own words")
                 }
                 Section("Why? Your note or a quote (optional)") {
                     HStack(alignment: .top) {
@@ -560,7 +576,7 @@ struct NewCardSheet: View {
                     Toggle("Cite page \(currentPage)", isOn: $cite)
                 }
             }
-            .navigationTitle("New card")
+            .navigationTitle("New thought")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

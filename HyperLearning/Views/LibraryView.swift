@@ -14,6 +14,7 @@ struct LibraryView: View {
     @State private var importing = false
     @State private var errorText: String?
     @State private var showSelfTest = false
+    @State private var player = LibraryPlayer()
 
     private var selected: BookRecord? { books.first { $0.id == selectedId } ?? books.first }
 
@@ -69,17 +70,35 @@ struct LibraryView: View {
             turntable
                 .padding(.horizontal, 32)
 
-            Button {
-                if let b = selected { onPlay(b.id) } else { addSample() }
-            } label: {
-                Text(selected == nil ? "Add the sample book" : "Play the graph")
+            HStack(spacing: 12) {
+                Button {
+                    if let b = selected {
+                        if player.isPlaying { player.stop() } else { player.play(thoughts(of: b)) }
+                    } else {
+                        addSample()
+                    }
+                } label: {
+                    Label(selected == nil ? "Add the sample book" : (player.isPlaying ? "Stop" : "Play the graph"),
+                          systemImage: selected == nil ? "book" : (player.isPlaying ? "stop.fill" : "play.fill"))
+                }
+                .buttonStyle(BigButtonStyle(color: Theme.teal))
+                if let b = selected {
+                    Button {
+                        player.stop()
+                        onPlay(b.id)
+                    } label: {
+                        Label("Open in the Workshop", systemImage: "point.3.connected.trianglepath.dotted")
+                    }
+                    .buttonStyle(BigButtonStyle(color: Theme.ink))
+                }
             }
-            .buttonStyle(BigButtonStyle())
             .padding(.horizontal, 32)
             .padding(.vertical, 20)
         }
         .background(Theme.paper)
         .onAppear { EventLog.prime(context) }
+        .onDisappear { player.stop() }
+        .onChange(of: selectedId) { _, _ in player.stop() }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf]) { result in
             switch result {
             case .success(let url):
@@ -121,17 +140,36 @@ struct LibraryView: View {
         let cards = allCards.filter { $0.bookId == book?.id }
         let arrows = allArrows.filter { $0.bookId == book?.id }
         return VStack(spacing: 10) {
-            GraphPreview(cards: cards, arrows: arrows)
+            GraphPreview(cards: cards, arrows: arrows, activeId: player.activeId)
                 .frame(height: 220)
             Turntable(label: book?.title ?? "No book yet")
                 .frame(height: 170)
-            Text(book.map { "\($0.title) · \($0.pageCount) pages · \(cards.count) cards" } ?? "Add a PDF to start")
-                .font(.system(size: 16))
-                .foregroundStyle(Theme.muted)
+            if player.isPlaying {
+                HStack(alignment: .top, spacing: 10) {
+                    NovaFace(size: 30, speaking: true)
+                    Text(player.line)
+                        .font(.system(size: 17))
+                        .foregroundStyle(Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .transition(.opacity)
+            } else {
+                Text(book.map { "\($0.title) · \($0.pageCount) pages · \(cards.count) thought\(cards.count == 1 ? "" : "s")" } ?? "Add a PDF to start")
+                    .font(.system(size: 16))
+                    .foregroundStyle(Theme.muted)
+            }
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(RoundedRectangle(cornerRadius: 28).fill(Color.white))
+    }
+
+    /// The book's thoughts, oldest first: the order "Play the graph" speaks them in.
+    private func thoughts(of book: BookRecord) -> [(id: String, text: String)] {
+        allCards.filter { $0.bookId == book.id }
+            .sorted { $0.createdAt < $1.createdAt }
+            .map { (id: $0.id, text: $0.text) }
     }
 
     private func addSample() {
@@ -200,10 +238,12 @@ struct Turntable: View {
     }
 }
 
-/// The book's graph rising from the turntable: the learner's own cards and arrows, scaled to fit.
+/// The book's graph rising from the turntable: the learner's own thoughts and connections, scaled to fit.
+/// The thought Zu-zu is speaking lights up in coral.
 struct GraphPreview: View {
     let cards: [CardRecord]
     let arrows: [ArrowRecord]
+    var activeId: String? = nil
 
     var body: some View {
         Canvas { gc, size in
@@ -234,7 +274,14 @@ struct GraphPreview: View {
             }
             for c in cards {
                 let p = pt(c)
-                gc.fill(Path(ellipseIn: CGRect(x: p.x - 9, y: p.y - 9, width: 18, height: 18)), with: .color(Theme.teal))
+                if c.id == activeId {
+                    gc.fill(Path(ellipseIn: CGRect(x: p.x - 16, y: p.y - 16, width: 32, height: 32)), with: .color(Theme.coral.opacity(0.25)))
+                    gc.fill(Path(ellipseIn: CGRect(x: p.x - 11, y: p.y - 11, width: 22, height: 22)), with: .color(Theme.coral))
+                    let label = gc.resolve(Text(c.text).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink))
+                    gc.draw(label, at: CGPoint(x: p.x, y: p.y + 24), anchor: .top)
+                } else {
+                    gc.fill(Path(ellipseIn: CGRect(x: p.x - 9, y: p.y - 9, width: 18, height: 18)), with: .color(Theme.teal))
+                }
             }
         }
     }

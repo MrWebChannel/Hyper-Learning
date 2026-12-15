@@ -81,6 +81,35 @@ enum PageFinder {
         return out
     }
 
+    /// Words that mark front matter or citations, never quoted (rules doc: "Quote only real sentences").
+    static let frontMatter = ["university", "college", "running head", "copyright", "all rights reserved",
+                              "doi:", "http", "www.", "@", "submitted to", "in partial fulfillment", "dr. "]
+
+    /// A real sentence a learner could read on its own: 8+ words, ends in a full stop, question or exclamation mark,
+    /// and is not a title line, a name/course line, a heading or a list of citations.
+    static func isRealSentence(_ s: String) -> Bool {
+        let t = s.trimmingCharacters(in: .whitespaces)
+        guard let last = t.last, ".?!".contains(last), (40...320).contains(t.count) else { return false }
+        let words = t.split(separator: " ")
+        guard words.count >= 8 else { return false }
+        let l = t.lowercased()
+        if frontMatter.contains(where: { l.contains($0) }) { return false }
+        if l.hasPrefix("references") || l.hasPrefix("table ") || l.hasPrefix("figure ") { return false }
+        if l.contains("et al.") && t.filter({ $0 == "(" }).count > 1 { return false }   // citation lists
+        // Title-case runs ("Personal Case Prescriptive Reframe Christopher David...") are titles, not sentences.
+        let capitalized = words.filter { $0.first?.isUppercase == true }.count
+        if Double(capitalized) / Double(words.count) > 0.5 { return false }
+        return true
+    }
+
+    /// The real sentences on one page, in order, after cleaning. A title or reference page gives none.
+    static func realSentences(_ doc: PDFDocument?, page: Int) -> [String] {
+        guard let doc, page >= 1, page <= doc.pageCount, let raw = doc.page(at: page - 1)?.string else { return [] }
+        let text = cleanPage(raw)
+        if text.lowercased().hasPrefix("references") { return [] }
+        return sentences(text).filter(isRealSentence)
+    }
+
     /// Picks the sentence on this page (or the next few, if this one is a title or reference page)
     /// that best speaks to a lens, by simple cue-word scoring. No AI needed.
     static func keySentence(_ doc: PDFDocument?, from page: Int, cues: [String]) -> (text: String, page: Int)? {
@@ -91,9 +120,8 @@ enum PageFinder {
             let text = cleanPage(raw)
             if text.lowercased().hasPrefix("references") { continue }
             var best: (String, Int)?
-            for s in sentences(text) where (50...260).contains(s.count) {
+            for s in sentences(text) where isRealSentence(s) && s.count <= 260 {
                 let l = s.lowercased()
-                if l.contains("et al.,") && s.filter({ $0 == "(" }).count > 1 { continue }   // citation lists
                 var score = 1
                 for c in cues where l.contains(c) { score += 3 }
                 if l.contains(" i ") || l.hasPrefix("i ") || l.contains(" my ") || l.contains(" you") { score += 1 }
