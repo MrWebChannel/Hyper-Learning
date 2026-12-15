@@ -40,7 +40,7 @@ struct GraphCanvas: View {
                 if cards.isEmpty { emptyHint }
 
                 if ws.connectFromId != nil {
-                    Text("Now tap the idea this arrow points to.")
+                    Text("Now tap the thought this connection points to.")
                         .font(Theme.label(14))
                         .padding(.horizontal, 16).padding(.vertical, 9)
                         .background(Capsule().fill(Theme.gold))
@@ -63,7 +63,7 @@ struct GraphCanvas: View {
             Text("Your graph is empty")
                 .font(Theme.serif(26))
                 .foregroundStyle(.white)
-            Text("Answer the lens question on the left and tap Make a card.\nThen select an idea and draw arrows between ideas.")
+            Text("Answer the lens question on the left and tap Add a thought.\nThen select a thought and draw connections between thoughts.")
                 .multilineTextAlignment(.center)
                 .font(.system(size: 15))
                 .foregroundStyle(Theme.mutedOnDark)

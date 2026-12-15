@@ -107,19 +107,7 @@ struct SelfTestView: View {
                     model: SystemLanguageModel(guardrails: .permissiveContentTransformations),
                     instructions: "Follow the request exactly.",
                     prompt: "Reply with the single word: ready")
-        await probe("3. Rewrite one lens question for a passage",
-                    model: SystemLanguageModel.default,
-                    instructions: """
-                    You rewrite a reflection question so it refers to the passage given. \
-                    Keep the question's intent and keep it about the reader's own feelings and experience. \
-                    Reply with one question only.
-                    """,
-                    prompt: """
-                    Question: How do you feel about the (situation): job, environment, project?
-
-                    Passage: A manager holds an exit interview with an employee who is leaving after a hard year. \
-                    The employee says the team stopped listening and that feedback only flowed one way.
-                    """)
+        await rulesCheck()
         if sawMissingModel {
             lines.append(Line(title: "What this means", ok: nil, detail: """
             This Simulator can't use Apple's on-device model. Apple Intelligence on the Mac is fine;
@@ -147,6 +135,57 @@ struct SelfTestView: View {
             if AITasks.missingModelFiles(error) { sawMissingModel = true }
             lines.append(Line(title: title, ok: false, detail: Self.describe(error)))
         }
+    }
+
+    /// The rules self-test (rules doc, "How the app enforces the rules"): fixed cases from an invented text
+    /// (a café owner, not in any PDF and not in the model's examples), run through the real rules and checks.
+    /// PASS means the model's answer got through every check; FAIL means the app would fall back to plain wording.
+    @MainActor
+    private func rulesCheck() async {
+        let page = [
+            "The café had been open for three years when the landlord doubled the rent.",
+            "I felt trapped, because every option meant letting someone on my team go.",
+            "Our three baristas decided together to cut hours rather than lose a person.",
+            "We tracked returning customers each week, and that number told us we were on the right path.",
+            "First we listened to the regulars, then we changed the menu, and last we moved the opening hours.",
+            "The whole street was struggling because a new office park drew people away."
+        ]
+        let steps = Framework.empathicSenseMaking.steps
+        var passed = 0, total = 0
+        for step in steps {
+            guard let question = step.prompts.first?.text else { continue }
+            total += 1
+            let start = Date()
+            let result = await AITasks.shared.pageLine(question: question, lens: step, sentences: page)
+            let secs = String(format: "%.1f", Date().timeIntervalSince(start))
+            switch result {
+            case .line(let line, let sentence):
+                passed += 1
+                lines.append(Line(title: "Lens #\(step.number) page line", ok: true, detail: "(\(secs) s) \(line)\nfrom: \(sentence)"))
+            case .quote(let sentence):
+                lines.append(Line(title: "Lens #\(step.number) page line", ok: false, detail: "(\(secs) s) line failed a check; quote only: \(sentence)"))
+            case .nothingFits:
+                lines.append(Line(title: "Lens #\(step.number) page line", ok: false, detail: "(\(secs) s) the model said nothing fits"))
+            case .failed(let why):
+                lines.append(Line(title: "Lens #\(step.number) page line", ok: false, detail: why))
+            }
+        }
+        let facts = [
+            LinkFact(from: "the rent doubled", to: "you felt trapped", effect: .raises, strength: .high, feeling: .fear, value: nil),
+            LinkFact(from: "the team decided together", to: "someone had to go", effect: .lowers, strength: .medium, feeling: nil,
+                     value: FoundationTag(.benevolence, upholds: true)),
+            LinkFact(from: "listening to the regulars", to: "a better menu", effect: .raises, strength: .low, feeling: .trust, value: nil)
+        ]
+        for (i, f) in facts.enumerated() {
+            total += 1
+            let start = Date()
+            let out = await AITasks.shared.linkSentence(f)
+            let secs = String(format: "%.1f", Date().timeIntervalSince(start))
+            if out != nil { passed += 1 }
+            lines.append(Line(title: "Connection \(i + 1) in Zu-zu's words", ok: out != nil,
+                              detail: "(\(secs) s) " + (out ?? "failed a check; plain wording: " + NovaWalker.templateLink(f))))
+        }
+        lines.append(Line(title: "Rules score", ok: passed * 3 >= total * 2, detail: "\(passed) of \(total) answers passed every check."))
     }
 
     static func describe(_ error: Error) -> String {

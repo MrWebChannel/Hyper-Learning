@@ -29,7 +29,14 @@ struct NovaPanel: View {
                     SmallCaps(t, color: Theme.coralText)
                 }
                 HStack(alignment: .top, spacing: 14) {
-                    NovaFace(size: 52, speaking: ws.isPlaying)
+                    // Kole: tapping Zu-zu's face starts Zu-zu speaking: "I understand so far…" along every connection.
+                    Button {
+                        if ws.isPlaying { ws.stopRun() } else { ws.playUnderstanding(in: graph) }
+                    } label: {
+                        NovaFace(size: 52, speaking: ws.isPlaying)
+                    }
+                    .buttonStyle(.plain)
+                    .help(ws.isPlaying ? "Stop \(Agent.name)" : "Tap \(Agent.name) to hear what it understands so far")
                     VStack(alignment: .leading, spacing: 8) {
                         if ws.isPlaying && ws.progressTotal > 0 {
                             HStack {
@@ -137,7 +144,7 @@ struct NovaPanel: View {
                         .buttonStyle(ChipStyle(selected: true))
                         .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-                Text(ws.canTest(graph) ? "Or select an idea and press \(Agent.name), play from here." : buildHint)
+                Text(ws.canTest(graph) ? "Tap \(Agent.name)'s face to hear what it understands, or select a thought and play from there." : buildHint)
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.mutedOnDark)
             }
@@ -147,8 +154,8 @@ struct NovaPanel: View {
     /// What to do next while building, one step at a time.
     private var buildHint: String {
         switch graph.cards.count {
-        case 0: return "Start with a card: one idea from the page, in your own words."
-        case 1: return "Add a second card, then draw an arrow between them."
+        case 0: return "Start with a thought: one idea from the page, in your own words."
+        case 1: return "Add a second thought, then draw a connection between them."
         default: return ws.whatsMissing(graph)
         }
     }

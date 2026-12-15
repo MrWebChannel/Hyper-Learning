@@ -188,7 +188,7 @@ private struct StoryEditor: View {
             Text("Which link in your graph is this \u{201C}if I\u{2026}, then\u{2026}\u{201D}?")
                 .font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.ink)
             if cards.count < 2 {
-                Text("Make at least two cards for this book in the Workshop, then come back to link your story to them.")
+                Text("Make at least two thoughts for this book in the Workshop, then come back to link your story to them.")
                     .font(.system(size: 13)).foregroundStyle(Theme.muted)
             } else {
                 HStack(spacing: 10) {
