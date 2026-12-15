@@ -115,7 +115,8 @@ extension AITasks {
 
     static let lineInstructions = """
     You write one short line that shows the author's case as an example for a reader.
-    Start with "The author". Use only what the sentence says, in its own words. Third person only.
+    Start with "The author", then the sentence's own verb (what the author did, felt or saw).
+    Use only what the sentence says, in its own words. Third person only.
     Never write "you", "I", "we", "my", "our" or "us". No advice, no opinions, no questions. At most 25 words.
 
     Example. Lens looks for: causes and effects.
@@ -189,14 +190,25 @@ extension AITasks {
             if let swap = single[a.core] { out.append(swap + a.trail) } else { out.append(words[i]) }
             i += 1
         }
-        let joined = out.joined(separator: " ")
+        let joined = lessRepetition(out.joined(separator: " "))
         return joined.prefix(1).uppercased() + joined.dropFirst()
+    }
+
+    /// After the first "the team", later "the team was/is/has" become "they were/are/have":
+    /// "that number told the team the team was on the right path" → "…told the team they were on the right path".
+    static func lessRepetition(_ text: String) -> String {
+        guard let first = text.range(of: "the team", options: .caseInsensitive) else { return text }
+        var tail = String(text[first.upperBound...])
+        for (from, to) in [("the team was", "they were"), ("the team is", "they are"), ("the team has", "they have")] {
+            tail = tail.replacingOccurrences(of: from, with: to)
+        }
+        return String(text[..<first.upperBound]) + tail
     }
 
     /// Reporting words an "On this page" line may add without counting as new content.
     static let reportingWords = """
     author team describes says links notes calls traces explains shows recalls writes found decided used \
-    faced faces face went through steps stages process example
+    went through steps stages process example
     """
 
     /// A rough word stem, so "moved", "moving" and "moves" count as one word: lowercased, a common ending
@@ -238,7 +250,14 @@ extension AITasks {
     static func checkPageLine(_ raw: String, sentence: String, lensWords: String = "") -> (line: String?, why: String) {
         var line = raw.trimmingCharacters(in: CharacterSet(charactersIn: " \"'“”\n*"))
         for lead in ["Line: ", "On this page: "] where line.hasPrefix(lead) { line = String(line.dropFirst(lead.count)) }
+        line = lessRepetition(line)
         guard line.hasPrefix("The author") else { return (nil, "doesn't start with \"The author\"") }
+        // "The author faced a decision to…" is filler, except for the stages lens ("faced three stages").
+        let opening = line.lowercased()
+        let stagesLens = lensWords.contains("stages")
+        if !stagesLens, ["the author faced", "the author faces", "the author's team faced"].contains(where: { opening.hasPrefix($0) }) {
+            return (nil, "pads the line with \"faced\"")
+        }
         guard !line.contains("?") else { return (nil, "is a question") }
         let words = line.split(separator: " ")
         guard words.count >= 5 else { return (nil, "too short") }
@@ -252,7 +271,8 @@ extension AITasks {
         let sentenceLower = sentence.lowercased()
         let keys = PageFinder.keywords([sentence])
         guard keys.filter({ lower.contains($0) }).count >= min(2, keys.count) else { return (nil, "doesn't reuse the sentence's words") }
-        let added = newWords(in: line, allowed: sentence + " " + reportingWords + " " + lensWords)
+        let added = newWords(in: line, allowed: sentence + " " + reportingWords + " " + lensWords
+                                                 + (stagesLens ? " faced faces face" : ""))
         guard added.count <= 2 else { return (nil, "adds words that aren't in the sentence: \(added.joined(separator: ", "))") }
         let exampleOnly = PageFinder.keywords(["nurses handovers clinic regional"]).filter { !sentenceLower.contains($0) }
         guard !exampleOnly.contains(where: { lower.contains($0) }) else { return (nil, "copies the instructions' example") }
@@ -322,10 +342,32 @@ extension AITasks {
     static let weakeningStems = ["weak", "cut", "less", "hold", "held", "reduc", "lower", "prevent", "undermin",
                                  "protect", "against", "fewer", "stop", "unlikel", "down"]
 
+    /// "Teaches" and "taught" only make sense when someone learns something ("taught you that…").
+    /// Used with a thing ("teaches a better menu") they become "leads to" / "led to".
+    static func teachesOnlyPeople(_ sentence: String) -> String {
+        var s = sentence
+        for (verb, plain) in [("teaches", "leads to"), ("taught", "led to")] {
+            var searchFrom = s.startIndex
+            while let r = s.range(of: verb + " ", options: .caseInsensitive, range: searchFrom..<s.endIndex) {
+                let after = s[r.upperBound...].lowercased()
+                if after.hasPrefix("you") || after.hasPrefix("the learner") || after.hasPrefix("them") {
+                    searchFrom = r.upperBound
+                } else {
+                    // Work out the resume point as a count first: indices from before a change aren't safe after it.
+                    let start = s.distance(from: s.startIndex, to: r.lowerBound)
+                    s.replaceSubrange(r, with: plain + " ")
+                    searchFrom = s.index(s.startIndex, offsetBy: start + plain.count + 1)
+                }
+            }
+        }
+        return s
+    }
+
     /// Zu-zu's checks (rules doc, Zu-zu rules 3 to 5). Returns the sentence, or nil and which check failed.
     static func checkLink(_ raw: String, kind: String, fact: LinkFact) -> (sentence: String?, why: String) {
         var s = raw.trimmingCharacters(in: CharacterSet(charactersIn: " \"'“”\n*"))
         for lead in ["Sentence: "] where s.hasPrefix(lead) { s = String(s.dropFirst(lead.count)) }
+        s = teachesOnlyPeople(s)
         guard !s.isEmpty else { return (nil, "empty") }
         guard !s.contains("?") else { return (nil, "is a question") }
         let words = s.split(separator: " ")
