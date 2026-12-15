@@ -1,4 +1,4 @@
-# Rules for the on-device AI (v0.1.23)
+# Rules for the on-device AI (v0.1.25)
 
 Vocabulary: each node is a **thought** (a belief), each arrow is a **connection** (it carries a push, a strength, values and a feeling). Code identifiers still say card/arrow.
 
@@ -16,7 +16,7 @@ The model never writes freely. Each job is a small choice plus a short typed ans
 
 1. The app picks the order. Workshop: follow connections from thoughts nothing points into; where paths meet, finish both first (`understandingOrder`). Library: thoughts first to last created, thoughts only.
 2. Zu-zu opens with "I understand so far".
-3. One sentence per connection. The model first picks the kind of link (causes, teaches, justifies, makes possible, protects against, undermines), then writes the sentence. Checks: the kind agrees with the push, both thoughts' key words are there, no I/me/my, no question, at most 34 words, at most 5 new key words.
+3. One sentence per connection. The model first picks the kind of link (causes, teaches, justifies, makes possible, protects against, undermines), then writes only the push. Values and feelings are added by the app (`NovaWalker.valueAndFeeling`), never by the model. Checks: the kind agrees with the push, a weakening connection uses weakening words (and a strengthening one doesn't), both thoughts' words are there (rough stems, so moved = moving), no reasons or feelings, no I/me/my, no question, at most 30 words, at most 2 new words.
 4. The learner's "I" becomes "you" in code before the model sees it (`NovaWalker.spoken`).
 5. The app adds the joins ("Also,", "On the other side,", "In turn,"), the value meeting line when two paths with different values meet, and the closing line about where Zu-zu is stuck.
 
