@@ -115,7 +115,7 @@ extension AITasks {
 
     static let lineInstructions = """
     You write one short line that shows the author's case as an example for a reader.
-    Start with "The author", then the sentence's own verb (what the author did, felt or saw).
+    Start with "The author" (or "The team" when the sentence is about the team), then the sentence's own verb.
     Use only what the sentence says, in its own words. Third person only.
     Never write "you", "I", "we", "my", "our" or "us". No advice, no opinions, no questions. At most 25 words.
 
@@ -257,11 +257,13 @@ extension AITasks {
         var line = raw.trimmingCharacters(in: CharacterSet(charactersIn: " \"'“”\n*"))
         for lead in ["Line: ", "On this page: "] where line.hasPrefix(lead) { line = String(line.dropFirst(lead.count)) }
         line = lessRepetition(line)
-        guard line.hasPrefix("The author") else { return (nil, "doesn't start with \"The author\"") }
+        // "The team…" is fine when the author's sentence was about their team (we/our became "the team").
+        let teamLine = line.hasPrefix("The team") && sentence.lowercased().contains("the team")
+        guard line.hasPrefix("The author") || teamLine else { return (nil, "doesn't start with \"The author\"") }
         // "The author faced a decision to…" is filler, except for the stages lens ("faced three stages").
         let opening = line.lowercased()
         let stagesLens = lensWords.contains("stages")
-        if !stagesLens, ["the author faced", "the author faces", "the author's team faced"].contains(where: { opening.hasPrefix($0) }) {
+        if !stagesLens, ["the author faced", "the author faces", "the author's team faced", "the team faced", "the team faces"].contains(where: { opening.hasPrefix($0) }) {
             return (nil, "pads the line with \"faced\"")
         }
         guard !line.contains("?") else { return (nil, "is a question") }
