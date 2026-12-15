@@ -162,8 +162,9 @@ struct SelfTestView: View {
             case .line(let line, let sentence):
                 passed += 1
                 lines.append(Line(title: "Lens #\(step.number) page line", ok: true, detail: "(\(secs) s) \(line)\nfrom: \(sentence)"))
-            case .quote(let sentence):
-                lines.append(Line(title: "Lens #\(step.number) page line", ok: false, detail: "(\(secs) s) line failed a check; quote only: \(sentence)"))
+            case .quote(let sentence, let rejected, let why):
+                lines.append(Line(title: "Lens #\(step.number) page line", ok: false,
+                                  detail: "(\(secs) s) rejected because it \(why):\n\(rejected)\nquote shown instead: \(sentence)"))
             case .nothingFits:
                 lines.append(Line(title: "Lens #\(step.number) page line", ok: false, detail: "(\(secs) s) the model said nothing fits"))
             case .failed(let why):
@@ -179,11 +180,12 @@ struct SelfTestView: View {
         for (i, f) in facts.enumerated() {
             total += 1
             let start = Date()
-            let out = await AITasks.shared.linkSentence(f)
+            let out = await AITasks.shared.linkSentenceDetail(f)
             let secs = String(format: "%.1f", Date().timeIntervalSince(start))
-            if out != nil { passed += 1 }
-            lines.append(Line(title: "Connection \(i + 1) in Zu-zu's words", ok: out != nil,
-                              detail: "(\(secs) s) " + (out ?? "failed a check; plain wording: " + NovaWalker.templateLink(f))))
+            if out.sentence != nil { passed += 1 }
+            let detail = out.sentence.map { "(\(secs) s) \($0)" }
+                ?? "(\(secs) s) rejected because it \(out.why):\n\(out.raw)\nplain wording instead: \(NovaWalker.templateLink(f))"
+            lines.append(Line(title: "Connection \(i + 1) in Zu-zu's words", ok: out.sentence != nil, detail: detail))
         }
         lines.append(Line(title: "Rules score", ok: passed * 3 >= total * 2, detail: "\(passed) of \(total) answers passed every check."))
     }
