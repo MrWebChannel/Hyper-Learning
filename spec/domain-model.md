@@ -8,7 +8,7 @@ v0.3 (2026-12-11, **PROPOSED, not decided**): section-specific lens questions wr
 
 **Changed 2026-12-14 (Kole's testing, v0.1.17):** full rewrites read the author's "I" as the learner ("your exit interview") and drifted off the lens. Now Kole's question is never reworded: for the questions with a blank, the on-device model only picks a short third-person phrase from the page ("an exit interview with two bosses"), the app drops it into Kole's template, and any I/me/we phrase is refused ("my" becomes "the author's"). Questions without a blank show as written.
 
-**Integrity proposed 2026-12-16 (design only):** sealed submissions, a signed build log, no automation way in, passkey presence, positionality on connections, live recall and instructor context. See [integrity.md](integrity.md); its open questions are Q-I1 to Q-I11.
+**Integrity proposed 2026-12-16 (design only):** sealed submissions, a signed build log, no automation way in, passkey presence, positionality on connections, live recall and instructor context. See [integrity.md](integrity.md); its open questions are Q-I1 to Q-I12.
 
 **Platform decided 2026-12-14:** Mac only for now (run as Mac Catalyst), all AI on device, aimed at M3 and newer Macs for power, storage and responsiveness. A mobile (iPad/iPhone) version comes later and will be quite different. This supersedes "iPad only".
 Status: **design only. No code yet.** This file is the single source of truth, as in Avalon.
@@ -613,4 +613,4 @@ One book; the Empathic Sense Making framework (Kole's five lenses, with PDF slot
 - **Q-18 (PROPOSED, Kole deciding)** Use the Claude Haiku question loop in the MVP: each PDF section's text sent once to one Supabase Edge Function, questions cached on the iPad, offline after? It unblocks testing in the Simulator now, at the cost of book text leaving the device once.
 - **Q-19** How big is a section when the PDF has no outline: about 8 pages, or break only at headings?
 - **Q-20** How does the app call the function safely without accounts: an anonymous Supabase session, Apple App Attest once the developer account exists, or both?
-- **Q-I1 to Q-I11** Integrity (paste limit, how often Zu-zu asks, recall, encryption, accessibility, FERPA, instructor keys, gestures, phone companion): see [integrity.md](integrity.md#open-questions-for-kole).
+- **Q-I1 to Q-I12** Integrity (paste limit, how often Zu-zu asks, recall, encryption, accessibility, FERPA, instructor keys, gestures, phone companion, location agreement): see [integrity.md](integrity.md#open-questions-for-kole).

@@ -37,7 +37,7 @@ The domain model already keeps every change as an append-only, hash-chained even
 
 - **Typed or spoken only.** Thoughts and connections are made by hand in the app. There is no graph import, no "paste a graph" and no bulk create.
 - **No MCP, no API, no scripting.** The app ships no MCP server, no Shortcuts or AppleScript actions, no URL scheme that writes data, and no plug-ins. (Content in, such as frameworks and course files, is read-only and signed by the author; it never carries a learner's graph.)
-- **Paste is flagged, counted, then blocked (decided by Kole 2026-12-16).** Every paste into a thought, a connection or a positionality answer is recorded in the build log as a `paste` event with its length, counted, and shown to the instructor. Once a learner passes a set amount per section, further paste is refused with a short note ("type this one in your own words"). The amount is Q-I1. Quoting the PDF has its own path (the page anchor), so honest quoting never counts as pasting.
+- **Paste is flagged, counted, then blocked (decided by Kole 2026-12-16).** Every paste into a thought, a connection or a positionality answer is recorded in the build log as a `paste` event with its length, counted, and shown to the instructor. The limit is **3 pastes within any 30 minutes**; a fourth is refused with a short note ("type this one in your own words") until the oldest of the three is more than 30 minutes old. Quoting the PDF has its own path (the page anchor), so honest quoting never counts as pasting.
 - **The app's own AI never writes the learner's beliefs.** It proposes; the learner decides (Principle 2). Proposals accepted are marked as such in the log.
 
 ### 4. Positionality on connections (Kole, the strongest measure)
@@ -51,7 +51,8 @@ Kole asks graduate and doctoral students for positionality statements because a 
 > "Help me with this one. You tagged *VP's anger lowers team trust* as **fear**. I don't know fear yet. Where have you felt that?"
 
 - The answer is short (a sentence or two, typed or spoken) and stored on the connection as a `PositionalityNote`.
-- Zu-zu asks when it needs the help: a new connection with a feeling, a high-intensity feeling, or a feeling Zu-zu hasn't been taught yet. How often it may ask in one session is Q-I2.
+- **Every new thought gets a follow-up (Kole 2026-12-16).** Each time the learner creates a thought, Zu-zu asks whether it has an emotional connection to another thought ("Does *team trust* make you feel something about any of your other thoughts?"). If the learner draws one and tags its feeling, Zu-zu asks where they've felt it. The learner can answer "not yet" and carry on; that is logged too.
+- This follow-up is a teaching move, not a test step, so it sits inside `build` and doesn't count against the rulebook's one-question limit for breaks (see Q-I2).
 - It is about the learner, never about the text, so it fits the session rulebook's one-question rule and Kole's "questions about your own situation" lens prompts.
 - **Later, defended aloud.** In a live recall (measure 5) or a Studio take (measure 6), the learner is asked to explain one of these notes again, with the graph hidden.
 
@@ -72,7 +73,10 @@ Kole asks graduate and doctoral students for positionality statements because a 
 - **Live recall.** At some sessions (guess: one in three, never two in a row), Zu-zu picks one of the learner's own connections at random, hides the graph and asks them to explain or repair it aloud within a short time (guess: 60 seconds). Runs entirely on the device and is logged.
 - **Walk and talk (Kole 2026-12-16).** Studio takes are recorded while moving: outdoors where it's safe, otherwise walking around an indoor space. Talking while walking is natural for a person and awkward to stage for a script read off a screen, and it gives the take a real place and pace.
 - **Gestures at set prompts (if possible).** At certain prompts ("show me how big that effect feels", "point to where you were standing"), the recording captures arm movements and gestures. Proposed: on-device body-pose tracking (Apple Vision now, a cross-platform pose model later) stores only joint positions over time next to the video, never a face template. Feasibility is Q-I10.
+- **A surprise gesture at the start (Kole 2026-12-16).** Every recording opens with a random gesture request shown with no warning the moment recording starts ("raise your left hand", "touch your right ear", "point behind you"). It's drawn from a list at random and logged with the take, so a take can't be prepared in advance or reused, and the instructor can see the person on camera responding live.
 - **A phone companion that only records.** Walking takes mean a phone, not the desktop. So the smartphone app is a small recorder, not the full suite: it shows the prompt and the connection it's about, records the take and gesture track, signs them with the phone's own key and hands them to the desktop app, which links them to the connection and puts them in the sealed package. No graph editing on the phone. How the phone pairs with the desktop is Q-I11.
+- **Location agreement, kept private (Kole 2026-12-16).** At the start of a recording session the phone and the Mac compare their locations and must agree (roughly the same place, around the same time). The comparison happens between the two devices only. The package records "devices agreed: yes or no" and nothing else: **no location ever goes to the instructor**, and location is stripped from the video files.
+- **Honest limit on location.** Agreement is a supporting signal, not proof. GPS can be spoofed, and someone else could be holding the phone in the same room. It is stronger combined with two more checks (proposed): the phone and Mac must also be within Bluetooth range of each other, and the passkey or Face/Touch ID is confirmed on both devices at the start. Together they say "the learner's own two devices were together with the learner present", which is what the handshake is really for. None of it proves who did the thinking; that remains the job of positionality and live recall.
 - **Studio videos tied to connections.** Studio prompts ask about a specific connection the learner built ("Why did you say *X* lowers *Y*? When have you seen that?"), not about the chapter. A generic AI script won't match a graph it hasn't seen.
 - **Transcripts checked against the graph.** The on-device transcript of each take is compared with the thoughts and connections it was asked about, giving a coverage report for the instructor (from the course-editions assessment proposal).
 
@@ -99,7 +103,7 @@ Mac now, Windows later, so nothing in a file is Apple-only:
 | Build log | The existing hash-chained event log, exported as JSON Lines |
 | Transcripts | WebVTT (timed text) |
 | Gesture track | JSON of body-pose joint positions with timestamps, beside the video |
-| Phone recording | Video plus a signed manifest (Ed25519, the phone's key, listed by the desktop when paired) |
+| Phone recording | Video plus a signed manifest (Ed25519, the phone's key, listed by the desktop when paired), with the opening gesture prompt and the devices-agreed flag; no location |
 | Human presence | WebAuthn/FIDO2 passkey assertion recorded at session start and submit |
 
 ## New types (sketch)
@@ -141,8 +145,8 @@ New events: `positionality_written`, `positionality_note_added`, `recall_asked`,
 
 ## Open questions for Kole
 
-- **Q-I1** Paste is flagged, counted, then blocked (decided). How much before it's blocked: a number of pastes per section, a number of characters, or set by the instructor per course?
-- **Q-I2** Zu-zu asks for help building the graph (decided). How many times may it ask in one session before it waits?
+- **Q-I1 (decided 2026-12-16)** Paste: 3 within 30 minutes, then blocked. Open detail: should very short pastes (a word or two) count?
+- **Q-I2 (decided 2026-12-16)** Zu-zu follows up on every new thought, asking for an emotional connection to another thought. Open detail: with many thoughts made quickly, should Zu-zu batch its follow-ups ("three new thoughts, any feelings between them?") rather than interrupt each time?
 - **Q-I3** Should the per-course positionality statement be required before a learner can submit?
 - **Q-I4** Live recall: how often, how long a time limit, and does a missed recall turn a crystal connection back to fluid (as a failed spaced recall does today)?
 - **Q-I5** Encryption standard for the package: HPKE (RFC 9180) or age? Both work on Mac and Windows.
@@ -151,4 +155,5 @@ New events: `positionality_written`, `positionality_note_added`, `recall_asked`,
 - **Q-I8** For university use: does the build log's timing count as education records (FERPA), and should learners see exactly what the instructor sees? (Proposed: yes, full transparency.)
 - **Q-I9** Instructor key: one key per instructor, or per course section, and how is it delivered to learners (inside the signed course file is proposed)?
 - **Q-I10** Gestures: which prompts ask for them, and is a body-pose track enough, or do you want the gesture shown to the instructor as a marked moment in the video?
-- **Q-I11** Phone companion: pair with the desktop by QR code on the same Wi-Fi (proposed, no server), or upload through the HCS video store? And should location be stripped from walk-and-talk videos (proposed: yes, always)?
+- **Q-I11** Phone companion: pair with the desktop by QR code on the same Wi-Fi (proposed, no server), or upload through the HCS video store? (Location: decided, the devices compare privately and it's never shared or kept in videos.)
+- **Q-I12** Location agreement: add Bluetooth proximity and a passkey on both devices (proposed)? How close counts as "agree", and what happens when a learner records outdoors away from the Mac (proposed: agreement checked when the session starts at the Mac, and the phone must be back in range to hand the take over)?
