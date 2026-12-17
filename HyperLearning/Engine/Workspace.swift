@@ -91,6 +91,8 @@ final class Workspace {
     var quotePage = 0
     @ObservationIgnored private var slotTask: Task<Void, Never>?
     @ObservationIgnored private var slotCache: [String: PageLineResult] = [:]
+    /// The sentence each lens picked on each page, so another lens on the same page looks for a different example.
+    @ObservationIgnored private var pickedOnPage: [Int: [String: String]] = [:]
     /// Set when a new question comes up, so Zu-zu reads it aloud (with its page line) once the line is ready.
     @ObservationIgnored private var speakQuestionWhenReady = false
 
@@ -156,10 +158,11 @@ final class Workspace {
         slotStatus = .filling
         let question = promptItem.text
         let lens = self.lens
+        let avoid = Set((pickedOnPage[page] ?? [:]).filter { $0.key != lens.id }.values)
         slotTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(0.6))      // wait until the learner stops scrolling
             if Task.isCancelled { return }
-            let result = await AITasks.shared.pageLine(question: question, lens: lens, sentences: sentences)
+            let result = await AITasks.shared.pageLine(question: question, lens: lens, sentences: sentences, avoid: avoid)
             guard let self, !Task.isCancelled, self.currentPage == page else { return }
             if case .failed = result {} else { self.slotCache[key] = result }   // failures aren't cached: "Try again" retries
             self.apply(result, page: page)
@@ -170,12 +173,14 @@ final class Workspace {
     private func apply(_ result: PageLineResult, page: Int) {
         switch result {
         case .line(let line, let sentence):
+            pickedOnPage[page, default: [:]][lens.id] = sentence
             pageLine = line
             pageQuote = sentence
             quotePage = page
             slotPage = page
             slotStatus = .filled
         case .quote(let sentence, _, let why, let voiced):
+            pickedOnPage[page, default: [:]][lens.id] = sentence
             log("page_line_rejected", why)
             pageQuote = sentence
             quotePage = page

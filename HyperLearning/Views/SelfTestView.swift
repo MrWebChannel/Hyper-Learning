@@ -165,20 +165,23 @@ struct SelfTestView: View {
         let steps = Framework.empathicSenseMaking.steps
         var passed = 0, total = 0, readable = 0, lensTotal = 0
         for page in pages {
+            var picked: Set<String> = []          // each lens looks for its own example on the page
             for step in steps {
                 guard let question = step.prompts.first?.text else { continue }
                 total += 1
                 lensTotal += 1
                 let title = "\(page.name), lens #\(step.number) page line"
                 let start = Date()
-                let result = await AITasks.shared.pageLine(question: question, lens: step, sentences: page.sentences)
+                let result = await AITasks.shared.pageLine(question: question, lens: step, sentences: page.sentences, avoid: picked)
                 let secs = String(format: "%.1f", Date().timeIntervalSince(start))
                 switch result {
                 case .line(let line, let sentence):
+                    picked.insert(sentence)
                     passed += 1
                     readable += 1
                     lines.append(Line(title: title, ok: true, detail: "(\(secs) s) \(line)\nfrom: \(sentence)"))
                 case .quote(let sentence, let rejected, let why, let voiced):
+                    picked.insert(sentence)
                     if voiced != nil { readable += 1 }
                     let shown = voiced.map { "app's line shown instead: \($0)" } ?? "quote shown instead: \(sentence)"
                     lines.append(Line(title: title, ok: false,

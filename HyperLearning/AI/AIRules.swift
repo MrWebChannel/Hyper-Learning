@@ -91,7 +91,8 @@ extension AITasks {
     /// One guided-generation call with greedy sampling (same input, same answer: cacheable and testable).
     /// Tries the permissive guardrails meant for the learner's own text first, then the default model once.
     private func generate<T: Generable>(_ type: T.Type, instructions: String, prompt: String) async throws -> T {
-        let options = GenerationOptions(sampling: .greedy)
+        // OS 27 SDK: the samplingMode initializer replaces the deprecated GenerationOptions(sampling:).
+        let options = GenerationOptions(samplingMode: .greedy)
         var lastError: Error?
         for attempt in 0..<2 {
             do {
@@ -146,12 +147,16 @@ extension AITasks {
     """
 
     /// Kole's question stays as written; this finds the page's example of what it asks about.
-    func pageLine(question: String, lens: FrameworkStep, sentences: [String]) async -> PageLineResult {
+    /// `avoid` holds sentences other lenses already picked on this page, so two lenses don't show the same
+    /// example (v0.1.31 self-test: Garden lens #2 and #4 picked one sentence). They're dropped unless nothing else is left.
+    func pageLine(question: String, lens: FrameworkStep, sentences: [String], avoid: Set<String> = []) async -> PageLineResult {
         guard isAvailable else { return .failed("Apple Intelligence is off") }
+        let fresh = sentences.filter { !avoid.contains($0) }
+        let pool = fresh.isEmpty ? sentences : fresh
         // Keep the page short: the on-device context is small, and short prompts fail less often.
         var list: [String] = []
         var total = 0
-        for s in sentences where total + s.count < 1800 {
+        for s in pool where total + s.count < 1800 {
             list.append(s)
             total += s.count
         }
@@ -457,6 +462,15 @@ extension AITasks {
     static func linkFrame(verb: String, from: String, to: String, toBelief: String, strength: Strength) -> String {
         let much = strength == .high ? "much " : strength == .low ? "a little " : ""
         let adverb = strength == .high ? "strongly " : strength == .low ? "slightly " : ""
+        // A from-phrase still shaped like a clause can't be a sentence's subject ("The team decided together makes it
+        // less likely…", v0.1.31 self-test), so it becomes the reason: "Because the team decided together, it's less likely that…".
+        if isClausePhrase(from) {
+            let up = raisingVerbs.contains(verb)
+            let likely = "\(much)\(up ? "more" : "less") likely"
+            let cause = "Because " + lowerCommonFirst(from)
+            if NovaWalker.isClause(toBelief) { return "\(cause), it's \(likely) that \(toBelief)" }
+            return "\(cause), \(to) is \(likely)"
+        }
         if NovaWalker.isClause(toBelief) {
             if verb == "makes more likely" { return "\(from) makes it \(much)more likely that \(toBelief)" }
             if loweringVerbs.contains(verb) { return "\(from) makes it \(much)less likely that \(toBelief)" }
@@ -468,6 +482,20 @@ extension AITasks {
         case "makes possible": return "\(from) makes \(to) possible"
         default: return "\(from) \(adverb)\(verb) \(to)"
         }
+    }
+
+    /// Lowercases the first letter only for common opening words ("The team…" → "the team…"), never a name.
+    static func lowerCommonFirst(_ phrase: String) -> String {
+        let common: Set<String> = ["the", "a", "an", "they", "it", "this", "that", "these", "those", "you", "your", "their", "his", "her", "its", "some", "every", "each"]
+        guard let first = phrase.split(separator: " ").first, common.contains(first.lowercased()) else { return phrase }
+        return phrase.prefix(1).lowercased() + phrase.dropFirst()
+    }
+
+    /// A phrase that is still a clause ("the team decided together"), not a noun or "-ing" phrase ("deciding together").
+    static func isClausePhrase(_ phrase: String) -> Bool {
+        let words = phrase.lowercased().split(separator: " ").map { String($0).trimmingCharacters(in: .punctuationCharacters) }
+        guard !words.contains(where: { $0.count > 4 && $0.hasSuffix("ing") }) else { return false }
+        return NovaWalker.isClause(phrase)
     }
 
     /// Zu-zu's checks, piece by piece (rules doc, Zu-zu rules 3 to 5), then the sentence built from the pieces.
