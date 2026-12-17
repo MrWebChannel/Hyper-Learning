@@ -43,6 +43,10 @@ final class TakeDirector {
     /// The cameras on offer (id, name), best first, and the one in use.
     var cameras: [(id: String, name: String)] = []
     var cameraId = ""
+    /// How long finding and starting the camera took, shown in the status panel.
+    var setupNote = ""
+    /// Turn off to check whether gesture reading is what slows the camera down.
+    var readGestures = true { didSet { camera.visionEnabled = readGestures } }
     /// Gesture test (before the take starts): what Vision sees right now.
     var testLeftUp = false
     var testRightUp = false
@@ -103,7 +107,9 @@ final class TakeDirector {
                 DispatchQueue.main.async {
                     guard videoOK else { self.phase = .gate(.cameraDenied); return }
                     guard micOK else { self.phase = .gate(.micDenied); return }
+                    let found = CACurrentMediaTime()
                     let all = TakeCamera.usableCameras()
+                    self.setupNote = String(format: "found cameras %.1f s", CACurrentMediaTime() - found)
                     self.cameras = all.map { ($0.uniqueID, $0.localizedName) }
                     guard let cam = all.first(where: { $0.uniqueID == self.cameraId }) ?? all.first else {
                         self.phase = .gate(.noCamera); return
@@ -130,6 +136,7 @@ final class TakeDirector {
                 self.phase = .failed(error.localizedDescription)
             } else {
                 self.cameraId = cam.uniqueID
+                self.setupNote += ", " + self.camera.startTimes
                 self.phase = .ready
             }
         }
