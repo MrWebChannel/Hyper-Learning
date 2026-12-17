@@ -6,6 +6,9 @@ struct AppShell: View {
     @Query(sort: \BookRecord.addedAt, order: .reverse) private var books: [BookRecord]
     @State private var room: Room = .library
     @AppStorage("openBookId") private var openBookId = ""
+    @Query private var runs: [QuestionnaireRunRecord]
+    @AppStorage("starter.dismissed") private var starterDismissed = false
+    @AppStorage("office.tab") private var officeTab = "dash"
 
     private var openBook: BookRecord? {
         books.first { $0.id == openBookId } ?? books.first
@@ -37,6 +40,21 @@ struct AppShell: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Signup: the starter sheets come first (Kole, 2026-12-17). Offered until taken or dismissed.
+            if runs.isEmpty && !starterDismissed && !(room == .office && officeTab == "sheets") {
+                HStack(spacing: 12) {
+                    Image(systemName: "list.clipboard").foregroundStyle(Theme.violet)
+                    Text("Start with your starter sheets: interests, then values. About 15 minutes, and you can retake them in each course.")
+                        .font(.system(size: 14)).foregroundStyle(Theme.ink)
+                    Spacer()
+                    Button("Take them") { officeTab = "sheets"; room = .office }
+                        .buttonStyle(VioletButton(filled: true))
+                    Button("Later") { starterDismissed = true }
+                        .buttonStyle(VioletButton(filled: false))
+                }
+                .padding(.horizontal, 20).padding(.vertical, 10)
+                .background(Theme.violetPale)
+            }
             RoomBar(room: $room, dark: room == .workshop)
         }
         .background(room == .workshop ? Theme.stage : Theme.paper)

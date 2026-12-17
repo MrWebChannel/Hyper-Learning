@@ -84,7 +84,6 @@ struct ConsiliencePlayView: View {
             .disabled(starts.isEmpty)
             Button(playing ? "Stop" : "Play across the bridges") { if playing { stop() } else { play() } }
                 .buttonStyle(VioletButton(filled: true))
-                .disabled(startId.isEmpty)
             Spacer()
         }
     }
@@ -215,7 +214,11 @@ struct ConsiliencePlayView: View {
 
     private func play() {
         let g = graph
-        guard g.card(startId) != nil else { return }
+        if g.card(startId) == nil || !starts.contains(where: { $0.id == startId }) { startId = starts.first?.id ?? "" }
+        guard g.card(startId) != nil else {
+            say("There's nothing to play yet: no bridges. In the Workshop, press Reflect and bridge a thought from the book to one of your beliefs. Then come back here.")
+            return
+        }
         stop()
         oneQuestion = nil
         finished = false

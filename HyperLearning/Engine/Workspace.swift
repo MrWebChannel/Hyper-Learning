@@ -442,22 +442,32 @@ final class Workspace {
         persist()
     }
 
-    /// The Reflect button. Allowed while building, repairing or checking a page; not mid-run or mid-question.
-    var canReflect: Bool { !isPlaying && Rulebook.next(step, on: .pressReflect) != nil }
+    /// The Reflect button. Kole (v0.1.33): "Reflect does not respond". The button used to grey out mid-run and
+    /// mid-question with no word why, so now it always answers: it stops a run, sets an open question aside,
+    /// and goes to Reflect from any step but Reflect itself.
+    var canReflect: Bool { step != .reflect }
 
     func pressReflect() {
-        guard canReflect else { return }
+        log("reflect_pressed", step.rawValue)
+        guard step != .reflect else {
+            say("We're already reflecting. Make a bridge below, or press Done when you're ready.")
+            return
+        }
+        if isPlaying || step == .testNova { stopRun() }
         pageCheck = nil
         currentBreak = nil
-        log("reflect_pressed", step.rawValue)
-        go(.pressReflect)
-        say("Let's pause. Look away from the screen for ten seconds.")
+        if step == .testNova { go(.backToBuild) }
+        guard go(.pressReflect) else {
+            say("I couldn't move to Reflect from \(step.title). Press Reflect again in a moment.")
+            return
+        }
+        say("Let's pause. Look away from the screen for ten seconds. Then bridge what the book says to what it means to you.")
     }
 
     /// Kole: the learner ends a session by pressing Reflect, but after 60 s of idle the app offers it once.
     /// Only after Zu-zu has been tested in this session, and never mid-run or mid-question.
     func shouldOfferReflect(now: Date = Date()) -> Bool {
-        guard !idleOffered, canReflect, step == .build || step == .repair,
+        guard !idleOffered, !isPlaying, step == .build || step == .repair,
               (session?.tests ?? 0) > 0 else { return false }
         if let until = reflectSnoozedUntil, now < until { return false }
         return now.timeIntervalSince(lastActivity) >= Rulebook.idleBeforeReflectOffer

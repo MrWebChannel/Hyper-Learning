@@ -544,6 +544,7 @@ private struct BeliefNode: View {
 /// A bar that fills right (serves the value) or left (works against it).
 struct ValueMeter: View {
     let value: Double
+    var color: Color = Theme.violet
     var body: some View {
         GeometryReader { geo in
             let half = geo.size.width / 2
@@ -552,7 +553,7 @@ struct ValueMeter: View {
                 Capsule().fill(Theme.violetPale)
                 Rectangle().fill(Theme.rule).frame(width: 2).offset(x: half - 1)
                 if value > 0.01 {
-                    Capsule().fill(Theme.violet).frame(width: max(4, w)).offset(x: half)
+                    Capsule().fill(color).frame(width: max(4, w)).offset(x: half)
                 } else if value < -0.01 {
                     Capsule().fill(Theme.coral).frame(width: max(4, w)).offset(x: half - max(4, w))
                 }
