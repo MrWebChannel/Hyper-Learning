@@ -64,17 +64,23 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     }
 
     /// One line per camera the Mac sees, for the camera gate, so a missing iPhone is easy to diagnose.
+    /// (On Mac Catalyst a USB webcam can report itself as "built-in wide angle", so the type is shown as reported.)
     static func cameraReport() -> [String] {
         allCameras().map { d in
             let kind: String
             switch d.deviceType {
-            case .builtInWideAngleCamera: kind = "built-in"
+            case .builtInWideAngleCamera: kind = "wide angle"
             case .continuityCamera: kind = "Continuity Camera"
             case .external: kind = "external"
             default: kind = d.deviceType.rawValue
             }
-            return "\(d.localizedName) (\(kind)\(isIPhone(d) ? ", will be used" : ", not used"))"
+            return "\(d.localizedName) (\(kind)\(d.isContinuityCamera ? ", Continuity" : "")\(isIPhone(d) ? ", will be used" : ", not used"))"
         }
+    }
+
+    /// Whether the app's Info.plist carries the Continuity Camera key. Without it, macOS hides the iPhone camera.
+    static var continuityKeyPresent: Bool {
+        (Bundle.main.object(forInfoDictionaryKey: "NSCameraUseContinuityCameraDeviceType") as? Bool) == true
     }
 
     // MARK: Setting up

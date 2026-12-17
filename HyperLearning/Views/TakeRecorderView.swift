@@ -380,6 +380,9 @@ private struct CameraGate: View {
                             Text("\u{2022} " + line).font(.system(size: 13)).foregroundStyle(Theme.ink)
                         }
                     }
+                    Text(TakeCamera.continuityKeyPresent ? "App setting for Continuity Camera: on" : "App setting for Continuity Camera: MISSING (please tell Claude)")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(TakeCamera.continuityKeyPresent ? Theme.teal : Theme.coral)
                     Text("The Mac's own camera is never used for takes: they need the iPhone's wider view so your hands stay in the shot.")
                         .font(.system(size: 12)).foregroundStyle(Theme.muted)
                 }
