@@ -22,21 +22,33 @@ struct PagePick {
     var fit: String
 }
 
-/// Step 2 of the lens card: the "On this page" line, written from the picked sentence only.
+/// Step 2 of the lens card: the pieces of the "On this page" line, taken from the picked sentence only.
+/// The app builds the line from a frame for the lens (Kole, v0.1.29: "a stronger structure to allow these
+/// phrases some bandwidth"), so the model has room inside each piece but can't change the line's shape.
 @Generable
-struct PageLine {
-    @Guide(description: "One sentence of at most 25 words that starts with 'The author'. It says what the author faced or did that is an example of the lens. Third person only. Never 'you'. No question.")
-    var line: String
+struct PageSlots {
+    @Guide(description: "Who the sentence is about.", .anyOf(["the author", "the team"]))
+    var who: String
+    @Guide(description: "What they did, felt or saw: a short past-tense phrase that starts with the sentence's own verb, in the sentence's words.")
+    var action: String
+    @Guide(description: "Why it happened or what caused it, in the sentence's words, without 'because'. Empty if the sentence gives no reason.")
+    var reason: String
+    @Guide(description: "What came of it or what it showed, in the sentence's words. Empty if the sentence gives none.")
+    var result: String
 }
 
-/// One connection in spoken words. `kind` comes first: it is the model's one piece of inference
-/// (how the first belief relates to the second), and the sentence must follow from it.
+/// One connection as pieces: the kind of link (the model's one inference), the two beliefs as phrases,
+/// and a verb from a fixed list. The app builds "from + verb + to" and adds the strength, value and feeling.
 @Generable
-struct BeliefLink {
+struct LinkSlots {
     @Guide(description: "How the first belief relates to the second.", .anyOf(["causes", "teaches", "justifies", "makes possible", "protects against", "undermines"]))
     var kind: String
-    @Guide(description: "One spoken sentence of at most 30 words that uses both beliefs' own words, says the push, and names the value or feeling when one is given.")
-    var sentence: String
+    @Guide(description: "The first belief as a short phrase that can start a sentence and keeps the belief's key words.")
+    var from: String
+    @Guide(description: "The verb that says the push.", .anyOf(["leads to", "makes more likely", "helps", "makes possible", "cuts down", "makes less likely", "works against", "protects against"]))
+    var verb: String
+    @Guide(description: "The second belief as a short phrase that fits after the verb and keeps the belief's key words.")
+    var to: String
 }
 #endif
 
@@ -116,20 +128,21 @@ extension AITasks {
     """
 
     static let lineInstructions = """
-    You write one short line that shows the author's case as an example for a reader.
-    Start with "The author" (or "The team" when the sentence is about the team), then the sentence's own verb.
-    Use only what the sentence says, in its own words. Third person only.
-    Never write "you", "I", "we", "my", "our" or "us". No advice, no opinions, no questions. At most 25 words.
+    You take the pieces of one example out of a sentence about an author. The app builds the line from your pieces.
+    who: "the author", or "the team" when the sentence is about the author's team.
+    action: what they did, felt or saw. Start with the sentence's own verb, in the past tense, in the sentence's words.
+    reason: why it happened or what caused it, in the sentence's words. Leave it empty if the sentence gives no reason.
+    result: what came of it or what it showed, in the sentence's words. Leave it empty if the sentence gives none.
+    Third person only. Never "you", "I", "we", "my", "our" or "us". Keep each piece short. No advice, no opinions.
 
-    Do not open with "The author faced". Use the sentence's own verb instead.
+    Example. Sentence: The author felt rushed, because the clinic had two nurses fewer than it needed.
+    who: the author. action: felt rushed. reason: the clinic had two nurses fewer than it needed. result: (empty)
 
-    Example. Lens looks for: causes and effects.
-    Sentence: Because of that, handovers were rushed and notes went missing.
-    Line: The author links being two nurses short to rushed handovers and missing notes.
+    Example. Sentence: The team voted to share the extra shifts so nobody worked alone.
+    who: the team. action: voted to share the extra shifts. reason: (empty). result: nobody worked alone.
 
-    Example. Lens looks for: the group or team and how it decided.
-    Sentence: The night team voted to share the extra shifts.
-    Line: The author's night team voted to share the extra shifts.
+    Example. Sentence: First the team listed the risks, then the team tried a buddy system, and last the team changed the rota.
+    who: the team. action: listed the risks, tried a buddy system, and changed the rota. reason: (empty). result: (empty)
     """
 
     /// Kole's question stays as written; this finds the page's example of what it asks about.
@@ -153,13 +166,15 @@ extension AITasks {
             // The author's I/we/my become "the author" in code, so the model never has a first person to copy.
             // Only the picked sentence goes in: neighbouring sentences leaked into the line (v0.1.23 self-test).
             let voiced = Self.authorVoice(picked)
-            let out = try await generate(PageLine.self, instructions: Self.lineInstructions,
+            let out = try await generate(PageSlots.self, instructions: Self.lineInstructions,
                                          prompt: "Lens looks for: \(lens.looksFor).\nSentence: \(voiced)")
-            let check = Self.checkPageLine(out.line, sentence: voiced, lensWords: lens.looksFor)
+            let check = Self.buildPageLine(who: out.who, action: out.action, reason: out.reason, result: out.result,
+                                           sentence: voiced, lensId: lens.id, lensWords: lens.looksFor)
             if let line = check.line { return .line(line, sentence: picked) }
             // A failed line still reads well: show the sentence in the author's third person, made by the app.
             let fallback: String? = voiced != picked && (voiced.hasPrefix("The author") || voiced.hasPrefix("The team")) ? voiced : nil
-            return .quote(picked, rejected: out.line, why: check.why, voiced: fallback)
+            let raw = "who: \(out.who) · action: \(out.action) · reason: \(out.reason) · result: \(out.result)"
+            return .quote(picked, rejected: raw, why: check.why, voiced: fallback)
         } catch {
             return .failed(Self.friendly(error))
         }
@@ -230,6 +245,8 @@ extension AITasks {
             break
         }
         if w.count > 3, w.hasSuffix("e") { w.removeLast() }
+        // "worried" and "worries" → "worri" → "worry", so they match "worry" (v0.1.29 self-test).
+        if w.count > 3, w.hasSuffix("i") { w.removeLast(); w += "y" }
         return String(w.prefix(5))
     }
 
@@ -256,164 +273,206 @@ extension AITasks {
             .map { $0.lowercased() }
     }
 
-    /// The lens card's checks (rules doc, rules 2, 5, 6, 7). Returns the cleaned line, or nil and which check failed.
-    static func checkPageLine(_ raw: String, sentence: String, lensWords: String = "") -> (line: String?, why: String) {
-        var line = raw.trimmingCharacters(in: CharacterSet(charactersIn: " \"'“”\n*"))
-        for lead in ["Line: ", "On this page: "] where line.hasPrefix(lead) { line = String(line.dropFirst(lead.count)) }
-        line = lessRepetition(line)
-        // "The team…" is fine when the author's sentence was about their team (we/our became "the team").
-        let teamLine = line.hasPrefix("The team") && sentence.lowercased().contains("the team")
-        guard line.hasPrefix("The author") || teamLine else { return (nil, "doesn't start with \"The author\"") }
-        // "The author faced a decision to…" is filler, except for the stages lens ("faced three stages").
-        let opening = line.lowercased()
-        let stagesLens = lensWords.contains("stages")
-        if !stagesLens, ["the author faced", "the author faces", "the author's team faced", "the team faced", "the team faces"].contains(where: { opening.hasPrefix($0) }) {
-            return (nil, "pads the line with \"faced\"")
+    /// Verbs a lens may open the action with even when the sentence words it differently.
+    static let lensVerbs = "felt was were became decided agreed chose watched tracked counted saw noticed went moved worked"
+
+    /// Pronouns the page line never uses: "you" belongs to Kole's question; the author's I/my/we became "the author".
+    static let pageBanned: Set<String> = ["you", "your", "yours", "yourself", "i", "me", "my", "mine", "we", "us", "our", "ours"]
+
+    /// One piece of a page line or connection, tidied: no quotes, no end punctuation, no "(empty)".
+    static func cleanSlot(_ raw: String, dropping leads: [String] = []) -> String {
+        var t = raw.trimmingCharacters(in: CharacterSet(charactersIn: " \"'“”\n*"))
+        while let last = t.last, ".,;:!".contains(last) { t.removeLast() }
+        if ["(empty)", "empty", "none", "n/a", "-"].contains(t.lowercased()) { return "" }
+        var changed = true
+        while changed {
+            changed = false
+            for lead in leads where t.lowercased().hasPrefix(lead + " ") {
+                t = String(t.dropFirst(lead.count + 1))
+                changed = true
+            }
         }
-        guard !line.contains("?") else { return (nil, "is a question") }
-        let words = line.split(separator: " ")
-        guard words.count >= 5 else { return (nil, "too short") }
-        guard words.count <= 28 else { return (nil, "too long (\(words.count) words)") }
-        let bare = words.map { $0.lowercased().trimmingCharacters(in: .punctuationCharacters) }
-        // "you" belongs to Kole's question; the author's I/my/we stay the author's.
-        let banned: Set<String> = ["you", "your", "yours", "yourself", "i", "me", "my", "mine", "we", "us", "our", "ours"]
-        if let w = bare.first(where: { banned.contains($0) }) { return (nil, "uses \"\(w)\"") }
-        // Grounded: at least two key words of the sentence, at most two that aren't in it, none from the examples.
+        return t.trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Lowercases a piece's first letter unless its first word is capitalised in the sentence (a name).
+    static func lowerFirst(_ piece: String, in sentence: String) -> String {
+        guard let first = piece.split(separator: " ").first else { return piece }
+        let word = String(first).trimmingCharacters(in: .punctuationCharacters)
+        let isName = sentence.split(separator: " ").dropFirst().contains { String($0).trimmingCharacters(in: .punctuationCharacters) == word }
+            && word.first?.isUppercase == true
+        return isName ? piece : piece.prefix(1).lowercased() + piece.dropFirst()
+    }
+
+    /// The lens card's checks, piece by piece, then the line built from a frame for the lens.
+    /// Each piece must keep a word of the sentence and may add up to three of its own (room to phrase it),
+    /// and the action must open with the sentence's own verb (so filler like "faced" can't creep in).
+    static func buildPageLine(who: String, action: String, reason: String, result: String,
+                              sentence: String, lensId: String, lensWords: String = "") -> (line: String?, why: String) {
+        let act = lowerFirst(cleanSlot(action, dropping: ["the author", "the author's team", "the team", "they", "and"]), in: sentence)
+        var because = lowerFirst(cleanSlot(reason, dropping: ["because", "since", "as"]), in: sentence)
+        var outcome = lowerFirst(cleanSlot(result, dropping: ["so", "and", "which", "that", "it showed", "showed", "and it showed"]), in: sentence)
+        guard !act.isEmpty else { return (nil, "gives no action") }
+        let sentenceStems = stems(sentence)
+        let allowed = sentence + " " + reportingWords + " " + lensWords + " " + lensVerbs
+        for (name, piece) in [("action", act), ("reason", because), ("result", outcome)] where !piece.isEmpty {
+            guard !piece.contains("?") else { return (nil, "has a question in the \(name)") }
+            let words = piece.split(separator: " ")
+            guard words.count <= (name == "action" ? 22 : 16) else { return (nil, "has a long \(name) (\(words.count) words)") }
+            let bare = words.map { $0.lowercased().trimmingCharacters(in: .punctuationCharacters) }
+            if let w = bare.first(where: { pageBanned.contains($0) }) { return (nil, "uses \"\(w)\" in the \(name)") }
+            guard !stems(piece).intersection(sentenceStems).isEmpty else { return (nil, "has a \(name) that isn't from the sentence") }
+            let added = newWords(in: piece, allowed: allowed)
+            guard added.count <= 3 else { return (nil, "adds words to the \(name): \(added.joined(separator: ", "))") }
+        }
+        // The action opens with the sentence's own verb, or a plain verb the lens expects.
+        if let first = act.split(separator: " ").first {
+            let verb = String(first)
+            let ok = stems(sentence + " " + lensVerbs)
+            guard ok.contains(stem(verb)) else { return (nil, "opens with a verb that isn't the sentence's (\"\(verb)\")") }
+        }
+        // A piece that only repeats the action adds nothing.
+        if !because.isEmpty, act.lowercased().contains(because.lowercased()) { because = "" }
+        if !outcome.isEmpty, act.lowercased().contains(outcome.lowercased()) { outcome = "" }
+        let teamOK = sentence.lowercased().contains("the team")
+        let subject = who.lowercased() == "the team" && teamOK ? "the team" : "the author"
+        let flip = sentence.count % 2 == 1      // a little variety, the same answer every time for one sentence
+        var line: String
+        switch lensId {
+        case "dervin":      // how the author felt, and the pressure behind it
+            if !because.isEmpty { line = flip && !because.hasPrefix("of ") ? "Because \(because), \(subject) \(act)" : "\(subject) \(act), because \(because)" }
+            else if !outcome.isEmpty { line = "\(subject) \(act), so \(outcome)" }
+            else { line = "\(subject) \(act)" }
+        case "weick":       // the group and what it decided
+            if !outcome.isEmpty { line = "\(subject) \(act), so \(outcome)" }
+            else if !because.isEmpty { line = "\(subject) \(act), because \(because)" }
+            else { line = "\(subject) \(act)" }
+        case "russell":     // the evidence they relied on
+            if !outcome.isEmpty { line = "\(subject) \(act), and it showed \(outcome)" }
+            else { line = "\(subject) \(act)" }
+        case "klein":       // the steps they went through
+            line = "\(subject) \(act)"
+        default:            // causes and effects, systems pressing in
+            if !because.isEmpty, !because.hasPrefix("of ") { line = "\(because), so \(subject) \(act)" }
+            else if !outcome.isEmpty { line = "\(subject) \(act), so \(outcome)" }
+            else if !because.isEmpty { line = "\(subject) \(act), because \(because)" }
+            else { line = "\(subject) \(act)" }
+        }
+        line = lessRepetition(line.prefix(1).uppercased() + line.dropFirst())
+        let count = line.split(separator: " ").count
+        guard count >= 4 else { return (nil, "too short") }
+        guard count <= 34 else { return (nil, "too long (\(count) words)") }
         let lower = line.lowercased()
-        let sentenceLower = sentence.lowercased()
-        let keys = PageFinder.keywords([sentence])
-        guard keys.filter({ lower.contains($0) }).count >= min(2, keys.count) else { return (nil, "doesn't reuse the sentence's words") }
-        let added = newWords(in: line, allowed: sentence + " " + reportingWords + " " + lensWords
-                                                 + (stagesLens ? " faced faces face" : ""))
-        guard added.count <= 2 else { return (nil, "adds words that aren't in the sentence: \(added.joined(separator: ", "))") }
-        let exampleOnly = PageFinder.keywords(["nurses handovers clinic regional voted shifts"]).filter { !sentenceLower.contains($0) }
+        let exampleOnly = PageFinder.keywords(["nurses handovers clinic regional voted shifts buddy rota alone"])
+            .filter { !sentence.lowercased().contains($0) }
         guard !exampleOnly.contains(where: { lower.contains($0) }) else { return (nil, "copies the instructions' example") }
-        if !line.hasSuffix(".") { line += "." }
-        return (line, "")
+        return (line + ".", "")
     }
 
     // MARK: Zu-zu's walk
 
-    /// The model writes only the push between two beliefs. Values and feelings are added by the app afterwards
-    /// (v0.1.24 self-test: the model copied an example's reason and invented reasons from feelings).
+    /// The model gives the pieces of one connection; the app builds "from + verb + to" and adds the strength,
+    /// value and feeling itself (v0.1.24 self-test: the model copied an example's reason and invented reasons).
     static let linkInstructions = """
     You are Zu-zu, a student who only knows the beliefs a learner gave you.
-    Turn ONE connection between two beliefs into one short spoken sentence, talking to the learner as "you".
-    First choose how the first belief relates to the second. Then write the sentence.
-    Keep the key words of both beliefs. If a belief is a whole clause, turn it into a phrase that reads well:
-    "the shift ran short" becomes "the shift running short".
-    "strengthens" means the first belief leads to, adds to or makes the second more likely.
-    "weakens" means the first belief cuts, holds back or makes the second less likely.
-    Say only that. No reasons, no "because", no feelings, no values, no advice, no questions. Never say "I".
+    You give the pieces of one spoken sentence about ONE connection between two beliefs, talking to the learner as "you".
+    The app builds the sentence as: from + verb + to.
+    kind: how the first belief relates to the second.
+    from: the first belief as a short phrase that can start a sentence. Keep its key words.
+    A whole clause becomes a phrase: "the shift ran short" becomes "the shift running short".
+    verb: one that says the push. For "strengthens": leads to, makes more likely, helps, makes possible.
+    For "weakens": cuts down, makes less likely, works against, protects against.
+    to: the second belief as a short phrase that fits after the verb. Keep its key words:
+    "you felt rushed" becomes "you feeling rushed".
+    No reasons, no feelings, no values, no advice, no questions. Never say "I".
 
     Example. From belief: you worked double shifts. To belief: tired mistakes. Push: strengthens (a lot).
-    Kind: causes. Sentence: Working double shifts led to a lot more tired mistakes.
+    kind: causes. from: working double shifts. verb: leads to. to: tired mistakes.
 
     Example. From belief: a buddy system. To belief: tired mistakes. Push: weakens.
-    Kind: protects against. Sentence: A buddy system cuts down tired mistakes.
+    kind: protects against. from: a buddy system. verb: cuts down. to: tired mistakes.
 
     Example. From belief: the shift ran short. To belief: you felt rushed. Push: strengthens.
-    Kind: causes. Sentence: The shift running short made you feel rushed.
+    kind: causes. from: the shift running short. verb: makes more likely. to: you feeling rushed.
 
     Example. From belief: the ward was understaffed. To belief: patients got quick answers. Push: weakens.
-    Kind: undermines. Sentence: The ward being understaffed made quick answers for patients less likely.
+    kind: undermines. from: the ward being understaffed. verb: makes less likely. to: quick answers for patients.
     """
 
-    /// One connection in Zu-zu's words, or nil when the model is off or its sentence fails a check
+    /// One connection in Zu-zu's words, or nil when the model is off or its pieces fail a check
     /// (the caller then uses NovaWalker's plain wording).
     func linkSentence(_ fact: LinkFact) async -> String? {
         await linkSentenceDetail(fact).sentence
     }
 
-    /// The same, with what the model wrote and which check failed (for the AI self-test).
+    /// The same, with what the model gave and which check failed (for the AI self-test).
     func linkSentenceDetail(_ fact: LinkFact) async -> (sentence: String?, raw: String, why: String) {
         guard isAvailable else { return (nil, "", "couldn't run (Apple Intelligence is off)") }
         #if canImport(FoundationModels)
         let prompt = "From belief: \(fact.from)\nTo belief: \(fact.to)\nPush: \(fact.push)"
-        let out: BeliefLink
+        let out: LinkSlots
         do {
-            out = try await generate(BeliefLink.self, instructions: Self.linkInstructions, prompt: prompt)
+            out = try await generate(LinkSlots.self, instructions: Self.linkInstructions, prompt: prompt)
         } catch {
             return (nil, "", "couldn't run (\(Self.friendly(error)))")
         }
-        let check = Self.checkLink(out.sentence, kind: out.kind, fact: fact)
-        return (check.sentence.map { $0 + NovaWalker.valueAndFeeling(fact) }, "[\(out.kind)] \(out.sentence)", check.why)
+        let check = Self.buildLink(kind: out.kind, from: out.from, verb: out.verb, to: out.to, fact: fact)
+        let raw = "[\(out.kind)] \(out.from) | \(out.verb) | \(out.to)"
+        return (check.sentence.map { $0 + NovaWalker.valueAndFeeling(fact) }, raw, check.why)
         #else
         return (nil, "", "couldn't run (Foundation Models isn't in this SDK)")
         #endif
     }
 
-    /// Words a linking sentence may add beyond the two beliefs.
-    static let linkingWords = """
-    leads led lead strengthens strengthened weakens weakened adds added cuts holds held back pushed pushes made makes \
-    possible taught teaches justifies justified protects against undermines undermined turn helped helps little lot \
-    more less stronger weaker feel feels likely unlikely down chance chances kept keeps stopped
-    """
+    /// The verbs a connection may use, by direction.
+    static let raisingVerbs: Set<String> = ["leads to", "makes more likely", "helps", "makes possible"]
+    static let loweringVerbs: Set<String> = ["cuts down", "makes less likely", "works against", "protects against"]
 
-    /// Words that say a connection weakens: a "lowers" sentence needs one, a "raises" sentence may not add one.
-    static let weakeningStems = ["weak", "cut", "less", "hold", "held", "reduc", "lower", "prevent", "undermin",
-                                 "protect", "against", "fewer", "stop", "unlikel", "down"]
-
-    /// "Teaches" and "taught" only make sense when someone learns something ("taught you that…").
-    /// Used with a thing ("teaches a better menu") they become "leads to" / "led to".
-    static func teachesOnlyPeople(_ sentence: String) -> String {
-        var s = sentence
-        for (verb, plain) in [("teaches", "leads to"), ("taught", "led to")] {
-            var searchFrom = s.startIndex
-            while let r = s.range(of: verb + " ", options: .caseInsensitive, range: searchFrom..<s.endIndex) {
-                let after = s[r.upperBound...].lowercased()
-                if after.hasPrefix("you") || after.hasPrefix("the learner") || after.hasPrefix("them") {
-                    searchFrom = r.upperBound
-                } else {
-                    // Work out the resume point as a count first: indices from before a change aren't safe after it.
-                    let start = s.distance(from: s.startIndex, to: r.lowerBound)
-                    s.replaceSubrange(r, with: plain + " ")
-                    searchFrom = s.index(s.startIndex, offsetBy: start + plain.count + 1)
-                }
-            }
+    /// "from + verb + to", with the strength said by the app: "strongly leads to", "makes … much more likely".
+    static func linkFrame(verb: String, from: String, to: String, strength: Strength) -> String {
+        let much = strength == .high ? "much " : strength == .low ? "a little " : ""
+        let adverb = strength == .high ? "strongly " : strength == .low ? "slightly " : ""
+        switch verb {
+        case "makes more likely": return "\(from) makes \(to) \(much)more likely"
+        case "makes less likely": return "\(from) makes \(to) \(much)less likely"
+        case "makes possible": return "\(from) makes \(to) possible"
+        default: return "\(from) \(adverb)\(verb) \(to)"
         }
-        return s
     }
 
-    /// Zu-zu's checks (rules doc, Zu-zu rules 3 to 5). Returns the sentence, or nil and which check failed.
-    static func checkLink(_ raw: String, kind: String, fact: LinkFact) -> (sentence: String?, why: String) {
-        var s = raw.trimmingCharacters(in: CharacterSet(charactersIn: " \"'“”\n*"))
-        for lead in ["Sentence: "] where s.hasPrefix(lead) { s = String(s.dropFirst(lead.count)) }
-        s = teachesOnlyPeople(s)
-        guard !s.isEmpty else { return (nil, "empty") }
-        guard !s.contains("?") else { return (nil, "is a question") }
-        let words = s.split(separator: " ")
-        guard words.count >= 4 else { return (nil, "too short") }
-        guard words.count <= 30 else { return (nil, "too long (\(words.count) words)") }
-        // Zu-zu never takes the learner's "I" as its own.
-        let bare = words.map { $0.lowercased().trimmingCharacters(in: .punctuationCharacters) }
-        if let w = bare.first(where: { ["i", "me", "my", "mine", "myself", "i'm", "i've"].contains($0) }) { return (nil, "uses \"\(w)\"") }
-        // The kind of link must agree with the push.
+    /// Zu-zu's checks, piece by piece (rules doc, Zu-zu rules 3 to 5), then the sentence built from the pieces.
+    /// Each belief phrase must keep at least half of its belief's words and may add up to three of its own.
+    static func buildLink(kind: String, from: String, verb: String, to: String, fact: LinkFact) -> (sentence: String?, why: String) {
+        // The kind and the verb must agree with the push.
         let weakening: Set<String> = ["protects against", "undermines"]
         guard fact.effect == .lowers ? weakening.contains(kind) : !weakening.contains(kind) else {
             return (nil, "the kind \"\(kind)\" doesn't match a connection that \(fact.effect == .raises ? "raises" : "lowers")")
         }
-        let lower = s.lowercased()
+        let verbs = fact.effect == .raises ? raisingVerbs : loweringVerbs
+        guard verbs.contains(verb) else { return (nil, "the verb \"\(verb)\" doesn't match a connection that \(fact.effect == .raises ? "raises" : "lowers")") }
+        let start = cleanSlot(from, dropping: ["from:", "from"])
+        let end = cleanSlot(to, dropping: ["to:"])
         let beliefs = (fact.from + " " + fact.to).lowercased()
-        // The words must say the right push: weakening words for "lowers", none added for "raises".
-        let weakWords = bare.filter { w in weakeningStems.contains { w.hasPrefix($0) } && !beliefs.contains(w) }
-        if fact.effect == .lowers && weakWords.isEmpty { return (nil, "doesn't say the connection weakens") }
-        if fact.effect == .raises, let w = weakWords.first { return (nil, "says \"\(w)\" for a connection that strengthens") }
-        // Both beliefs are still there: at least half of each one's content words.
-        for belief in [fact.from, fact.to] {
+        let reasons = ["because", "you value", "you care", "you want", "you need", "it felt", "felt like"].filter { !beliefs.contains($0) }
+        for (piece, belief) in [(start, fact.from), (end, fact.to)] {
+            guard !piece.isEmpty else { return (nil, "leaves out the belief \"\(belief)\"") }
+            guard !piece.contains("?") else { return (nil, "is a question") }
+            let words = piece.split(separator: " ")
+            guard words.count <= 14 else { return (nil, "has a long phrase for \"\(belief)\"") }
+            let bare = words.map { $0.lowercased().trimmingCharacters(in: .punctuationCharacters) }
+            // Zu-zu never takes the learner's "I" as its own.
+            if let w = bare.first(where: { ["i", "me", "my", "mine", "myself", "i'm", "i've"].contains($0) }) { return (nil, "uses \"\(w)\"") }
             let keys = stems(belief)
-            guard !keys.isEmpty else { continue }
-            let found = keys.intersection(stems(s)).count
-            guard found * 2 >= keys.count else { return (nil, "drops the belief \"\(belief)\"") }
+            if !keys.isEmpty {
+                let found = keys.intersection(stems(piece)).count
+                guard found * 2 >= keys.count else { return (nil, "drops the belief \"\(belief)\"") }
+            }
+            let added = newWords(in: piece, allowed: belief + " being having feeling getting")
+            guard added.count <= 3 else { return (nil, "adds new words: \(added.joined(separator: ", "))") }
+            if let phrase = reasons.first(where: { piece.lowercased().contains($0) }) { return (nil, "adds a reason or feeling (\"\(phrase)\")") }
         }
-        // No invented reasons: values and feelings are the app's to add.
-        let reasons = ["because", "you value", "you care", "you want", "you need", "it felt", "felt like"]
-            .filter { !beliefs.contains($0) }
-        if let phrase = reasons.first(where: { lower.contains($0) }) { return (nil, "adds a reason or feeling (\"\(phrase)\")") }
-        // No new ideas: at most 2 content words that aren't from the beliefs or the linking words.
-        let extra = newWords(in: s, allowed: fact.from + " " + fact.to + " " + linkingWords)
-        guard extra.count <= 2 else { return (nil, "adds new words: \(extra.joined(separator: ", "))") }
-        while let last = s.last, ".!".contains(last) { s.removeLast() }
-        return (s + ".", "")
+        let sentence = linkFrame(verb: verb, from: start, to: lowerFirst(end, in: fact.to), strength: fact.strength)
+        return (NovaWalker.capitalized(sentence) + ".", "")
     }
+
 }

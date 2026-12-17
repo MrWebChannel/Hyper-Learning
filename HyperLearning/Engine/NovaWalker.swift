@@ -83,20 +83,42 @@ enum NovaWalker {
 
     static func capitalized(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
 
-    /// The plain wording for one connection, used when the on-device model is off or its sentence fails a check.
-    /// The colon gives a spoken pause, so clause-shaped thoughts still read: "The team decided together, and that
-    /// works against: someone had to go."
+    /// Does a thought read as a whole clause ("you felt trapped", "the rent doubled") rather than a thing
+    /// ("a better menu", "listening to the regulars")? Rough: a common verb, or a word ending in -ed after the first.
+    static func isClause(_ thought: String) -> Bool {
+        let words = thought.lowercased().split(separator: " ").map { String($0).trimmingCharacters(in: .punctuationCharacters) }
+        guard words.count >= 2 else { return false }
+        let verbs: Set<String> = ["was", "were", "is", "are", "am", "felt", "feel", "feels", "had", "has", "have", "did", "got",
+                                  "went", "made", "can", "could", "will", "would", "should", "must"]
+        return words.contains { verbs.contains($0) } || words.dropFirst().contains { $0.count > 3 && $0.hasSuffix("ed") }
+    }
+
+    /// The plain wording for one connection, used when the on-device model is off or its pieces fail a check.
+    /// Clause-shaped thoughts read as "Because the city planned to sell the lot, you were worried." (v0.1.29 self-test:
+    /// "…, and that leads strongly to: you were worried" was clunky.)
     static func templateLink(_ fact: LinkFact) -> String {
-        let push: String
-        switch (fact.effect, fact.strength) {
-        case (.raises, .low): push = "nudges toward"
-        case (.raises, .high): push = "leads strongly to"
-        case (.raises, _): push = "leads to"
-        case (.lowers, .low): push = "works a little against"
-        case (.lowers, .high): push = "works strongly against"
-        case (.lowers, _): push = "works against"
+        let from = fact.from, to = fact.to
+        let line: String
+        switch fact.effect {
+        case .raises:
+            if isClause(to) {
+                let cause = isClause(from) ? from : "of " + from
+                line = (fact.strength == .low ? "Partly because " : "Because ") + cause + ", " + to
+            } else {
+                let push = fact.strength == .low ? "nudges toward" : fact.strength == .high ? "strongly leads to" : "leads to"
+                line = capitalized(from) + " " + push + " " + to
+            }
+        case .lowers:
+            let much = fact.strength == .high ? "much " : fact.strength == .low ? "a little " : ""
+            if isClause(to) {
+                let cause = isClause(from) ? from : "of " + from
+                line = "Because " + cause + ", it's " + much + "less likely that " + to
+            } else {
+                let push = fact.strength == .low ? "works a little against" : fact.strength == .high ? "works strongly against" : "works against"
+                line = capitalized(from) + " " + push + " " + to
+            }
         }
-        return "\(capitalized(fact.from)), and that \(push): \(fact.to)." + valueAndFeeling(fact)
+        return line + "." + valueAndFeeling(fact)
     }
 
     /// The app's own words for a connection's value and feeling, added after the push sentence.
