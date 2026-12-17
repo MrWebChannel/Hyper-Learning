@@ -34,6 +34,11 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     var onFrames: ((Int) -> Void)?
 
     private let queue = DispatchQueue(label: "studio.capture")
+    /// The live picture on screen, drawn from the same vertical frames that are recorded (about 15 a second).
+    /// The system preview layer froze on Mac Catalyst, so the app draws its own.
+    let feed = PreviewFeed()
+    private let previewContext = CIContext()
+    private var lastPreview: Double = 0
     /// Starting, stopping and reconfiguring the session can block for a second: never on the main thread,
     /// and never on the frame queue.
     private let sessionQueue = DispatchQueue(label: "studio.session")
@@ -321,6 +326,15 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
         let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
         let frame = Self.vertical(CIImage(cvPixelBuffer: pixels))
         readPose(frame)
+        let now = CACurrentMediaTime()
+        if now - lastPreview >= 1.0 / 15 {
+            lastPreview = now
+            let small = frame.transformed(by: CGAffineTransform(scaleX: 0.75, y: 0.75))
+            if let cg = previewContext.createCGImage(small, from: small.extent) {
+                let feed = self.feed
+                DispatchQueue.main.async { feed.image = cg }
+            }
+        }
 
         guard recording, let writer, let videoIn, let adaptor, writer.status == .writing else { return }
         if !sessionStarted {
@@ -418,4 +432,10 @@ enum StudioError: LocalizedError {
         case .noVideo: return "No video came through from the iPhone camera."
         }
     }
+}
+
+/// Just the latest preview picture, kept apart so only the preview redraws 15 times a second.
+@Observable
+final class PreviewFeed {
+    var image: CGImage?
 }
