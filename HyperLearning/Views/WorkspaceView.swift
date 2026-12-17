@@ -55,6 +55,17 @@ struct WorkspaceView: View {
                          onAddCard: { newCard = NewCardRequest(text: "", note: "") })
                 ZStack(alignment: .top) {
                     GraphCanvas(ws: ws, cards: cards, arrows: arrows)
+                    if ws.step == .reflect {
+                        // Reflect happens in Zu-zu's panel below the graph; say so on the stage so it's never missed.
+                        HStack(spacing: 10) {
+                            Image(systemName: "leaf.fill").foregroundStyle(Color(hex: 0xC9BBFF))
+                            Text("Reflecting. After the pause, bridge a thought from the book to what it means to you, in the panel below.")
+                                .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                        }
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .background(Capsule().fill(Theme.violet.opacity(0.85)))
+                        .padding(.top, 12)
+                    }
                     if ws.step == .ask, let b = ws.currentBreak {
                         SkipCallout(brk: b, graph: graph) { ws.currentPage = b.page; ws.showPDF = true }
                             .padding(.horizontal, 24)
@@ -170,8 +181,7 @@ struct StageBar: View {
                 .buttonStyle(ChipStyle(selected: true))
             Button { ws.pressReflect() } label: { Label("Reflect", systemImage: "leaf") }
                 .buttonStyle(ChipStyle(selected: false))
-                .disabled(!ws.canReflect)
-                .opacity(ws.canReflect ? 1 : 0.4)
+                .opacity(ws.canReflect ? 1 : 0.5)
             Button(action: onLog) { Image(systemName: "list.bullet.rectangle") }
                 .buttonStyle(ChipStyle(selected: false))
         }

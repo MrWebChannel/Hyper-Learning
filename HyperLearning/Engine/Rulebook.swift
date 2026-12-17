@@ -68,7 +68,8 @@ enum Rulebook {
             return .build
         case (.repair, .skipRepair):
             return .reflect
-        case (.build, .pressReflect), (.repair, .pressReflect), (.findBreak, .pressReflect):
+        // Reflect works from every step but itself (Kole, v0.1.33): an open question is set aside, a run is stopped first.
+        case (.build, .pressReflect), (.repair, .pressReflect), (.findBreak, .pressReflect), (.ask, .pressReflect):
             return .reflect
         case (.reflect, .reflected):
             return .build
