@@ -109,6 +109,11 @@ struct TakeRecorderView: View {
         .padding(28)
     }
 
+    private var storyIsEmpty: Bool {
+        [story.situation, story.obstacle, story.attempt, story.outcome]
+            .allSatisfy { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
     static func fit(_ box: CGSize) -> CGSize {
         let ratio = CGFloat(TakeCamera.outWidth) / CGFloat(TakeCamera.outHeight)
         var h = box.height
@@ -144,6 +149,11 @@ struct TakeRecorderView: View {
                 }
 
                 progressChips
+
+                if director.phase == .ready && storyIsEmpty {
+                    Text("Your story's four beats are empty, so the cues come from your graph (or just the four questions if it has no connections yet). Fill in the beats first for cues in your own words.")
+                        .font(.system(size: 13)).foregroundStyle(Theme.coral)
+                }
 
                 switch director.phase {
                 case .ready:
