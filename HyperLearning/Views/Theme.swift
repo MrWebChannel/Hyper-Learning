@@ -134,7 +134,9 @@ struct RoomBar: View {
             }
         }
         .padding(.top, 10)
-        .padding(.bottom, 6)
+        // Kole (v0.1.34): the Mac window's rounded bottom corners cut off the labels, so leave room below them.
+        .padding(.bottom, 18)
+        .fixedSize(horizontal: false, vertical: true)
         .background(dark ? Color(hex: 0x0B111C) : Color.white)
         .overlay(alignment: .top) {
             Rectangle().fill(dark ? Color(hex: 0x1E2738) : Color(hex: 0xECE6DB)).frame(height: 1)
