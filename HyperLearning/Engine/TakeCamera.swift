@@ -30,8 +30,16 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     var onPose: ((Double, BodyPose) -> Void)?
     var onLevel: ((Float) -> Void)?
     var onRecordingStarted: ((Double) -> Void)?
+    /// Frames seen so far, about once a second, so the screen can show the camera is live.
+    var onFrames: ((Int) -> Void)?
 
     private let queue = DispatchQueue(label: "studio.capture")
+    /// Starting, stopping and reconfiguring the session can block for a second: never on the main thread,
+    /// and never on the frame queue.
+    private let sessionQueue = DispatchQueue(label: "studio.session")
+    private var frames = 0
+    private var cachedZoomRange: ClosedRange<CGFloat>?
+    private var cachedCenterStage = false
     private let visionQueue = DispatchQueue(label: "studio.vision")
     private let videoOut = AVCaptureVideoDataOutput()
     private let audioOut = AVCaptureAudioDataOutput()
@@ -143,7 +151,26 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
             let a = c.videoRotationAngleForHorizonLevelCapture
             DispatchQueue.main.async { self?.setAngle(a) }
         }
-        setZoom(zoomRange?.lowerBound ?? 1)          // start at the widest view
+        // Read these once here, not every time the screen redraws.
+        let lo = camera.minAvailableVideoZoomFactor
+        let hi = min(camera.maxAvailableVideoZoomFactor, lo * 3)
+        cachedZoomRange = hi - lo > 0.05 ? lo...hi : nil
+        cachedCenterStage = camera.activeFormat.isCenterStageSupported
+        setZoom(cachedZoomRange?.lowerBound ?? 1)    // start at the widest view
+    }
+
+    /// Sets up the camera and starts it, off the main thread. `done` runs on the main queue.
+    func configureAndStart(camera: AVCaptureDevice, done: @escaping (Error?) -> Void) {
+        sessionQueue.async {
+            do {
+                if self.session.isRunning { self.session.stopRunning() }
+                try self.configure(camera: camera)
+                self.session.startRunning()
+                DispatchQueue.main.async { done(nil) }
+            } catch {
+                DispatchQueue.main.async { done(error) }
+            }
+        }
     }
 
     // MARK: Framing
@@ -164,12 +191,7 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     }
 
     /// Wider to closer, if this camera can zoom. Nil when it can't.
-    var zoomRange: ClosedRange<CGFloat>? {
-        guard let d = device else { return nil }
-        let lo = d.minAvailableVideoZoomFactor
-        let hi = min(d.maxAvailableVideoZoomFactor, lo * 3)
-        return hi - lo > 0.05 ? lo...hi : nil
-    }
+    var zoomRange: ClosedRange<CGFloat>? { cachedZoomRange }
 
     var zoom: CGFloat { device?.videoZoomFactor ?? 1 }
 
@@ -183,7 +205,7 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     }
 
     /// Center Stage keeps you framed as you move (the iPhone's ultra-wide camera does the work).
-    var centerStageSupported: Bool { device?.activeFormat.isCenterStageSupported ?? false }
+    var centerStageSupported: Bool { cachedCenterStage }
     var centerStageOn: Bool { AVCaptureDevice.isCenterStageEnabled }
 
     func setCenterStage(_ on: Bool) {
@@ -197,8 +219,8 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
         String(format: "zoom=%.2f angle=%.0f centerStage=%@", zoom, angle, centerStageOn ? "on" : "off")
     }
 
-    func start() { queue.async { if !self.session.isRunning { self.session.startRunning() } } }
-    func stop() { queue.async { if self.session.isRunning { self.session.stopRunning() } } }
+    func start() { sessionQueue.async { if !self.session.isRunning { self.session.startRunning() } } }
+    func stop() { sessionQueue.async { if self.session.isRunning { self.session.stopRunning() } } }
 
     /// The banner (and countdown) to burn into every frame from now on. A 720 x 1280 transparent image.
     func setOverlay(_ image: CGImage?) {
@@ -276,6 +298,11 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
             return
         }
         guard let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        frames += 1
+        if frames % 30 == 1 {
+            let n = frames
+            DispatchQueue.main.async { self.onFrames?(n) }
+        }
         let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
         let frame = Self.vertical(CIImage(cvPixelBuffer: pixels))
         readPose(frame)
@@ -320,7 +347,7 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
 
     private func handleAudio(_ sampleBuffer: CMSampleBuffer, connection: AVCaptureConnection) {
         let now = CACurrentMediaTime()
-        if now - lastLevel > 0.05, let level = connection.audioChannels.first?.averagePowerLevel {
+        if now - lastLevel > 0.1, let level = connection.audioChannels.first?.averagePowerLevel {
             lastLevel = now
             DispatchQueue.main.async { self.onLevel?(level) }
         }
