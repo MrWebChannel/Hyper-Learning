@@ -275,10 +275,29 @@ struct TakeRecorderView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
 
+            if director.phase == .ready { gestureTest }
+
             Text("\(Agent.name) will drop in one question and one gesture at random moments. Only the points of your wrists, elbows and shoulders are kept, never your face.")
                 .font(.system(size: 13)).foregroundStyle(Theme.muted)
             Spacer()
         }
+    }
+
+    /// Try the gestures before recording: each line lights up when Vision sees it.
+    private var gestureTest: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SmallCaps("Gesture test")
+            status("Left hand raised", detail: director.testLeftUp ? "seen" : "raise it above your shoulder", ok: director.testLeftUp)
+            status("Right hand raised", detail: director.testRightUp ? "seen" : "raise it above your shoulder", ok: director.testRightUp)
+            status("Both hands up", detail: director.testSpan.map { String(format: "seen, %.2f apart", $0) } ?? "hold both up, apart, for half a second",
+                   ok: director.testSpan != nil)
+            status("Swipe", detail: director.testSwipes == 0 ? "sweep one raised hand sideways"
+                                  : "\(director.testSwipes) seen, last \(director.testLastSwipe)",
+                   ok: director.testSwipes > 0)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
     }
 
     private func status(_ title: String, detail: String, ok: Bool) -> some View {

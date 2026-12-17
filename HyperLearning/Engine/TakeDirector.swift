@@ -41,9 +41,16 @@ final class TakeDirector {
     /// The cameras on offer (id, name), best first, and the one in use.
     var cameras: [(id: String, name: String)] = []
     var cameraId = ""
+    /// Gesture test (before the take starts): what Vision sees right now.
+    var testLeftUp = false
+    var testRightUp = false
+    var testSpan: Double?
+    var testSwipes = 0
+    var testLastSwipe = ""
 
     let camera = TakeCamera()
     private let watcher = GestureWatcher()
+    private let testWatcher = GestureWatcher()
     @ObservationIgnored private var rows: [PromptRow] = []
     @ObservationIgnored private var events: [TakeEvent] = []
     @ObservationIgnored private var poses: [PoseSample] = []
@@ -287,6 +294,16 @@ final class TakeDirector {
         if pose.p("leftWrist") != nil || pose.p("rightWrist") != nil {
             handsSeen = true
             lastHandTime = host
+        }
+        if phase == .ready {
+            testLeftUp = testWatcher.isRaised("left", pose)
+            testRightUp = testWatcher.isRaised("right", pose)
+            testSpan = testWatcher.bothHandsShown(pose: pose, t: host)
+            if let dir = testWatcher.swipe(pose: pose, t: host) {
+                testSwipes += 1
+                testLastSwipe = dir == .left ? "to your left" : "to your right"
+            }
+            return
         }
         guard phase == .recording, let start = startHost else { return }
         let t = host - start
