@@ -23,7 +23,7 @@ struct HyperLearningApp: App {
     /// Opens the store. If an older test build left a store this version can't open,
     /// it starts a fresh store instead of crashing (fine while there is no real learner data yet).
     static func makeContainer() -> ModelContainer {
-        let schema = Schema([BookRecord.self, CardRecord.self, ArrowRecord.self, EventRecord.self, SessionRecord.self, SelfCardRecord.self, StoryRecord.self, MirrorLinkRecord.self, BridgeRecord.self, QuestionnaireRunRecord.self])
+        let schema = Schema([BookRecord.self, CardRecord.self, ArrowRecord.self, EventRecord.self, SessionRecord.self, SelfCardRecord.self, StoryRecord.self, MirrorLinkRecord.self, BridgeRecord.self, QuestionnaireRunRecord.self, TakeRecord.self])
         let config = ModelConfiguration("HyperLearning", schema: schema)
         if let c = try? ModelContainer(for: schema, configurations: [config]) { return c }
         let base = config.url

@@ -10,3 +10,7 @@ CODE_SIGN_STYLE[sdk=macosx*] = Manual
 CODE_SIGN_IDENTITY[sdk=macosx*] = -
 DEVELOPMENT_TEAM[sdk=macosx*] =
 PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*] =
+
+// Extra Info.plist keys (camera for the Studio, Continuity Camera), merged with the generated ones.
+// Kept in Config/, outside the HyperLearning/ folder, so it is never copied into the app as a resource.
+INFOPLIST_FILE = Config/HyperLearning-Info.plist
