@@ -147,7 +147,6 @@ private struct StoryEditor: View {
                     Spacer()
                     Button { onDeliver() } label: { Label("Record a take", systemImage: "video.fill") }
                         .buttonStyle(CoralButton())
-                        .disabled(story.situation.isEmpty && story.attempt.isEmpty)
                         .help("Two minutes on camera, with your iPhone as the Mac's camera. No retakes: each new take is a new perspective.")
                 }
                 Text("From \(bookTitle). Tell it as something that happened to you, using what the book taught you.")
