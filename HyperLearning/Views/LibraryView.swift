@@ -140,10 +140,14 @@ struct LibraryView: View {
         let cards = allCards.filter { $0.bookId == book?.id }
         let arrows = allArrows.filter { $0.bookId == book?.id }
         return VStack(spacing: 10) {
+            // Kole (v0.1.36): fixed heights pushed the buttons under the banner on a short window,
+            // so the graph and the record shrink to fit (down to a minimum) instead.
             GraphPreview(cards: cards, arrows: arrows, activeId: player.activeId)
-                .frame(height: 220)
+                .frame(minHeight: 80, idealHeight: 220, maxHeight: 220)
+                .layoutPriority(-1)
             Turntable(label: book?.title ?? "No book yet")
-                .frame(height: 170)
+                .frame(minHeight: 70, idealHeight: 170, maxHeight: 170)
+                .layoutPriority(-1)
             if player.isPlaying {
                 HStack(alignment: .top, spacing: 10) {
                     NovaFace(size: 30, speaking: true)

@@ -40,7 +40,8 @@ struct AppShell: View {
                     OfficeView()
                 }
             }
-        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+        // Top-aligned, so a room that still can't fit loses its bottom edge, never its top row.
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
         .clipped()
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
