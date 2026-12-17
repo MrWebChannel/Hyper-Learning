@@ -15,8 +15,9 @@ struct AppShell: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Group {
+        // Kole (v0.1.34/35): the room bar was pushed off the bottom when a room or the banner was taller than the
+        // window. The bar and banner are now pinned as a bottom inset; the room gets only the space left above them.
+        Group {
                 switch room {
                 case .library:
                     LibraryView(selectedId: $openBookId) { id in
@@ -39,7 +40,10 @@ struct AppShell: View {
                     OfficeView()
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+        .clipped()
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
             // Signup: the starter sheets come first (Kole, 2026-12-17). Offered until taken or dismissed.
             if runs.isEmpty && !starterDismissed && !(room == .office && officeTab == "sheets") {
                 HStack(spacing: 12) {
@@ -56,6 +60,8 @@ struct AppShell: View {
                 .background(Theme.violetPale)
             }
             RoomBar(room: $room, dark: room == .workshop)
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
         .background(room == .workshop ? Theme.stage : Theme.paper)
     }
