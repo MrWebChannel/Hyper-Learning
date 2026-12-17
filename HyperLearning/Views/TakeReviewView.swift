@@ -91,7 +91,7 @@ struct TakeReviewView: View {
     }
 
     @ViewBuilder private var signedBadge: some View {
-        let text = "\(take.cameraName.isEmpty ? "iPhone camera" : take.cameraName) \u{00B7} \(TakeRecorderView.clock(Int(take.duration.rounded())))"
+        let text = "\(take.cameraName.isEmpty ? "Camera" : take.cameraName) \u{00B7} \(TakeRecorderView.clock(Int(take.duration.rounded())))"
         switch verified {
         case .some(true):
             Label("Signed \u{00B7} " + text, systemImage: "checkmark.seal.fill")

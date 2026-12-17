@@ -12,6 +12,7 @@ struct BurnInState: Equatable {
     var relation: String?
     var remaining = Int(TakePlan.length)
     var recording = false
+    var camera = ""
 }
 
 /// Runs one take: the camera gate, the opener, the cues, the curveball and gesture, the countdown and the log.
@@ -37,9 +38,19 @@ final class TakeDirector {
     var micLevel: Float = -160
     var lastCueReached = false
     var savedTakeId: String?
+    /// The cameras on offer (id, name), best first, and the one in use.
+    var cameras: [(id: String, name: String)] = []
+    var cameraId = ""
+    /// Gesture test (before the take starts): what Vision sees right now.
+    var testLeftUp = false
+    var testRightUp = false
+    var testSpan: Double?
+    var testSwipes = 0
+    var testLastSwipe = ""
 
     let camera = TakeCamera()
     private let watcher = GestureWatcher()
+    private let testWatcher = GestureWatcher()
     @ObservationIgnored private var rows: [PromptRow] = []
     @ObservationIgnored private var events: [TakeEvent] = []
     @ObservationIgnored private var poses: [PoseSample] = []
@@ -70,7 +81,8 @@ final class TakeDirector {
     var burnIn: BurnInState {
         let cue = showing
         return BurnInState(role: cue?.role, cue: cue?.cue ?? "", full: cue?.full ?? "", expanded: expanded,
-                           relation: plan.relation, remaining: remaining, recording: phase == .recording)
+                           relation: plan.relation, remaining: remaining, recording: phase == .recording,
+                           camera: camera.cameraName)
     }
 
     private func now() -> Double? { startHost.map { CACurrentMediaTime() - $0 } }
@@ -79,7 +91,7 @@ final class TakeDirector {
         events.append(TakeEvent(t: (now() ?? 0).rounded3, kind: kind, detail: detail))
     }
 
-    // MARK: Camera gate (Continuity Camera only)
+    // MARK: Camera (the iPhone first if connected, else a webcam, else the Mac's own camera)
 
     func check() {
         phase = .checking
@@ -88,16 +100,32 @@ final class TakeDirector {
                 DispatchQueue.main.async {
                     guard videoOK else { self.phase = .gate(.cameraDenied); return }
                     guard micOK else { self.phase = .gate(.micDenied); return }
-                    guard let cam = TakeCamera.continuityCameras().first else { self.phase = .gate(.noCamera); return }
-                    do {
-                        try self.camera.configure(camera: cam)
-                        self.camera.start()
-                        self.phase = .ready
-                    } catch {
-                        self.phase = .failed(error.localizedDescription)
+                    let all = TakeCamera.usableCameras()
+                    self.cameras = all.map { ($0.uniqueID, $0.localizedName) }
+                    guard let cam = all.first(where: { $0.uniqueID == self.cameraId }) ?? all.first else {
+                        self.phase = .gate(.noCamera); return
                     }
+                    self.use(cam)
                 }
             }
+        }
+    }
+
+    /// Switch camera (only before the take starts).
+    func selectCamera(_ id: String) {
+        guard phase == .ready, id != cameraId,
+              let cam = TakeCamera.usableCameras().first(where: { $0.uniqueID == id }) else { return }
+        use(cam)
+    }
+
+    private func use(_ cam: AVCaptureDevice) {
+        do {
+            try camera.configure(camera: cam)
+            cameraId = cam.uniqueID
+            camera.start()
+            phase = .ready
+        } catch {
+            phase = .failed(error.localizedDescription)
         }
     }
 
@@ -119,14 +147,14 @@ final class TakeDirector {
 
     private func recordingStarted(_ host: Double) {
         startHost = host
-        log("start", "perspective=\(plan.perspective.rawValue) opener=\(plan.opener.rawValue) curveballAt=\(Int(plan.curveballAt)) gestureAt=\(Int(plan.gestureAt)) camera=\(camera.cameraName)")
+        log("start", "perspective=\(plan.perspective.rawValue) opener=\(plan.opener.rawValue) curveballAt=\(Int(plan.curveballAt)) gestureAt=\(Int(plan.gestureAt)) camera=\(camera.cameraName) \(camera.framingNote)")
         addRow(plan.openerCue, listen: false)
     }
 
     /// Called ten times a second.
     func tick() {
         ticks += 1
-        if case .gate(.noCamera) = phase, ticks % 30 == 0, !TakeCamera.continuityCameras().isEmpty { check() }
+        if case .gate(.noCamera) = phase, ticks % 30 == 0, !TakeCamera.usableCameras().isEmpty { check() }
         guard phase == .recording, let t = now() else { return }
         elapsed = t
         if CACurrentMediaTime() - lastHandTime > 1 { handsSeen = false }
@@ -266,6 +294,16 @@ final class TakeDirector {
         if pose.p("leftWrist") != nil || pose.p("rightWrist") != nil {
             handsSeen = true
             lastHandTime = host
+        }
+        if phase == .ready {
+            testLeftUp = testWatcher.isRaised("left", pose)
+            testRightUp = testWatcher.isRaised("right", pose)
+            testSpan = testWatcher.bothHandsShown(pose: pose, t: host)
+            if let dir = testWatcher.swipe(pose: pose, t: host) {
+                testSwipes += 1
+                testLastSwipe = dir == .left ? "to your left" : "to your right"
+            }
+            return
         }
         guard phase == .recording, let start = startHost else { return }
         let t = host - start
