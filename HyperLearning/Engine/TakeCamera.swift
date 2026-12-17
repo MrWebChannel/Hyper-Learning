@@ -14,6 +14,17 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
 
     let session = AVCaptureSession()
     private(set) var cameraName = ""
+    private(set) var device: AVCaptureDevice?
+
+    /// The live preview. Mirrored by default so it reads like a selfie; the recording is never mirrored,
+    /// so the burned-in text reads the right way round.
+    weak var previewLayer: AVCaptureVideoPreviewLayer? { didSet { applyPreview() } }
+    var mirrorPreview = true { didSet { applyPreview() } }
+
+    /// Follows how the camera is turned (an iPhone mounted upright gives a true vertical frame).
+    private var rotation: AVCaptureDevice.RotationCoordinator?
+    private var rotationWatch: NSKeyValueObservation?
+    private(set) var angle: CGFloat = 0
 
     /// Called on the main queue.
     var onPose: ((Double, BodyPose) -> Void)?
@@ -58,9 +69,23 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
         return name.contains("iphone") && !name.contains("desk view")
     }
 
-    /// Continuity Cameras that are connected now. The Mac's built-in camera is never offered.
+    /// Continuity Cameras that are connected now.
     static func continuityCameras() -> [AVCaptureDevice] {
         allCameras().filter(isIPhone)
+    }
+
+    /// Cameras a take can use, best first: the iPhone (widest), then a USB webcam, then the Mac's own camera.
+    /// Kole, 2026-12-17: the Mac's cameras are fine for now (the iPhone app waits for the LLC).
+    static func usableCameras() -> [AVCaptureDevice] {
+        func rank(_ d: AVCaptureDevice) -> Int {
+            if isIPhone(d) { return 0 }
+            let n = d.localizedName.lowercased()
+            if n.contains("macbook") || n.contains("facetime") || n.contains("imac") || n.contains("studio display") { return 2 }
+            return 1
+        }
+        return allCameras()
+            .filter { !$0.localizedName.lowercased().contains("desk view") }
+            .sorted { rank($0) < rank($1) }
     }
 
     /// One line per camera the Mac sees, for the camera gate, so a missing iPhone is easy to diagnose.
@@ -74,7 +99,7 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
             case .external: kind = "external"
             default: kind = d.deviceType.rawValue
             }
-            return "\(d.localizedName) (\(kind)\(d.isContinuityCamera ? ", Continuity" : "")\(isIPhone(d) ? ", will be used" : ", not used"))"
+            return "\(d.localizedName) (\(kind)\(d.isContinuityCamera ? ", Continuity" : ""))"
         }
     }
 
@@ -110,6 +135,66 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
 
         audioOut.setSampleBufferDelegate(self, queue: queue)
         if session.canAddOutput(audioOut) { session.addOutput(audioOut) }
+
+        device = camera
+        let coordinator = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: nil)
+        rotation = coordinator
+        rotationWatch = coordinator.observe(\.videoRotationAngleForHorizonLevelCapture, options: [.initial, .new]) { [weak self] c, _ in
+            let a = c.videoRotationAngleForHorizonLevelCapture
+            DispatchQueue.main.async { self?.setAngle(a) }
+        }
+        setZoom(zoomRange?.lowerBound ?? 1)          // start at the widest view
+    }
+
+    // MARK: Framing
+
+    private func setAngle(_ a: CGFloat) {
+        angle = a
+        if let c = videoOut.connection(with: .video), c.isVideoRotationAngleSupported(a) { c.videoRotationAngle = a }
+        applyPreview()
+    }
+
+    private func applyPreview() {
+        guard let c = previewLayer?.connection else { return }
+        if c.isVideoRotationAngleSupported(angle) { c.videoRotationAngle = angle }
+        if c.isVideoMirroringSupported {
+            c.automaticallyAdjustsVideoMirroring = false
+            c.isVideoMirrored = mirrorPreview
+        }
+    }
+
+    /// Wider to closer, if this camera can zoom. Nil when it can't.
+    var zoomRange: ClosedRange<CGFloat>? {
+        guard let d = device else { return nil }
+        let lo = d.minAvailableVideoZoomFactor
+        let hi = min(d.maxAvailableVideoZoomFactor, lo * 3)
+        return hi - lo > 0.05 ? lo...hi : nil
+    }
+
+    var zoom: CGFloat { device?.videoZoomFactor ?? 1 }
+
+    func setZoom(_ z: CGFloat) {
+        guard let d = device, let r = zoomRange else { return }
+        do {
+            try d.lockForConfiguration()
+            d.videoZoomFactor = min(max(z, r.lowerBound), r.upperBound)
+            d.unlockForConfiguration()
+        } catch {}
+    }
+
+    /// Center Stage keeps you framed as you move (the iPhone's ultra-wide camera does the work).
+    var centerStageSupported: Bool { device?.activeFormat.isCenterStageSupported ?? false }
+    var centerStageOn: Bool { AVCaptureDevice.isCenterStageEnabled }
+
+    func setCenterStage(_ on: Bool) {
+        guard centerStageSupported else { return }
+        AVCaptureDevice.centerStageControlMode = .cooperative
+        AVCaptureDevice.isCenterStageEnabled = on
+    }
+
+    /// For the log: how the take was framed.
+    var framingNote: String {
+        String(format: "zoom=%.2f angle=%.0f centerStage=%@", zoom, angle, centerStageOn ? "on" : "off")
     }
 
     func start() { queue.async { if !self.session.isRunning { self.session.startRunning() } } }
