@@ -97,7 +97,7 @@ struct TakeRecorderView: View {
             GeometryReader { g in
                 let size = Self.fit(g.size)
                 ZStack(alignment: .topLeading) {
-                    CameraPreview(camera: director.camera)
+                    LivePreview(feed: director.camera.feed, mirrored: mirror)
                         .frame(width: size.width, height: size.height)
                     BurnInOverlay(state: director.burnIn, onToggle: { director.toggleExpand() })
                         .scaleEffect(size.width / CGFloat(TakeCamera.outWidth), anchor: .topLeading)
@@ -422,6 +422,30 @@ private extension View {
 }
 
 // MARK: - Live camera preview
+
+/// The live picture, drawn from the recorded frames. Mirrored like a selfie if asked; the recording never is.
+struct LivePreview: View {
+    let feed: PreviewFeed
+    let mirrored: Bool
+
+    var body: some View {
+        GeometryReader { g in
+            if let img = feed.image {
+                Image(decorative: img, scale: 1)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: g.size.width, height: g.size.height)
+                    .scaleEffect(x: mirrored ? -1 : 1, y: 1)
+                    .clipped()
+            } else {
+                ZStack {
+                    Theme.stage
+                    ProgressView().tint(.white)
+                }
+            }
+        }
+    }
+}
 
 struct CameraPreview: UIViewRepresentable {
     let camera: TakeCamera
