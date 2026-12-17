@@ -43,11 +43,38 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
 
     // MARK: Finding the camera
 
+    /// Every video camera this Mac can see right now (built-in, external, Continuity).
+    static func allCameras() -> [AVCaptureDevice] {
+        AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera],
+                                         mediaType: .video, position: .unspecified).devices
+    }
+
+    /// Is this the iPhone used as the Mac's camera? Apple flags it several ways, so accept any of them.
+    /// Desk View (the top-down view of the desk) is never used.
+    static func isIPhone(_ d: AVCaptureDevice) -> Bool {
+        if d.localizedName.lowercased().contains("desk view") { return false }
+        if d.isContinuityCamera || d.deviceType == .continuityCamera { return true }
+        let name = d.localizedName.lowercased()
+        return name.contains("iphone") && !name.contains("desk view")
+    }
+
     /// Continuity Cameras that are connected now. The Mac's built-in camera is never offered.
     static func continuityCameras() -> [AVCaptureDevice] {
-        let found = AVCaptureDevice.DiscoverySession(deviceTypes: [.continuityCamera, .external],
-                                                     mediaType: .video, position: .unspecified).devices
-        return found.filter { $0.isContinuityCamera || $0.deviceType == .continuityCamera }
+        allCameras().filter(isIPhone)
+    }
+
+    /// One line per camera the Mac sees, for the camera gate, so a missing iPhone is easy to diagnose.
+    static func cameraReport() -> [String] {
+        allCameras().map { d in
+            let kind: String
+            switch d.deviceType {
+            case .builtInWideAngleCamera: kind = "built-in"
+            case .continuityCamera: kind = "Continuity Camera"
+            case .external: kind = "external"
+            default: kind = d.deviceType.rawValue
+            }
+            return "\(d.localizedName) (\(kind)\(isIPhone(d) ? ", will be used" : ", not used"))"
+        }
     }
 
     // MARK: Setting up
