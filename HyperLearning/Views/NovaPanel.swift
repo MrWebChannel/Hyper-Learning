@@ -130,7 +130,7 @@ struct NovaPanel: View {
                     .buttonStyle(ChipStyle(selected: false))
             }
         } else if ws.step == .reflect {
-            ReflectControls(ws: ws, reflection: $reflection, confidence: $confidence)
+            ReflectControls(ws: ws, cards: cards, reflection: $reflection, confidence: $confidence)
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 // Asked once the graph can be tested, not on the first card: there's nothing to be sure about yet.
@@ -203,10 +203,11 @@ struct ConfidenceRow: View {
     }
 }
 
-/// Reflect: a ten-second pause first, then an optional reflection on the learner's own life,
-/// confidence again, and before vs after (spec: the `reflect` step).
+/// Reflect: a ten-second pause first, then bridges between the book's thoughts and the learner's beliefs,
+/// an optional note about the learner's own life, confidence again, and before vs after (spec: the `reflect` step).
 struct ReflectControls: View {
     @Bindable var ws: Workspace
+    let cards: [CardRecord]
     @Binding var reflection: String
     @Binding var confidence: Int
 
@@ -237,8 +238,10 @@ struct ReflectControls: View {
                     Text(summary)
                         .font(.system(size: 14))
                         .foregroundStyle(Theme.mutedOnDark)
+                    // Reflect is where bridges are made between what the book says and what it means to you.
+                    BridgeMaker(ws: ws, cards: cards)
                     HStack(spacing: 10) {
-                        DarkField(placeholder: "What did you notice? Where does this show up in your own life?", text: $reflection) {}
+                        DarkField(placeholder: "Anything else you noticed about yourself? It waits in your Mirror.", text: $reflection) {}
                         MicButton(text: $reflection)
                     }
                     HStack(spacing: 10) {

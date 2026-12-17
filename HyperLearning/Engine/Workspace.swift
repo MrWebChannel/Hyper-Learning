@@ -191,6 +191,11 @@ final class Workspace {
             } else {
                 slotStatus = .quoteOnly
             }
+        case .quoteStands(let sentence):
+            pickedOnPage[page, default: [:]][lens.id] = sentence
+            pageQuote = sentence
+            quotePage = page
+            slotStatus = .quoteOnly
         case .nothingFits:
             slotStatus = .nothingFits
         case .failed(let why):
@@ -465,6 +470,55 @@ final class Workspace {
         reflectSnoozedUntil = minutes.map { Date().addingTimeInterval($0 * 60) } ?? .distantFuture
         log("reflect_snoozed", minutes.map { "\(Int($0)) min" } ?? "this session")
         touch()
+    }
+
+    // MARK: Bridges (Reflect is where they're made; Kole, 2026-12-17)
+
+    /// Zu-zu's positionality question on a bridge. Fixed words: Reflect asks the AI for nothing.
+    static let whereFeltQuestion = "Where have you felt that?"
+
+    /// Joins a Workshop thought to a Mirror thought, from either side. A new belief typed here lands in the Mirror,
+    /// kept (the learner wrote it), with Zu-zu's lotus square as a suggestion only.
+    func makeBridge(cardId: String, selfCardId: String?, newBelief: String, effect: Effect, feeling: Plutchik?,
+                    whereFelt: String, startedFrom: String) {
+        guard step == .reflect, let context else { return }
+        var beliefId = selfCardId ?? ""
+        let typed = newBelief.trimmingCharacters(in: .whitespacesAndNewlines)
+        if beliefId.isEmpty {
+            guard !typed.isEmpty else { return }
+            let belief = SelfCardRecord(text: typed, bookId: bookId, sessionId: session?.id ?? "")
+            belief.kindRaw = "belief"
+            belief.statusRaw = "kept"
+            context.insert(belief)
+            beliefId = belief.id
+            log("mirror_thought_added", "bridge: \(typed)")
+            Task { @MainActor in
+                let guess = await AITasks.shared.suggestPetal(for: typed)
+                belief.suggestedRaw = guess.first.rawValue
+                belief.secondRaw = guess.second?.rawValue ?? ""
+                belief.reason = guess.reason
+                try? context.save()
+            }
+        }
+        let bridge = BridgeRecord(bookId: bookId, cardId: cardId, selfCardId: beliefId,
+                                  startedFrom: startedFrom, sessionId: session?.id ?? "")
+        bridge.effect = effect
+        bridge.feeling = feeling
+        bridge.whereFelt = whereFelt.trimmingCharacters(in: .whitespacesAndNewlines)
+        context.insert(bridge)
+        log("bridge_made", "\(startedFrom) \(effect.rawValue) \(cardId) <-> \(beliefId) | felt: \(bridge.whereFelt)")
+        say(bridge.whereFelt.isEmpty ? "Bridge built. You can come back to where you felt it." : "Bridge built. Thank you for telling me where you felt it.")
+    }
+
+    /// Belief first, then the page: the page that best matches the belief's words, opened beside the graph.
+    func findPage(for belief: String) {
+        if let hit = PageFinder.search(document, texts: [belief]) {
+            currentPage = hit.page
+            showPDF = true
+            say("Page \(hit.page) may speak to that. Add a thought from it, then bridge it to your belief.")
+        } else {
+            say("I couldn't find a page that matches. Pick a thought you already have, or add one from the page you're reading.")
+        }
     }
 
     func finishReflect(note: String, confidence: Int) {

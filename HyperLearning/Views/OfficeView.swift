@@ -11,6 +11,8 @@ struct OfficeView: View {
     @Query private var cards: [CardRecord]
     @Query(sort: \StoryRecord.createdAt, order: .reverse) private var stories: [StoryRecord]
     @AppStorage("office.framework") private var frameworkRaw = FoundationFramework.haidt.rawValue
+    /// Kole (2026-12-17): Consilience Play lives in the Office, beside the three dashboards.
+    @AppStorage("office.play") private var showPlay = false
     @State private var answerMode: String?
     @State private var answer = ""
     @State private var wording: String?
@@ -47,6 +49,9 @@ struct OfficeView: View {
         let target = Consilience.biggestMismatch(rows)
         VStack(alignment: .leading, spacing: 12) {
             header(score)
+            if showPlay {
+                ConsiliencePlayView()
+            } else {
             HStack(alignment: .top, spacing: 24) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 6) {
@@ -58,6 +63,7 @@ struct OfficeView: View {
                     }
                 }
                 sidePanel(target).frame(width: 380)
+            }
             }
         }
         .padding(.horizontal, 32).padding(.top, 20).padding(.bottom, 14)
@@ -77,17 +83,22 @@ struct OfficeView: View {
                     ForEach(FoundationFramework.allCases) { fw in
                         Button(fw == .haidt ? "Moral foundations (Haidt 6+1)" : fw.title) {
                             frameworkRaw = fw.rawValue
+                            showPlay = false
                             answerMode = nil
                         }
-                        .buttonStyle(VioletButton(filled: fw == framework))
+                        .buttonStyle(VioletButton(filled: !showPlay && fw == framework))
                     }
+                    Button { showPlay = true } label: { Label("Consilience Play", systemImage: "play.fill") }
+                        .buttonStyle(VioletButton(filled: showPlay))
                 }
             }
             Spacer()
+            if !showPlay {
             VStack(alignment: .trailing, spacing: 2) {
                 Text("\(score.aligned) of \(score.counted)").font(Theme.serif(34)).foregroundStyle(Theme.violetDeep)
                 Text(framework == .schwartz ? "values line up" : (framework == .haidt ? "foundations line up" : "interests line up"))
                     .font(.system(size: 12)).foregroundStyle(Theme.muted)
+            }
             }
         }
     }
