@@ -369,6 +369,23 @@ private struct CameraGate: View {
                     step(3, "Put the iPhone on a stand near the Mac, screen locked, rear cameras facing you. Stand or sit back so your hands are in view.")
                     step(4, "This page notices the iPhone by itself. Or press Check again.")
                 }
+                VStack(alignment: .leading, spacing: 4) {
+                    SmallCaps("Cameras this Mac sees right now")
+                    let report = TakeCamera.cameraReport()
+                    if report.isEmpty {
+                        Text("None. Check System Settings \u{2192} Privacy & Security \u{2192} Camera: Hyper-Learning should be listed and switched on.")
+                            .font(.system(size: 13)).foregroundStyle(Theme.coral)
+                    } else {
+                        ForEach(report, id: \.self) { line in
+                            Text("\u{2022} " + line).font(.system(size: 13)).foregroundStyle(Theme.ink)
+                        }
+                    }
+                    Text("The Mac's own camera is never used for takes: they need the iPhone's wider view so your hands stay in the shot.")
+                        .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 12).fill(Theme.paper))
             case .cameraDenied:
                 Text("Hyper-Learning needs the camera to record your take. Turn it on in System Settings \u{2192} Privacy & Security \u{2192} Camera, then press Check again.")
                     .font(.system(size: 16)).foregroundStyle(Theme.muted)
