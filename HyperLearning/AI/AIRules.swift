@@ -326,18 +326,28 @@ extension AITasks {
             guard added.count <= 3 else { return (nil, "adds words to the \(name): \(added.joined(separator: ", "))") }
         }
         // The action opens with the sentence's own verb, or a plain verb the lens expects.
+        // Plain words count too: stems() skips common words like "was" (v0.1.30 self-test).
         if let first = act.split(separator: " ").first {
             let verb = String(first)
-            let ok = stems(sentence + " " + lensVerbs)
-            guard ok.contains(stem(verb)) else { return (nil, "opens with a verb that isn't the sentence's (\"\(verb)\")") }
+            let plain = verb.lowercased().trimmingCharacters(in: .punctuationCharacters)
+            let words = Set((sentence + " " + lensVerbs).lowercased().split(separator: " ")
+                .map { String($0).trimmingCharacters(in: .punctuationCharacters) })
+            let ok = words.contains(plain) || stems(sentence + " " + lensVerbs).contains(stem(verb))
+            guard ok else { return (nil, "opens with a verb that isn't the sentence's (\"\(verb)\")") }
         }
         // A piece that only repeats the action adds nothing.
         if !because.isEmpty, act.lowercased().contains(because.lowercased()) { because = "" }
         if !outcome.isEmpty, act.lowercased().contains(outcome.lowercased()) { outcome = "" }
+        // The joining word comes from the sentence: "…to cut hours rather than lose a person", not "because lose a person".
+        let link = because.isEmpty ? nil : connective(before: because, in: sentence)
+        let causal = link == nil || ["because", "since", "as"].contains(link!)
         let teamOK = sentence.lowercased().contains("the team")
         let subject = who.lowercased() == "the team" && teamOK ? "the team" : "the author"
         let flip = sentence.count % 2 == 1      // a little variety, the same answer every time for one sentence
         var line: String
+        if !causal, let link {
+            line = "\(subject) \(act) \(link) \(because)"
+        } else {
         switch lensId {
         case "dervin":      // how the author felt, and the pressure behind it
             if !because.isEmpty { line = flip && !because.hasPrefix("of ") ? "Because \(because), \(subject) \(act)" : "\(subject) \(act), because \(because)" }
@@ -358,6 +368,7 @@ extension AITasks {
             else if !because.isEmpty { line = "\(subject) \(act), because \(because)" }
             else { line = "\(subject) \(act)" }
         }
+        }
         line = lessRepetition(line.prefix(1).uppercased() + line.dropFirst())
         let count = line.split(separator: " ").count
         guard count >= 4 else { return (nil, "too short") }
@@ -367,6 +378,19 @@ extension AITasks {
             .filter { !sentence.lowercased().contains($0) }
         guard !exampleOnly.contains(where: { lower.contains($0) }) else { return (nil, "copies the instructions' example") }
         return (line + ".", "")
+    }
+
+    /// The joining words just before `piece` in the sentence ("rather than", "so that", "because"…), if any.
+    static func connective(before piece: String, in sentence: String) -> String? {
+        let words = piece.split(separator: " ").prefix(3).joined(separator: " ")
+        guard !words.isEmpty, let r = sentence.range(of: words, options: .caseInsensitive) else { return nil }
+        let before = sentence[..<r.lowerBound].lowercased()
+            .trimmingCharacters(in: CharacterSet.whitespaces.union(.punctuationCharacters))
+        for joiner in ["rather than", "instead of", "so that", "in order to", "because", "since", "after", "until", "unless", "so"]
+            where before.hasSuffix(" " + joiner) || before == joiner {
+            return joiner
+        }
+        return nil
     }
 
     // MARK: Zu-zu's walk
@@ -429,10 +453,16 @@ extension AITasks {
     static let loweringVerbs: Set<String> = ["cuts down", "makes less likely", "works against", "protects against"]
 
     /// "from + verb + to", with the strength said by the app: "strongly leads to", "makes … much more likely".
-    static func linkFrame(verb: String, from: String, to: String, strength: Strength) -> String {
+    /// A clause-shaped belief keeps the learner's own words: "makes it much more likely that you felt trapped".
+    static func linkFrame(verb: String, from: String, to: String, toBelief: String, strength: Strength) -> String {
         let much = strength == .high ? "much " : strength == .low ? "a little " : ""
         let adverb = strength == .high ? "strongly " : strength == .low ? "slightly " : ""
+        if NovaWalker.isClause(toBelief) {
+            if verb == "makes more likely" { return "\(from) makes it \(much)more likely that \(toBelief)" }
+            if loweringVerbs.contains(verb) { return "\(from) makes it \(much)less likely that \(toBelief)" }
+        }
         switch verb {
+        case "helps": return "\(from) \(adverb)helps lead to \(to)"
         case "makes more likely": return "\(from) makes \(to) \(much)more likely"
         case "makes less likely": return "\(from) makes \(to) \(much)less likely"
         case "makes possible": return "\(from) makes \(to) possible"
@@ -443,11 +473,8 @@ extension AITasks {
     /// Zu-zu's checks, piece by piece (rules doc, Zu-zu rules 3 to 5), then the sentence built from the pieces.
     /// Each belief phrase must keep at least half of its belief's words and may add up to three of its own.
     static func buildLink(kind: String, from: String, verb: String, to: String, fact: LinkFact) -> (sentence: String?, why: String) {
-        // The kind and the verb must agree with the push.
-        let weakening: Set<String> = ["protects against", "undermines"]
-        guard fact.effect == .lowers ? weakening.contains(kind) : !weakening.contains(kind) else {
-            return (nil, "the kind \"\(kind)\" doesn't match a connection that \(fact.effect == .raises ? "raises" : "lowers")")
-        }
+        // The verb must agree with the push. The kind label isn't checked: the model often labels a right
+        // sentence wrongly (v0.1.30 self-test), and the verb list already sets the direction.
         let verbs = fact.effect == .raises ? raisingVerbs : loweringVerbs
         guard verbs.contains(verb) else { return (nil, "the verb \"\(verb)\" doesn't match a connection that \(fact.effect == .raises ? "raises" : "lowers")") }
         let start = cleanSlot(from, dropping: ["from:", "from"])
@@ -471,7 +498,7 @@ extension AITasks {
             guard added.count <= 3 else { return (nil, "adds new words: \(added.joined(separator: ", "))") }
             if let phrase = reasons.first(where: { piece.lowercased().contains($0) }) { return (nil, "adds a reason or feeling (\"\(phrase)\")") }
         }
-        let sentence = linkFrame(verb: verb, from: start, to: lowerFirst(end, in: fact.to), strength: fact.strength)
+        let sentence = linkFrame(verb: verb, from: start, to: lowerFirst(end, in: fact.to), toBelief: fact.to, strength: fact.strength)
         return (NovaWalker.capitalized(sentence) + ".", "")
     }
 
