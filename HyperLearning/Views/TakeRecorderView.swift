@@ -267,15 +267,21 @@ struct TakeRecorderView: View {
             .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
 
             VStack(alignment: .leading, spacing: 10) {
-                status("Camera", detail: director.camera.cameraName, ok: true)
+                status("Camera", detail: director.frameCount > 0 ? "\(director.camera.cameraName): live, \(director.frameCount) frames"
+                                                                : "\(director.camera.cameraName): waiting for frames\u{2026}",
+                       ok: director.frameCount > 0)
                 status("Hands in view", detail: director.handsSeen ? "seen" : "not seen", ok: director.handsSeen)
-                status("Microphone", detail: director.micLevel > -45 ? "hearing you" : "quiet", ok: director.micLevel > -45)
+                status("Microphone", detail: director.micHearing ? "hearing you" : "quiet", ok: director.micHearing)
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
 
-            if director.phase == .ready { gestureTest }
+            if director.phase == .ready {
+                gestureTest
+                Text("Gestures need your hands inside the picture: sit back until the preview shows you from the waist up.")
+                    .font(.system(size: 12)).foregroundStyle(Theme.muted)
+            }
 
             Text("\(Agent.name) will drop in one question and one gesture at random moments. Only the points of your wrists, elbows and shoulders are kept, never your face.")
                 .font(.system(size: 13)).foregroundStyle(Theme.muted)

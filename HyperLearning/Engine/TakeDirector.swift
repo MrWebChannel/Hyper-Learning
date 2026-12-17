@@ -35,7 +35,9 @@ final class TakeDirector {
     var beatIndex = -1                 // -1 while the opener is showing
     var expanded = false
     var handsSeen = false
-    var micLevel: Float = -160
+    var micHearing = false
+    var frameCount = 0
+    @ObservationIgnored var micLevel: Float = -160
     var lastCueReached = false
     var savedTakeId: String?
     /// The cameras on offer (id, name), best first, and the one in use.
@@ -73,6 +75,7 @@ final class TakeDirector {
         camera.onPose = { [weak self] host, pose in self?.pose(host: host, pose) }
         camera.onLevel = { [weak self] level in self?.level(level) }
         camera.onRecordingStarted = { [weak self] host in self?.recordingStarted(host) }
+        camera.onFrames = { [weak self] n in self?.frameCount = n }
     }
 
     var remaining: Int { max(0, Int((TakePlan.length - elapsed).rounded(.up))) }
@@ -119,13 +122,16 @@ final class TakeDirector {
     }
 
     private func use(_ cam: AVCaptureDevice) {
-        do {
-            try camera.configure(camera: cam)
-            cameraId = cam.uniqueID
-            camera.start()
-            phase = .ready
-        } catch {
-            phase = .failed(error.localizedDescription)
+        phase = .checking
+        frameCount = 0
+        camera.configureAndStart(camera: cam) { [weak self] error in
+            guard let self else { return }
+            if let error {
+                self.phase = .failed(error.localizedDescription)
+            } else {
+                self.cameraId = cam.uniqueID
+                self.phase = .ready
+            }
         }
     }
 
@@ -157,7 +163,7 @@ final class TakeDirector {
         if case .gate(.noCamera) = phase, ticks % 30 == 0, !TakeCamera.usableCameras().isEmpty { check() }
         guard phase == .recording, let t = now() else { return }
         elapsed = t
-        if CACurrentMediaTime() - lastHandTime > 1 { handsSeen = false }
+        if handsSeen, CACurrentMediaTime() - lastHandTime > 1 { handsSeen = false }
 
         if t >= TakePlan.length { finish(reason: "time"); return }
 
@@ -272,6 +278,8 @@ final class TakeDirector {
 
     private func level(_ db: Float) {
         micLevel = db
+        let hearing = db > -45
+        if hearing != micHearing { micHearing = hearing }
         guard var o = onset, let t = now() else { return }
         if t - o.shownAt > 10 { onset = nil; return }
         if db < -45 {
@@ -292,13 +300,16 @@ final class TakeDirector {
 
     private func pose(host: Double, _ pose: BodyPose) {
         if pose.p("leftWrist") != nil || pose.p("rightWrist") != nil {
-            handsSeen = true
+            if !handsSeen { handsSeen = true }
             lastHandTime = host
         }
         if phase == .ready {
-            testLeftUp = testWatcher.isRaised("left", pose)
-            testRightUp = testWatcher.isRaised("right", pose)
-            testSpan = testWatcher.bothHandsShown(pose: pose, t: host)
+            if CACurrentMediaTime() - lastHandTime > 1, handsSeen { handsSeen = false }
+            let l = testWatcher.isRaised("left", pose), r = testWatcher.isRaised("right", pose)
+            if l != testLeftUp { testLeftUp = l }
+            if r != testRightUp { testRightUp = r }
+            let span = testWatcher.bothHandsShown(pose: pose, t: host).map { ($0 * 20).rounded() / 20 }
+            if span != testSpan { testSpan = span }
             if let dir = testWatcher.swipe(pose: pose, t: host) {
                 testSwipes += 1
                 testLastSwipe = dir == .left ? "to your left" : "to your right"
