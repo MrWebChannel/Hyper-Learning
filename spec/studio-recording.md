@@ -1,0 +1,25 @@
+# Studio recording: Stand & Deliver takes (as built, v0.1.38)
+
+Kole, 2026-12-17 (v7 mock-ups on Miro). Everything runs on the Mac (Mac Catalyst), no cloud.
+
+## Decisions built
+- **Continuity Camera only.** The iPhone is the Mac's camera. The built-in camera is never offered; without an iPhone the Studio shows "Connect your iPhone as a camera" with steps, and notices the iPhone by itself (re-scans every 3 s).
+- **Vertical video, 2 minutes, visible countdown.** Every frame is centre-cropped to 9:16 and written at 720 x 1280 (H.264 + AAC .mov) in `Application Support/Takes/`.
+- **No retakes.** Each new take of a story takes the next unused **perspective**: as yourself, as the author, as someone who disagrees, as one of the people in it, as you ten years from now. After all five, the least-used one comes back with a note. The connection shown also rotates to one no earlier take of that book used (the story's own "if I..., then..." link first).
+- **Prompts burned into the lower third**, in every copy. Cue words on a transparent banner; a touch expands the fuller prompt (the learner's own beat notes plus the graph relationship with pages). Every expand is logged. The same SwiftUI view draws the banner on screen and, via `ImageRenderer`, into each frame.
+- **The graph relationship** being discussed sits above the banner ("Lack of process  raises  Emotional responses  · p. 4").
+- **Take flow.** Random surprise opener (raise left / right / both hands and say your name), checked with Vision body pose; then Situation → Obstacle → Change → Outcome as cue words (the acronym is never shown); Zu-zu's curveball at a random moment (45–80 s) about one of the learner's weakest connections; a mid-take gesture (65–105 s): "Show with your hands how big that gap felt". Zu-zu speaks the opener, the curveball and the gesture.
+- **Advance:** a sideways **hand swipe** (Vision; one hand above its elbow travels 30% of the frame within 0.6 s, 1.2 s cooldown). Fallbacks: the Next cue button, the space bar, and Switch Control (the button is an ordinary accessible control). **Silence never advances anything.** Swipes are ignored during the opener and the gesture prompt.
+- **Pose points only.** Wrists, elbows, shoulders and neck, about 5 a second. No face points are ever kept.
+- **Timing log.** Each prompt row: time shown, reaction (voice onset after a short quiet, or the gesture seen), expanded, gesture seen, how it was advanced. Plus every raw event.
+- **Signed.** P-256 signature over the take's manifest (video SHA-256, log, pose points, perspective, connection, camera, duration). The key is a file in the app's folder for now; it moves to the Keychain / Secure Enclave once the app is signed by HCS Studio LLC. `take_recorded` and `take_transcribed` also go into the hash-chained event log.
+- **Transcript** after the take, on device: SpeechAnalyzer / SpeechTranscriber (macOS 26), falling back to the on-device SFSpeechRecognizer. Never a server.
+- **Review:** the video with its burn-in, the timing log, the transcript with "p. N" chips where a phrase matches a thought (shared content words), signature check, Share video. No retake button.
+
+## Files
+`Model/TakeRecord.swift`, `Engine/TakePlan.swift`, `Engine/TakeDirector.swift`, `Engine/TakeCamera.swift`, `Engine/GestureWatcher.swift`, `Engine/TakeProcessing.swift`, `Views/TakeRecorderView.swift`, `Views/TakeReviewView.swift`. Camera Info.plist keys are in `Config/HyperLearning-Info.plist` (merged via `INFOPLIST_FILE` in `Config/Platforms.xcconfig`), so the project file is unchanged.
+
+## Not yet
+- "Over many takes, push similar ideas together" (consilience across takes) and the Office's Story lane.
+- Course package upload; phone walk-and-talk recorder.
+- Rotation handling if the iPhone is mounted in portrait (frames are centre-cropped whatever arrives).

@@ -2,7 +2,8 @@ import SwiftUI
 import SwiftData
 
 /// The Studio: build a story from what you learned, link its "if I..., then..." to your graph,
-/// say what happened, and practise delivering it (Stand & Deliver). Recording video comes later.
+/// say what happened, and deliver it on camera (Stand & Deliver): a 2-minute vertical take, recorded with the
+/// iPhone as the Mac's camera, prompts burned in, transcribed and signed on this Mac. No retakes.
 /// The four beats are Kole's; the app shows them as plain questions, never as an acronym.
 struct StudioView: View {
     let bookId: String
@@ -10,7 +11,11 @@ struct StudioView: View {
     @Query(sort: \StoryRecord.createdAt, order: .reverse) private var stories: [StoryRecord]
     @Query private var books: [BookRecord]
     @State private var selectedId: String?
-    @State private var delivering: StoryRecord?
+    @Query(sort: \TakeRecord.createdAt, order: .reverse) private var takes: [TakeRecord]
+    @Query private var allCards: [CardRecord]
+    @Query private var allArrows: [ArrowRecord]
+    @State private var recording: (story: StoryRecord, plan: TakePlan)?
+    @State private var reviewingId: String?
 
     private var selected: StoryRecord? { stories.first { $0.id == selectedId } ?? stories.first }
 
@@ -22,7 +27,8 @@ struct StudioView: View {
             Divider()
             Group {
                 if let s = selected {
-                    StoryEditor(story: s, bookTitle: title(of: s.bookId), onDeliver: { delivering = s },
+                    StoryEditor(story: s, bookTitle: title(of: s.bookId), takes: takes.filter { $0.storyId == s.id },
+                                onDeliver: { startTake(s) }, onReview: { reviewingId = $0 },
                                 onDelete: { delete(s) })
                         .id(s.id)
                 } else {
@@ -45,8 +51,12 @@ struct StudioView: View {
         }
         .background(Theme.paper)
         .overlay {
-            if let s = delivering {
-                Prompter(story: s) { delivering = nil }
+            if let r = recording {
+                TakeRecorderView(story: r.story, plan: r.plan, onClose: { recording = nil },
+                                 onSaved: { id in recording = nil; reviewingId = id })
+                    .transition(.opacity)
+            } else if let id = reviewingId, let take = takes.first(where: { $0.id == id }) {
+                TakeReviewView(take: take) { reviewingId = nil }
                     .transition(.opacity)
             }
         }
@@ -83,6 +93,13 @@ struct StudioView: View {
 
     private func title(of id: String) -> String { books.first { $0.id == id }?.title ?? "a book" }
 
+    /// A new take: a new perspective and connection, with the opener, curveball and gesture picked now.
+    private func startTake(_ s: StoryRecord) {
+        let plan = TakePlan.make(story: s, cards: allCards, arrows: allArrows, previous: takes)
+        recording = (s, plan)
+        EventLog.append("take_opened", detail: "\(s.id) \(plan.perspective.rawValue)", bookId: s.bookId, in: context)
+    }
+
     private func newStory() {
         guard !bookId.isEmpty else { return }
         let s = StoryRecord(bookId: bookId)
@@ -105,7 +122,9 @@ struct StudioView: View {
 private struct StoryEditor: View {
     @Bindable var story: StoryRecord
     let bookTitle: String
+    let takes: [TakeRecord]
     let onDeliver: () -> Void
+    let onReview: (String) -> Void
     let onDelete: () -> Void
     @Environment(\.modelContext) private var context
     @Query private var allCards: [CardRecord]
@@ -126,9 +145,10 @@ private struct StoryEditor: View {
                     TextField("Give your story a title", text: $story.title)
                         .textFieldStyle(.plain).font(Theme.serif(28)).foregroundStyle(Theme.ink)
                     Spacer()
-                    Button { onDeliver() } label: { Label("Stand and deliver", systemImage: "play.fill") }
+                    Button { onDeliver() } label: { Label("Record a take", systemImage: "video.fill") }
                         .buttonStyle(CoralButton())
                         .disabled(story.situation.isEmpty && story.attempt.isEmpty)
+                        .help("Two minutes on camera, with your iPhone as the Mac's camera. No retakes: each new take is a new perspective.")
                 }
                 Text("From \(bookTitle). Tell it as something that happened to you, using what the book taught you.")
                     .font(.system(size: 14)).foregroundStyle(Theme.muted)
@@ -143,6 +163,8 @@ private struct StoryEditor: View {
 
                 beat(4, "What actually happened?", "The outcome, and what you noticed.", $story.outcome)
                 outcomeCheck
+
+                takeList
 
                 VStack(alignment: .leading, spacing: 8) {
                     FoundationTagsEditor(text: story.tagText, tagsRaw: $story.tagsRaw, suggestedRaw: $story.suggestedTagsRaw) { note in
@@ -177,6 +199,33 @@ private struct StoryEditor: View {
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 12).fill(Color.white))
                 MicButton(text: text)
+            }
+        }
+    }
+
+    // MARK: Takes
+
+    @ViewBuilder private var takeList: some View {
+        if !takes.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Your takes").font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.ink)
+                ForEach(takes) { t in
+                    Button { onReview(t.id) } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "video.fill").foregroundStyle(Theme.coral)
+                            Text(t.perspective.label).font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.ink)
+                            Text(t.createdAt.formatted(date: .abbreviated, time: .shortened))
+                                .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                            Spacer()
+                            Text("Review").font(Theme.label(12)).foregroundStyle(Theme.teal)
+                        }
+                        .padding(10)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
+                    }
+                    .buttonStyle(.plain)
+                }
+                Text("Each new take is told from a new perspective. There are no retakes.")
+                    .font(.system(size: 12)).foregroundStyle(Theme.muted)
             }
         }
     }
@@ -275,59 +324,6 @@ private struct StoryEditor: View {
                 Text("Then your story and your graph disagree about this link. \(Agent.name) will ask you about it in the Office.")
                     .font(.system(size: 12)).foregroundStyle(Theme.coral)
             }
-        }
-    }
-}
-
-// MARK: - Stand and deliver: a simple prompter, one beat at a time
-
-private struct Prompter: View {
-    let story: StoryRecord
-    let onClose: () -> Void
-    @State private var index = 0
-
-    private var beats: [(String, String)] {
-        [("What was going on?", story.situation),
-         ("What got in the way?", story.obstacle),
-         ("What did you try, and what did you expect?", story.attempt),
-         ("What actually happened?", story.outcome)]
-            .filter { !$0.1.trimmingCharacters(in: .whitespaces).isEmpty }
-    }
-
-    var body: some View {
-        ZStack {
-            Theme.stage.ignoresSafeArea()
-            VStack(spacing: 28) {
-                HStack {
-                    Text(story.title.isEmpty ? "Your story" : story.title).font(Theme.label(13)).foregroundStyle(Theme.mutedOnDark)
-                    Spacer()
-                    Button { onClose() } label: { Image(systemName: "xmark").font(.system(size: 18, weight: .bold)) }
-                        .buttonStyle(.plain).foregroundStyle(.white)
-                }
-                Spacer()
-                if beats.indices.contains(index) {
-                    Text(beats[index].0).font(Theme.serif(26)).foregroundStyle(Theme.coralText)
-                    Text(beats[index].1)
-                        .font(.system(size: 40, weight: .semibold))
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: 1000)
-                }
-                Spacer()
-                HStack(spacing: 12) {
-                    Button("Back") { index = max(0, index - 1) }
-                        .buttonStyle(ChipStyle(selected: false, dark: true)).disabled(index == 0)
-                    Text("\(min(index + 1, beats.count)) of \(beats.count)").font(Theme.label(13)).foregroundStyle(Theme.mutedOnDark)
-                    if index + 1 < beats.count {
-                        Button("Next") { index += 1 }.buttonStyle(ChipStyle(selected: true, dark: true))
-                    } else {
-                        Button("Done") { onClose() }.buttonStyle(ChipStyle(selected: true, dark: true))
-                    }
-                }
-                Text("Say it out loud in your own words. Recording your take comes in a later build.")
-                    .font(.system(size: 12)).foregroundStyle(Theme.mutedOnDark)
-            }
-            .padding(40)
         }
     }
 }

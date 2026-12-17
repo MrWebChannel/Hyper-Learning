@@ -1,0 +1,259 @@
+import Foundation
+import AVFoundation
+import CoreImage
+import Vision
+import QuartzCore
+
+/// The Studio camera: Continuity Camera only (an iPhone used as the Mac's camera).
+/// Each frame is cropped to vertical 9:16 (720 x 1280), the banner overlay is burned in, and it's written
+/// with the microphone's audio to a .mov. Vision reads body points from the same vertical frame.
+/// Not @MainActor: capture callbacks run on `queue`; anything for the UI is sent to the main queue.
+final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureAudioDataOutputSampleBufferDelegate {
+    static let outWidth = 720
+    static let outHeight = 1280
+
+    let session = AVCaptureSession()
+    private(set) var cameraName = ""
+
+    /// Called on the main queue.
+    var onPose: ((Double, BodyPose) -> Void)?
+    var onLevel: ((Float) -> Void)?
+    var onRecordingStarted: ((Double) -> Void)?
+
+    private let queue = DispatchQueue(label: "studio.capture")
+    private let visionQueue = DispatchQueue(label: "studio.vision")
+    private let videoOut = AVCaptureVideoDataOutput()
+    private let audioOut = AVCaptureAudioDataOutput()
+    private let ciContext = CIContext()
+
+    private var writer: AVAssetWriter?
+    private var videoIn: AVAssetWriterInput?
+    private var audioIn: AVAssetWriterInput?
+    private var adaptor: AVAssetWriterInputPixelBufferAdaptor?
+    private var recording = false
+    private var sessionStarted = false
+    private var firstPTS = CMTime.invalid
+
+    private let lock = NSLock()
+    private var overlay: CIImage?
+
+    private var visionBusy = false
+    private var lastVision: Double = 0
+    private var lastLevel: Double = 0
+
+    // MARK: Finding the camera
+
+    /// Continuity Cameras that are connected now. The Mac's built-in camera is never offered.
+    static func continuityCameras() -> [AVCaptureDevice] {
+        let found = AVCaptureDevice.DiscoverySession(deviceTypes: [.continuityCamera, .external],
+                                                     mediaType: .video, position: .unspecified).devices
+        return found.filter { $0.isContinuityCamera || $0.deviceType == .continuityCamera }
+    }
+
+    // MARK: Setting up
+
+    func configure(camera: AVCaptureDevice) throws {
+        session.beginConfiguration()
+        defer { session.commitConfiguration() }
+        session.inputs.forEach { session.removeInput($0) }
+        session.outputs.forEach { session.removeOutput($0) }
+        if session.canSetSessionPreset(.hd1920x1080) { session.sessionPreset = .hd1920x1080 } else { session.sessionPreset = .high }
+
+        let videoInput = try AVCaptureDeviceInput(device: camera)
+        guard session.canAddInput(videoInput) else { throw StudioError.cameraBusy }
+        session.addInput(videoInput)
+        cameraName = camera.localizedName
+
+        if let mic = AVCaptureDevice.default(for: .audio) {
+            let audioInput = try AVCaptureDeviceInput(device: mic)
+            if session.canAddInput(audioInput) { session.addInput(audioInput) }
+        }
+
+        videoOut.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+        videoOut.alwaysDiscardsLateVideoFrames = true
+        videoOut.setSampleBufferDelegate(self, queue: queue)
+        guard session.canAddOutput(videoOut) else { throw StudioError.cameraBusy }
+        session.addOutput(videoOut)
+
+        audioOut.setSampleBufferDelegate(self, queue: queue)
+        if session.canAddOutput(audioOut) { session.addOutput(audioOut) }
+    }
+
+    func start() { queue.async { if !self.session.isRunning { self.session.startRunning() } } }
+    func stop() { queue.async { if self.session.isRunning { self.session.stopRunning() } } }
+
+    /// The banner (and countdown) to burn into every frame from now on. A 720 x 1280 transparent image.
+    func setOverlay(_ image: CGImage?) {
+        let ci = image.map { CIImage(cgImage: $0) }
+        lock.lock(); overlay = ci; lock.unlock()
+    }
+
+    // MARK: Recording
+
+    func beginRecording(to url: URL) throws {
+        try? FileManager.default.removeItem(at: url)
+        let w = try AVAssetWriter(outputURL: url, fileType: .mov)
+        let vSettings: [String: Any] = [
+            AVVideoCodecKey: AVVideoCodecType.h264,
+            AVVideoWidthKey: Self.outWidth,
+            AVVideoHeightKey: Self.outHeight,
+            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 5_000_000],
+        ]
+        let vi = AVAssetWriterInput(mediaType: .video, outputSettings: vSettings)
+        vi.expectsMediaDataInRealTime = true
+        let ad = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: vi, sourcePixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferWidthKey as String: Self.outWidth,
+            kCVPixelBufferHeightKey as String: Self.outHeight,
+        ])
+        let aSettings: [String: Any] = [
+            AVFormatIDKey: kAudioFormatMPEG4AAC,
+            AVNumberOfChannelsKey: 1,
+            AVSampleRateKey: 44_100,
+            AVEncoderBitRateKey: 96_000,
+        ]
+        let ai = AVAssetWriterInput(mediaType: .audio, outputSettings: aSettings)
+        ai.expectsMediaDataInRealTime = true
+        guard w.canAdd(vi), w.canAdd(ai) else { throw StudioError.writer }
+        w.add(vi)
+        w.add(ai)
+        guard w.startWriting() else { throw w.error ?? StudioError.writer }
+        queue.sync {
+            writer = w; videoIn = vi; audioIn = ai; adaptor = ad
+            sessionStarted = false
+            firstPTS = .invalid
+            recording = true
+        }
+    }
+
+    func finishRecording(_ done: @escaping (Bool) -> Void) {
+        queue.async {
+            self.recording = false
+            guard let w = self.writer, self.sessionStarted else {
+                self.writer?.cancelWriting()
+                self.clearWriter()
+                DispatchQueue.main.async { done(false) }
+                return
+            }
+            self.videoIn?.markAsFinished()
+            self.audioIn?.markAsFinished()
+            w.finishWriting {
+                let ok = w.status == .completed
+                self.queue.async { self.clearWriter() }
+                DispatchQueue.main.async { done(ok) }
+            }
+        }
+    }
+
+    private func clearWriter() {
+        writer = nil; videoIn = nil; audioIn = nil; adaptor = nil
+        sessionStarted = false
+    }
+
+    // MARK: Frames
+
+    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        if output === audioOut {
+            handleAudio(sampleBuffer, connection: connection)
+            return
+        }
+        guard let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+        let frame = Self.vertical(CIImage(cvPixelBuffer: pixels))
+        readPose(frame)
+
+        guard recording, let writer, let videoIn, let adaptor, writer.status == .writing else { return }
+        if !sessionStarted {
+            writer.startSession(atSourceTime: pts)
+            sessionStarted = true
+            firstPTS = pts
+            let host = CACurrentMediaTime()
+            DispatchQueue.main.async { self.onRecordingStarted?(host) }
+        }
+        guard videoIn.isReadyForMoreMediaData, let pool = adaptor.pixelBufferPool else { return }
+        var out: CVPixelBuffer?
+        CVPixelBufferPoolCreatePixelBuffer(nil, pool, &out)
+        guard let out else { return }
+        lock.lock(); let over = overlay; lock.unlock()
+        let composed = over.map { $0.composited(over: frame) } ?? frame
+        ciContext.render(composed, to: out,
+                         bounds: CGRect(x: 0, y: 0, width: Self.outWidth, height: Self.outHeight),
+                         colorSpace: CGColorSpaceCreateDeviceRGB())
+        adaptor.append(out, withPresentationTime: pts)
+    }
+
+    /// Centre-crops any frame to 9:16 and scales it to 720 x 1280 with its origin at zero.
+    static func vertical(_ image: CIImage) -> CIImage {
+        let e = image.extent
+        let target: CGFloat = CGFloat(outWidth) / CGFloat(outHeight)
+        var crop = e
+        if e.width / e.height > target {
+            let w = e.height * target
+            crop = CGRect(x: e.minX + (e.width - w) / 2, y: e.minY, width: w, height: e.height)
+        } else {
+            let h = e.width / target
+            crop = CGRect(x: e.minX, y: e.minY + (e.height - h) / 2, width: e.width, height: h)
+        }
+        let scale = CGFloat(outWidth) / crop.width
+        return image.cropped(to: crop)
+            .transformed(by: CGAffineTransform(translationX: -crop.minX, y: -crop.minY)
+                .concatenating(CGAffineTransform(scaleX: scale, y: scale)))
+    }
+
+    private func handleAudio(_ sampleBuffer: CMSampleBuffer, connection: AVCaptureConnection) {
+        let now = CACurrentMediaTime()
+        if now - lastLevel > 0.05, let level = connection.audioChannels.first?.averagePowerLevel {
+            lastLevel = now
+            DispatchQueue.main.async { self.onLevel?(level) }
+        }
+        guard recording, sessionStarted, let audioIn, audioIn.isReadyForMoreMediaData else { return }
+        let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+        guard CMTimeCompare(pts, firstPTS) >= 0 else { return }
+        audioIn.append(sampleBuffer)
+    }
+
+    // MARK: Body points (about 12 a second, never the face)
+
+    private func readPose(_ frame: CIImage) {
+        let now = CACurrentMediaTime()
+        guard !visionBusy, now - lastVision >= 0.08 else { return }
+        visionBusy = true
+        lastVision = now
+        visionQueue.async { [weak self] in
+            let request = VNDetectHumanBodyPoseRequest()
+            let handler = VNImageRequestHandler(ciImage: frame, options: [:])
+            try? handler.perform([request])
+            var pose: BodyPose?
+            if let obs = request.results?.first, let all = try? obs.recognizedPoints(.all) {
+                var pts: [String: CGPoint] = [:]
+                for (name, joint) in TakeCamera.joints {
+                    if let point = all[joint], point.confidence > 0.3 { pts[name] = point.location }
+                }
+                pose = BodyPose(points: pts)
+            }
+            self?.queue.async { self?.visionBusy = false }
+            if let pose {
+                DispatchQueue.main.async { self?.onPose?(now, pose) }
+            }
+        }
+    }
+
+    /// The only joints kept. No nose, eyes or ears.
+    static let joints: [String: VNHumanBodyPoseObservation.JointName] = [
+        "leftWrist": .leftWrist, "rightWrist": .rightWrist,
+        "leftElbow": .leftElbow, "rightElbow": .rightElbow,
+        "leftShoulder": .leftShoulder, "rightShoulder": .rightShoulder,
+        "neck": .neck,
+    ]
+}
+
+enum StudioError: LocalizedError {
+    case cameraBusy, writer, noVideo
+    var errorDescription: String? {
+        switch self {
+        case .cameraBusy: return "The iPhone camera is busy. Close other apps that use it and try again."
+        case .writer: return "The take couldn't be saved on this Mac."
+        case .noVideo: return "No video came through from the iPhone camera."
+        }
+    }
+}
