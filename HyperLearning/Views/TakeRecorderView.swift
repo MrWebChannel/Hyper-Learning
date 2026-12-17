@@ -266,12 +266,28 @@ struct TakeRecorderView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
 
+            if director.phase == .recording {
+                Button { director.finish(reason: "finish") } label: {
+                    Label("Stop and save", systemImage: "stop.fill").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(CoralButton())
+                .keyboardShortcut(.escape, modifiers: [])
+                .accessibilityHint("Ends the take now and keeps it")
+            }
+
             VStack(alignment: .leading, spacing: 10) {
                 status("Camera", detail: director.frameCount > 0 ? "\(director.camera.cameraName): live, \(director.frameCount) frames"
                                                                 : "\(director.camera.cameraName): waiting for frames\u{2026}",
                        ok: director.frameCount > 0)
                 status("Hands in view", detail: director.handsSeen ? "seen" : "not seen", ok: director.handsSeen)
                 status("Microphone", detail: director.micHearing ? "hearing you" : "quiet", ok: director.micHearing)
+                if !director.setupNote.isEmpty {
+                    Text(director.setupNote).font(.system(size: 11)).foregroundStyle(Theme.muted)
+                }
+                if director.phase == .ready {
+                    Toggle("Read gestures", isOn: $director.readGestures)
+                        .font(.system(size: 13)).tint(Theme.teal)
+                }
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)

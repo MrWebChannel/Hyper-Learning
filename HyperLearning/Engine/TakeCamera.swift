@@ -38,6 +38,10 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     /// and never on the frame queue.
     private let sessionQueue = DispatchQueue(label: "studio.session")
     private var frames = 0
+    /// How long setting up and starting the camera took, for the status panel.
+    private(set) var startTimes = ""
+    /// Body-point reading can be paused, to tell a slow camera from slow gesture reading.
+    var visionEnabled = true
     private var cachedZoomRange: ClosedRange<CGFloat>?
     private var cachedCenterStage = false
     private let visionQueue = DispatchQueue(label: "studio.vision")
@@ -123,7 +127,8 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
         defer { session.commitConfiguration() }
         session.inputs.forEach { session.removeInput($0) }
         session.outputs.forEach { session.removeOutput($0) }
-        if session.canSetSessionPreset(.hd1920x1080) { session.sessionPreset = .hd1920x1080 } else { session.sessionPreset = .high }
+        // Leave the camera's own default format: forcing 1080p made some webcams slow to start on Mac Catalyst.
+        if session.canSetSessionPreset(.high) { session.sessionPreset = .high }
 
         let videoInput = try AVCaptureDeviceInput(device: camera)
         guard session.canAddInput(videoInput) else { throw StudioError.cameraBusy }
@@ -145,11 +150,17 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
         if session.canAddOutput(audioOut) { session.addOutput(audioOut) }
 
         device = camera
-        let coordinator = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: nil)
-        rotation = coordinator
-        rotationWatch = coordinator.observe(\.videoRotationAngleForHorizonLevelCapture, options: [.initial, .new]) { [weak self] c, _ in
-            let a = c.videoRotationAngleForHorizonLevelCapture
-            DispatchQueue.main.async { self?.setAngle(a) }
+        // Only an iPhone can be turned on its stand; a webcam stays as it is.
+        rotationWatch = nil
+        rotation = nil
+        angle = 0
+        if Self.isIPhone(camera) {
+            let coordinator = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: nil)
+            rotation = coordinator
+            rotationWatch = coordinator.observe(\.videoRotationAngleForHorizonLevelCapture, options: [.initial, .new]) { [weak self] c, _ in
+                let a = c.videoRotationAngleForHorizonLevelCapture
+                DispatchQueue.main.async { self?.setAngle(a) }
+            }
         }
         // Read these once here, not every time the screen redraws.
         let lo = camera.minAvailableVideoZoomFactor
@@ -163,9 +174,13 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     func configureAndStart(camera: AVCaptureDevice, done: @escaping (Error?) -> Void) {
         sessionQueue.async {
             do {
+                let t0 = CACurrentMediaTime()
                 if self.session.isRunning { self.session.stopRunning() }
                 try self.configure(camera: camera)
+                let t1 = CACurrentMediaTime()
                 self.session.startRunning()
+                let t2 = CACurrentMediaTime()
+                self.startTimes = String(format: "set up %.1f s, started %.1f s", t1 - t0, t2 - t1)
                 DispatchQueue.main.async { done(nil) }
             } catch {
                 DispatchQueue.main.async { done(error) }
@@ -361,12 +376,14 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
 
     private func readPose(_ frame: CIImage) {
         let now = CACurrentMediaTime()
-        guard !visionBusy, now - lastVision >= 0.08 else { return }
+        guard visionEnabled, !visionBusy, now - lastVision >= 0.1 else { return }
+        // Half size is plenty for wrists and shoulders, and twice as quick.
+        let small = frame.transformed(by: CGAffineTransform(scaleX: 0.5, y: 0.5))
         visionBusy = true
         lastVision = now
         visionQueue.async { [weak self] in
             let request = VNDetectHumanBodyPoseRequest()
-            let handler = VNImageRequestHandler(ciImage: frame, options: [:])
+            let handler = VNImageRequestHandler(ciImage: small, options: [:])
             try? handler.perform([request])
             var pose: BodyPose?
             if let obs = request.results?.first, let all = try? obs.recognizedPoints(.all) {
