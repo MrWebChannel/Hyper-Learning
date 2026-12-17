@@ -61,6 +61,10 @@ enum PageLineResult: Equatable {
     /// `voiced` is the app's own third-person version of the sentence ("I felt…" → "The author felt…"),
     /// shown as the On this page line instead, when the sentence had a first person to swap.
     case quote(String, rejected: String, why: String, voiced: String?)
+    /// The picked sentence has no author or team in it to retell ("Rising land prices put every open space under
+    /// pressure"), so the quote stands on its own and no line is made. Retelling it forced an actor that wasn't there
+    /// (v0.1.32 self-test: "The landlord doubled the rent, so the author had been open").
+    case quoteStands(String)
     /// Nothing on the page fits this lens.
     case nothingFits
     case failed(String)
@@ -171,6 +175,8 @@ extension AITasks {
             // The author's I/we/my become "the author" in code, so the model never has a first person to copy.
             // Only the picked sentence goes in: neighbouring sentences leaked into the line (v0.1.23 self-test).
             let voiced = Self.authorVoice(picked)
+            let lowerVoiced = voiced.lowercased()
+            guard lowerVoiced.contains("the author") || lowerVoiced.contains("the team") else { return .quoteStands(picked) }
             let out = try await generate(PageSlots.self, instructions: Self.lineInstructions,
                                          prompt: "Lens looks for: \(lens.looksFor).\nSentence: \(voiced)")
             let check = Self.buildPageLine(who: out.who, action: out.action, reason: out.reason, result: out.result,

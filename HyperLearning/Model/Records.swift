@@ -190,6 +190,11 @@ final class SelfCardRecord {
     /// Values and foundations this card upholds or works against, confirmed by the learner; and Zu-zu's suggestions.
     var tagsRaw: String = ""
     var suggestedTagsRaw: String = ""
+    /// Where the thought sits in the Mirror's meaning graph (behind the lotus). 0, 0 means not laid out yet.
+    var x: Double = 0
+    var y: Double = 0
+    /// The Mirror lens whose question the learner answered, when the thought was made in the meaning graph.
+    var lensId: String = ""
 
     init(text: String, bookId: String, sessionId: String) {
         self.id = "self." + UUID().uuidString
@@ -211,6 +216,100 @@ final class SelfCardRecord {
     var petal: Petal? { Petal(rawValue: petalRaw) }
     var suggested: Petal? { Petal(rawValue: suggestedRaw) }
     var second: Petal? { Petal(rawValue: secondRaw) }
+}
+
+/// A connection in the Mirror's meaning graph, between two of the learner's own thoughts (beliefs).
+/// It carries a Schwartz value (what it serves or works against) and a feeling (Kole, 2026-12-15/17:
+/// thoughts are beliefs; connections carry values and emotions). One Mirror across all books.
+@Model
+final class MirrorLinkRecord {
+    @Attribute(.unique) var id: String
+    var fromId: String
+    var toId: String
+    var effectRaw: String
+    var strengthRaw: String
+    /// One Schwartz value tag, stored like the other tags: "benevolence+" or "power-". Empty until chosen.
+    var valueRaw: String
+    var feelingRaw: String
+    var intensityRaw: String
+    var createdAt: Date
+
+    init(from: String, to: String) {
+        self.id = "mlink." + UUID().uuidString
+        self.fromId = from
+        self.toId = to
+        self.effectRaw = Effect.raises.rawValue
+        self.strengthRaw = Strength.medium.rawValue
+        self.valueRaw = ""
+        self.feelingRaw = ""
+        self.intensityRaw = Intensity.basic.rawValue
+        self.createdAt = Date()
+    }
+
+    var effect: Effect {
+        get { Effect(rawValue: effectRaw) ?? .raises }
+        set { effectRaw = newValue.rawValue }
+    }
+    var strength: Strength {
+        get { Strength(rawValue: strengthRaw) ?? .medium }
+        set { strengthRaw = newValue.rawValue }
+    }
+    var value: FoundationTag? {
+        get { FoundationTag(raw: valueRaw) }
+        set { valueRaw = newValue?.raw ?? "" }
+    }
+    var feeling: Plutchik? {
+        get { Plutchik(rawValue: feelingRaw) }
+        set { feelingRaw = newValue?.rawValue ?? "" }
+    }
+    var intensity: Intensity {
+        get { Intensity(rawValue: intensityRaw) ?? .basic }
+        set { intensityRaw = newValue.rawValue }
+    }
+}
+
+/// A bridge between the two graphs: a Workshop thought (what the PDF says) and a Mirror thought (what it means to me).
+/// Made in Reflect, starting from either side (Kole, 2026-12-17). Zu-zu's positionality question,
+/// "Where have you felt that?", lives here, and the learner's answer is kept on the bridge.
+@Model
+final class BridgeRecord {
+    @Attribute(.unique) var id: String
+    var bookId: String
+    /// The Workshop thought (a `CardRecord` id).
+    var cardId: String
+    /// The Mirror thought (a `SelfCardRecord` id).
+    var selfCardId: String
+    /// Does the book's thought back the belief (raises) or push against it (lowers)?
+    var effectRaw: String
+    var feelingRaw: String
+    /// The learner's answer to "Where have you felt that?". Empty if they couldn't place it yet.
+    var whereFelt: String
+    /// "thought" or "belief": which side the learner started from.
+    var startedFrom: String
+    var sessionId: String
+    var createdAt: Date
+
+    init(bookId: String, cardId: String, selfCardId: String, startedFrom: String, sessionId: String) {
+        self.id = "bridge." + UUID().uuidString
+        self.bookId = bookId
+        self.cardId = cardId
+        self.selfCardId = selfCardId
+        self.effectRaw = Effect.raises.rawValue
+        self.feelingRaw = ""
+        self.whereFelt = ""
+        self.startedFrom = startedFrom
+        self.sessionId = sessionId
+        self.createdAt = Date()
+    }
+
+    var effect: Effect {
+        get { Effect(rawValue: effectRaw) ?? .raises }
+        set { effectRaw = newValue.rawValue }
+    }
+    var feeling: Plutchik? {
+        get { Plutchik(rawValue: feelingRaw) }
+        set { feelingRaw = newValue?.rawValue ?? "" }
+    }
 }
 
 /// A story told in the Studio (Kole's four beats; the app never shows his acronym for them):

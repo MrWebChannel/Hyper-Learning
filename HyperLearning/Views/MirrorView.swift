@@ -10,6 +10,8 @@ struct MirrorView: View {
     @Query private var books: [BookRecord]
     @AppStorage("lotus.showOthers") private var showOthers = true
     @AppStorage("lotus.urdeNames") private var urdeNames = false
+    /// Kole (2026-12-17): the lotus flips in place to the meaning graph behind it.
+    @AppStorage("mirror.showGraph") private var showGraph = false
     @State private var openPetal: Petal?
     @State private var thinking: Set<String> = []
 
@@ -20,7 +22,9 @@ struct MirrorView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
-            if let p = openPetal, p != .core {
+            if showGraph {
+                MirrorGraphView(thoughts: kept)
+            } else if let p = openPetal, p != .core {
                 BlossomDetail(petal: p, cards: cards(in: p), pending: pending.filter { $0.suggested == p },
                               showOthers: showOthers, urdeNames: urdeNames,
                               bookTitle: bookTitle, onBack: { openPetal = nil },
@@ -51,14 +55,31 @@ struct MirrorView: View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 4) {
                 SmallCaps("Mirror", color: Theme.violet)
-                Text(openPetal.map { $0.name(urde: urdeNames) } ?? "Who you are becoming")
+                Text(showGraph ? "What it means to me" : (openPetal.map { $0.name(urde: urdeNames) } ?? "Who you are becoming"))
                     .font(Theme.serif(30)).foregroundStyle(Theme.ink)
-                Text(openPetal == nil
-                     ? "Your reflections, sorted into the lotus. Every card came from something you said in Reflect."
-                     : "One blossom, opened. Its petals hold your cards.")
+                Text(showGraph
+                     ? "The graph behind your lotus: your beliefs, and the values and feelings that connect them."
+                     : (openPetal == nil
+                        ? "Your thoughts about yourself, sorted into the lotus. Flip it to see the graph behind it."
+                        : "One blossom, opened. Its petals hold your thoughts."))
                     .font(.system(size: 14)).foregroundStyle(Theme.muted)
             }
             Spacer()
+            HStack(spacing: 0) {
+                ForEach([false, true], id: \.self) { graph in
+                    Button { withAnimation(.easeInOut(duration: 0.3)) { showGraph = graph } } label: {
+                        Label(graph ? "Graph" : "Lotus", systemImage: graph ? "point.3.connected.trianglepath.dotted" : "square.grid.3x3")
+                            .font(.system(size: 13, weight: .bold))
+                            .padding(.horizontal, 12).padding(.vertical, 7)
+                            .foregroundStyle(showGraph == graph ? Color.white : Theme.ink)
+                            .background(Capsule().fill(showGraph == graph ? Theme.violet : Color.clear))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(3)
+            .background(Capsule().fill(Theme.segment))
+            .padding(.trailing, 16)
             // Kole is still deciding on these two, so both are switches for now.
             Toggle("How others judge it", isOn: $showOthers)
                 .toggleStyle(.switch).font(.system(size: 13)).fixedSize()
@@ -179,7 +200,7 @@ struct MirrorView: View {
 
     private func cards(in p: Petal) -> [SelfCardRecord] { kept.filter { $0.petal == p } }
 
-    private func bookTitle(_ id: String) -> String { books.first { $0.id == id }?.title ?? "a book" }
+    private func bookTitle(_ id: String) -> String { id.isEmpty ? "your Mirror" : (books.first { $0.id == id }?.title ?? "a book") }
 
     /// Cards from before the lotus (v0.1.17) or whose guess was interrupted get a suggestion here.
     private func suggestMissing() async {

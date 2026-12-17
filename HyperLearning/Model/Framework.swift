@@ -55,10 +55,10 @@ extension FrameworkStep {
     var looksFor: String {
         switch id {
         case "dervin": return "how the author felt about their situation, and the gaps or pressures in it"
-        case "weick": return "the group or team in the text, what it was called, and how it decided what to focus on (not a list of steps)"
+        case "weick": return "the group or team the author was part of, and how it decided what to focus on"
         case "russell": return "signs of success, progress or evidence the author relied on"
         case "klein": return "stages, steps or frames the author went through"
-        default: return "causes and effects in the author's situation, or bigger systems pressing in from outside"
+        default: return "what caused what: a cause and the effect it had, inside or outside the author's situation"
         }
     }
 }

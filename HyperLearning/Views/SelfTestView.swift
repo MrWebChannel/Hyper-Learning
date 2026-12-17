@@ -186,6 +186,11 @@ struct SelfTestView: View {
                     let shown = voiced.map { "app's line shown instead: \($0)" } ?? "quote shown instead: \(sentence)"
                     lines.append(Line(title: title, ok: false,
                                       detail: "(\(secs) s) rejected because it \(why):\n\(rejected)\n\(shown)"))
+                case .quoteStands(let sentence):
+                    picked.insert(sentence)
+                    passed += 1
+                    readable += 1
+                    lines.append(Line(title: title, ok: true, detail: "(\(secs) s) no author or team in the sentence, so the quote stands on its own:\n\(sentence)"))
                 case .nothingFits:
                     lines.append(Line(title: title, ok: false, detail: "(\(secs) s) the model said nothing fits"))
                 case .failed(let why):
