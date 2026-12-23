@@ -8,7 +8,7 @@ The app never quizzes facts or keeps answer-key graphs. Instead it asks one Socr
 
 ## Status
 
-First playable slice (v0.1): open a PDF beside your graph, answer Kole's Empathic Sense Making questions (by typing or holding the mic), build cards and arrows, have Zu-zu play the graph aloud and stop at gaps, press Play to run "what happens if", and compare with the PDF page. The design's source of truth is [`spec/domain-model.md`](spec/domain-model.md) (v0.2).
+First playable slice (v0.1): open a PDF beside your graph, answer Kole's Empathic Sense Making questions (by typing or holding the mic), build cards and arrows, have Zu-zu play the graph aloud and stop at gaps, press Play to run "what happens if", and compare with the PDF page. The design's source of truth is [`spec/domain-model.md`](spec/domain-model.md) (v0.2); anti-outsourcing design is in [`spec/integrity.md`](spec/integrity.md).
 
 ## Version
 
