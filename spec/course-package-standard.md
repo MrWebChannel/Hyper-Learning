@@ -188,34 +188,45 @@ Unknown types MUST be skipped with a note, so a package written for a newer app 
 
 ## 7. Media to manipulate (templates)
 
-Kole teaches with PowerPoint templates today: a graphic (a matrix, ovals, nested rings) with objects the learner moves over it, then explains on video. Moving things makes learners think spatially and is hard to hand to an image generator. A template is that slide, made portable.
+Kole teaches with PowerPoint templates today: a graphic with objects the learner moves over it, then explains on video. Kole's two examples (2026-12-23) are spherical: nested ovals and rings, some off-centre and overlapping, with labels to place and short fill-in lines beside the graphic. Moving things makes learners think spatially and is hard to hand to an image generator. A template is that slide, made portable.
+
+**The learner must always say how and why.** Kole, 2026-12-23: "Learners will need to describe how and why they arranged the media objects as they did." So an arrangement on its own is never complete: every template activity is followed by an explanation (a Studio take, or written where the course allows), and the explanation is anchored to the objects it mentions.
 
 ```yaml
-# templates/forces-rings.yaml
+# templates/forces-rings.yaml  (invented example)
 id: forces-rings
 title: Forces on the handover
-background: {file: forces-rings.svg, alt: "Three nested rings: core, near, far"}
+background: {file: forces-rings.svg, alt: "Nested ovals, one off-centre ring overlapping the outer oval"}
 size: {width: 1600, height: 1000}
-regions:                                  # named zones on the graphic, with what position means
-  - {id: core, shape: circle, center: [800, 500], r: 160, means: "Strongest pull on what happens"}
-  - {id: near, shape: ring,   center: [800, 500], r: [160, 320]}
-  - {id: far,  shape: ring,   center: [800, 500], r: [320, 480]}
-reading: closer_to_center_is_stronger     # how a reviewer and Zu-zu read distance
+regions:                                  # named zones; they may nest, sit off-centre and overlap
+  - {id: core,  shape: ellipse, center: [800, 500], r: [180, 90],  means: "Strongest pull on what happens"}
+  - {id: team,  shape: ring,    center: [760, 380], r: [[110, 70], [220, 160]]}   # inner and outer ellipse radii
+  - {id: org,   shape: ellipse, center: [800, 560], r: [520, 200]}
+  - {id: far,   shape: ellipse, center: [800, 500], r: [760, 480]}
+reading: closer_to_center_is_stronger     # how a reviewer and Zu-zu read position
 objects:
-  - {id: o1, label: null, learner_names: true, shape: chip, start: tray}     # learner writes the label
-  - {id: o2, label: null, learner_names: true, shape: chip, start: tray}
-  - {id: o3, label: "Staffing level", shape: chip, start: tray}               # fixed label
-slots: []                                 # or named boxes, as in the 0.1 "slots" boards
-scores: null                              # or a scored grid (add or multiply), as in 0.1
+  - {id: o1, label: null, learner_names: true, shape: chip, start: tray}       # the learner writes the label
+  - {id: o2, label: "Staffing level", shape: chip, start: tray}               # a fixed label to place
+fields:                                   # fill-in lines beside the graphic, as on a slide
+  - {id: f1, label: "Choose the moment", type: text}
+  - {id: f2, label: "What you would do first", type: text}
+choose_one:                               # "pick one event" before arranging
+  prompt: Pick one situation to arrange.
+  options: ["A sudden deadline", "Passed over for promotion", "A teammate not pulling their weight"]
 record_moves: true                        # every move goes into the canvas track
+explain:                                  # required: how and why
+  prompts:
+    - "Walk me through how you arranged these, starting from the centre."
+    - "Why is this one closer in than that one?"
+  where: studio                           # studio | written | either
 ```
 
-- The background is SVG or PNG; objects are drawn by the app so it knows where each one is.
-- Every move is logged with time, object and region, in the same canvas-track form as the learner standard's demonstration record (third-flip section 9.3).
-- A worksheet is a template whose objects don't move (fill-in slots or a scored grid).
-- **Authoring from PowerPoint** (proposed, Q-P8): export the slide as SVG, then mark which shapes are movable objects and which are regions.
-
----
+- Shapes: `circle`, `ellipse`, `ring` (between two ellipses), `rect` and `polygon`. Regions may nest, sit off-centre and overlap; an object sitting in several regions is recorded in all of them.
+- The background is SVG or PNG; objects and fields are drawn by the app so it knows where each one is and what was written.
+- Every move is logged with time, object and regions, in the same canvas-track form as the learner standard's demonstration record (third-flip section 9.3). The explanation's anchors point at object ids, so a reviewer can see which piece the learner was talking about.
+- **One arrangement, every room.** Kole: the templates live in the Studio and are reachable from the Workshop, Mirror and Office. So an arrangement is the learner's own object (like a graph), saved once and opened from any room: built in the Workshop next to the graph, linked to values in the Mirror, reviewed in the Office, explained on camera in the Studio. An object may also be linked to a thought in the learner's graph (`links_to: thought id`), so the arrangement and the graph can be checked against each other.
+- A worksheet is a template whose objects don't move (fill-in fields or a scored grid).
+- **Authoring from PowerPoint** (proposed, Q-P8): export the slide as SVG, then mark which shapes are movable objects, which are regions and which are fill-in fields.
 
 ## 8. Media (`media.yaml`)
 
@@ -318,7 +329,7 @@ A coach needs to push work, keep the client in one place, and see growth without
 | Manifest: id, version, use, licence, authors, signature | `format`, `course: {id, title, author}` | Version, use, licence, keys, signature, languages |
 | Key learning objectives | Rubric rows with `look_for` | **Objectives**, and links from activities and rubric rows to them |
 | Media URLs | One local recording path for a counterpart's opening line | **A media list** with URLs, hashes, captions, licence, access |
-| Media to manipulate | Slot boards and scored grids, `movable: true/false` | **A graphic with objects and regions**; what position means; move recording |
+| Media to manipulate | Slot boards and scored grids, `movable: true/false` | **A graphic with objects, overlapping elliptical regions and fill-in fields**; what position means; move recording; the required how-and-why explanation |
 | Prompts | Graph asks, board slots, record prompts, counterpart beats | Fine as is |
 | Counterparts | Clues, hidden graph, beats with listen-for points and reactions | A voice block (recorded or synthetic, with consent) and `played_by` (agent, person, scripted) |
 | Locked parts | `show: locked` flags | **Real encryption and key delivery** (section 9); a flag alone is a request any app can ignore |
