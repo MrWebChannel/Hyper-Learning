@@ -1,6 +1,6 @@
 # The Third Flip: an open standard for learning by teaching an agent
 
-Status: **draft for discussion, no code.** Written 2026-12-18 from Kole's notes on the Third Flip and the three dimensions of mastery.
+Status: **draft for discussion, no code.** Written 2026-12-18 from Kole's notes on the Third Flip and the three dimensions of mastery. **Updated 2026-12-23: a fourth dimension** (the learner works the real interaction with a counterpart, such as a buyer, guided by prompts; recorded and graded). See section 9.
 Working name for the standard: **Open Protégé Learning (OPL)**. The name is a placeholder (Q-S1).
 
 Related spec: [domain-model.md](domain-model.md) (types and invariants), [two-graphs.md](two-graphs.md) (comprehension and meaning graphs), [studio-recording.md](studio-recording.md) (takes), and `integrity.md` (sealed submission, positionality, presence; open as PR 29, not yet on main).
@@ -11,11 +11,14 @@ Words: a **thought** is a node and a **connection** is an arrow between two thou
 
 ## 1. What this standard is for
 
-The Third Flip says learning shows up in three places at once:
+The Third Flip says learning shows up in four places. Kole's definitions (2026-12-23), verbatim for 1 to 3:
 
-1. **Representational mastery**: what the learner can build (a graph of thoughts and connections, backed by the text).
-2. **Instructional mastery**: what the learner's protégé can do when it is examined using only that graph.
-3. **Interpretive mastery**: how the learner explains, critiques and extends what the protégé did, in words and gestures.
+1. **[Representational Mastery]**: The learner demonstrates conceptual understanding by constructing a coherent knowledge graph that accurately represents concepts, relationships, and underlying principles.
+2. **[Instructional Mastery]**: The learner demonstrates the ability to transfer structured knowledge to an agentic protégé, whose subsequent examination assesses its capacity to interpret and appropriately apply that knowledge.
+3. **[Interpretive Mastery]**: The learner demonstrates higher-order understanding by explaining, critiquing, and synthesizing the protégé's performance through verbal articulation, meaningful gesture, and demonstrated command of the subject matter.
+4. **[Demonstrative Mastery]** (working name, Q-S13): after interpreting the protégé's performance, the learner takes the protégé's place and works the interaction themselves with a counterpart (in Kole's sales course, the buyer). Prompts direct the learner to show how the interaction or sales motion should go, with graphics they manipulate on screen. That performance is recorded and graded. Kole's note: "Learner presents the exemplar via video and prompts with graphics manipulated."
+
+In plain terms: **build it, teach it to the protégé, explain what the protégé did, then do it yourself.** Level 3 looks back and is unrehearsed ("why did Zu-zu stall there?"); level 4 looks forward and is a live performance of how it should go. Level 4 also brings the Second Flip (learners creating resources for others) inside the Third: the best demonstrations become exemplars other learners can study.
 
 Hyper-Learning is one app that does this. The goal of this standard is that **the graph, the examination, the recordings and the value checks are files any software can make and read**, so:
 
@@ -37,7 +40,7 @@ The words MUST, SHOULD and MAY are used as in RFC 2119.
 - **R3 Evidence, not verdicts.** Software produces evidence and measurements. Only a human reviewer issues a judgment of mastery. No field in the standard is called "score" on the learner.
 - **R4 Deterministic where it counts.** Anything that measures the graph (walks, simulations, consilience) has a reference algorithm, so two different implementations on the same graph give the same numbers. AI may word questions; it never computes a measurement.
 - **R5 Learner first.** The learner can open and read every file a reviewer receives. Nothing is hidden from the person it describes.
-- **R6 Privacy by construction.** No location, no face data, no raw keystrokes, no screen contents. Coarse timing only. The meaning graph (personal beliefs) is shared only if the learner chooses, and value checks can be shared without the beliefs' wording (section 9).
+- **R6 Privacy by construction.** No location, no face data, no raw keystrokes, no screen contents. Coarse timing only. The meaning graph (personal beliefs) is shared only if the learner chooses, and value checks can be shared without the beliefs' wording (section 10).
 - **R7 Platform neutral.** Plain JSON (readable as JSON-LD), open media formats, standard signatures that work on Mac, Windows, Linux, iOS, Android and the web. No Apple-only or Microsoft-only parts.
 - **R8 Human-made.** Every thought and connection traces to a learner action or to a proposal the learner accepted (domain model I-2, integrity I-13).
 
@@ -67,7 +70,7 @@ Honest status of the code on main (v0.1.45) against each mastery dimension. "Exi
 | Checking against the text | Page check after a test: learner says agrees / disagrees / not covered (`SessionRecord.checkPage`) | The verdict is not kept per connection over time; no record of which passage was shown. |
 | Finding where the protégé fails | Breaks: dead end, book disagrees, feeling gap (`Rulebook`, `Workspace`); missing bridge designed | Breaks are not saved as exam results. Only counts survive (`tests`, `cleanTests`, `breaksFound`). |
 | Transfer to new situations | Scenarios designed as YAML (v2) | Not built. |
-| An examination someone else can run | none | **The whole examination protocol** (section 6): probe types, record format, reference algorithms, robustness probes. |
+| An examination someone else can run | none | **The whole examination protocol** (section 7): probe types, record format, reference algorithms, robustness probes. |
 
 ### 3.3 Interpretive mastery (the human explains)
 
@@ -80,7 +83,17 @@ Honest status of the code on main (v0.1.45) against each mastery dimension. "Exi
 | Values and consilience | `Consilience` (aligned / clash / hollow / unclaimed / quiet across values, arguments, stories), `SaidShown` (questionnaire vs tags), `MirrorPlay`, `ConsiliencePlay` | All are on-screen only. No report file, no shared vocabulary IDs for Schwartz/Haidt/RIASEC/Plutchik. |
 | Human judgment | none | Reviewer rubric and a place to record the reviewer's judgment. |
 
-### 3.4 Across all three
+### 3.4 Demonstrative mastery (the human does it)
+
+| Needed | Exists today | Missing |
+|---|---|---|
+| A counterpart to work with (the buyer) | Scenarios designed as YAML (v2): Zu-zu and the learner dropped into a problem space from the book | Not built. No counterpart persona, no turn-taking, no way for the counterpart to respond. |
+| Prompts that direct the performance | Studio cue banner, four story beats, random curveball and gesture prompts, timing log | Prompts come from a story, not from a scenario or from what the protégé got wrong. |
+| Graphics the learner manipulates while performing | The graph canvas (drag thoughts, Play meters) exists in the Workshop | Not on screen during a take, and moves are not recorded alongside the video. |
+| Recording and grading | Signed takes with transcript and pose points; no retakes | No link from a take to a scenario or counterpart; no grading record. |
+| Exemplars for others (Second Flip) | Shareable "discs" designed in the course-editions proposal | Not built. |
+
+### 3.5 Across all four
 
 - **No export, no import, no package.** This is the single biggest gap.
 - **Two signature schemes.** Takes use P-256 (ECDSA) with a key file in the app folder; the course-editions and integrity drafts propose Ed25519. The standard should pick one default (section 5.4: P-256, because the Mac's Secure Enclave, Windows TPMs and phone secure chips all hold P-256 keys and none hold Ed25519).
@@ -117,14 +130,14 @@ Honest status of the code on main (v0.1.45) against each mastery dimension. "Exi
                                                   └──────────────────────────────┘
 ```
 
-Seven document types, each its own JSON file:
+Seven document types, each its own JSON file (dimension 4 reuses `EvidenceRecord` with `"kind": "demonstration"`, so it adds no new file type):
 
 | Document | Dimension | One line |
 |---|---|---|
 | `LearningGraph` | 1 | The learner's thoughts, connections and bridges, with evidence anchors. |
 | `BuildLog` | 1 (and integrity) | How the graph was built, as a hash-chained event list. |
 | `ExaminationRecord` | 2 | What the protégé was asked, what it answered, the trace, and the measurements. |
-| `EvidenceRecord` | 3 | A recording (or written answer) anchored to thoughts, connections and probe results. |
+| `EvidenceRecord` | 3 and 4 | A recording (or written answer) anchored to thoughts, connections and probe results; for dimension 4, the learner's own performance with a counterpart. |
 | `ValueReport` | 1–3 (the consilience check) | Values the learner claimed, values their work shows, and where they align. |
 | `Bundle` | all | The sealed package handed to a reviewer. |
 | `Judgment` / `MasteryCredential` | all | The human reviewer's decision, optionally issued as an Open Badge. |
@@ -241,7 +254,7 @@ Rules:
 - `strength.value` is 0–1. Hyper-Learning's low / medium / high map to 0.3 / 0.6 / 0.9 (domain model guess 1). Other apps may use any value.
 - `state`: `hunch` (no evidence), `fluid` (evidence, not yet tested), `crystal` (evidence and held up under examination or spaced recall). The history of state changes lives in the build log.
 - `made.by` is `learner`, or `proposal-accepted` with the proposal's id. There is no value for "agent wrote it unasked" (R8).
-- A meaning graph MAY be `"shared": "full" | "redacted" | "omitted"`. Redacted keeps the structure, values and feelings but replaces the text with a hash, so consilience can still be checked (section 9).
+- A meaning graph MAY be `"shared": "full" | "redacted" | "omitted"`. Redacted keeps the structure, values and feelings but replaces the text with a hash, so consilience can still be checked (section 10).
 - One live connection per ordered pair, no self-loops (domain model I-5).
 
 ### The `BuildLog`
@@ -253,7 +266,7 @@ JSON Lines, one event per line, hash-chained exactly as `EventLog` does today, b
 {"seq":42,"at":"2026-12-18T15:02:40Z","type":"paste.recorded","object":"t3","detail":{"chars":38,"countIn30min":2},"prev":"…","hash":"…"}
 ```
 
-Event types are the domain model's list, renamed with dots (`thought.added`, `connection.changed`, `connection.crystallized`, `bridge.added`, `proposal.decided`, `exam.probe`, `take.recorded`, `paste.recorded`, `presence.verified`, …), each with an xAPI verb mapping (section 11). The chain head is signed when the log is exported. Coarse timing only (R6).
+Event types are the domain model's list, renamed with dots (`thought.added`, `connection.changed`, `connection.crystallized`, `bridge.added`, `proposal.decided`, `exam.probe`, `take.recorded`, `paste.recorded`, `presence.verified`, …), each with an xAPI verb mapping (section 12). The chain head is signed when the log is exported. Coarse timing only (R6).
 
 ---
 
@@ -407,7 +420,69 @@ Rules:
 
 ---
 
-## 9. Value checks: the `ValueReport`
+## 9. Dimension 4: the learner does it (demonstration with a counterpart)
+
+Kole, 2026-12-23: "After they have interpreted the bot performance, the learner then tries to interact with the buyer. The prompts would direct that learner to show how the interaction or sales motion should go. That is recorded, that is graded."
+
+The standard says **counterpart** for the other party, because other subjects need other roles: a buyer in sales, a patient in nursing, an angry VP in industrial psychology, a jury in law. A course names its counterpart in the scenario file.
+
+### 9.1 The sequence
+
+1. **Same situation as the exam.** The demonstration runs on the scenario (or probe set) the protégé was just examined on, so the learner has seen the protégé try it and has explained what went wrong (dimension 3).
+2. **The learner takes the protégé's place.** The counterpart opens; the learner responds live.
+3. **Prompts direct the motion.** Each prompt names the next move the learner must show ("handle the price objection", "find out what the buyer is afraid of", "show how your value proposition answers that"). Prompts come from the scenario file (authored, prompts only, I-7) and from the protégé's weak spots in the `ExaminationRecord` (the breaks and load-bearing connections), so the learner has to show exactly where the protégé failed.
+4. **Graphics the learner moves.** The learner's own graph (or a course template drawn from it) is on screen. While talking, the learner drags thoughts, lights up a connection, or presses Play to show the effect. Every manipulation is recorded on a timeline beside the video.
+5. **One surprise.** As in the Studio today, an unannounced prompt or gesture keeps it live and hard to script.
+6. **Recorded, signed, graded by a person.** The take is an `EvidenceRecord` with `"kind": "demonstration"`, sealed in the bundle, and the reviewer grades it as the fourth dimension of the `Judgment`.
+
+### 9.2 Who plays the counterpart
+
+The standard allows three, recorded in `counterpart.playedBy`:
+
+- **`agent`**: an AI agent plays the counterpart from the scenario's persona (role, goals, objections, what they care about). The persona is prompts only: it never holds the "right" sales motion, so it can't grade (R1, R3). Its every turn is logged with the persona it was drawn from.
+- **`person`**: a classmate or the instructor plays the counterpart live or in a recorded role-play.
+- **`scripted`**: fixed counterpart lines from the scenario file, for courses that want every learner to face the same moments.
+
+Which one Hyper-Learning uses first is Q-S14.
+
+### 9.3 What the record adds
+
+```json
+{
+  "type": "EvidenceRecord", "kind": "demonstration", "id": "urn:uuid:…",
+  "follows": { "examination": "urn:uuid:…", "interpretation": "urn:uuid:…" },
+  "scenario": { "id": "urn:uuid:…", "title": "The price objection", "sha256": "…" },
+  "counterpart": { "role": "buyer", "playedBy": "agent", "persona": "opl:persona/…", "turns": "turns.json" },
+  "prompts": [
+    { "t": 31.0, "id": "dp2", "cue": "Handle the price objection", "from": "scenario" },
+    { "t": 64.5, "id": "dp3", "cue": "Show where Zu-zu went wrong, and do it right", "from": "examination", "refers": ["c2"] }
+  ],
+  "canvas": { "file": "take-0012.canvas.json", "sha256": "…",
+              "events": ["moved t3", "highlighted c2", "played t1 raises"] },
+  "media": { "…": "as in 8.2" }, "transcript": { "…": "…" }, "pose": { "…": "…" },
+  "proof": { "…": "…" }
+}
+```
+
+The canvas track is a list of timed events (`moved`, `highlighted`, `played`, `added`), each naming a thought or connection, so a reviewer can scrub the video and see the graph move with it, and another app can replay it.
+
+### 9.4 Keeping 3 and 4 distinct
+
+| | Dimension 3: interpretive | Dimension 4: demonstrative |
+|---|---|---|
+| Faces | Backward: what the protégé did | Forward: how it should go |
+| Prompt | "Why did Zu-zu stall there?" | "Show the buyer how it should go" |
+| Audience | The reviewer | A counterpart (agent, person or script) |
+| Graph | Referred to | Manipulated live on screen |
+| Evidence | Explanation, critique, synthesis | The performance itself |
+
+### 9.5 Exemplars (the Second Flip inside the Third)
+
+With the learner's consent, a strong demonstration can be published as an **exemplar** other learners study before their own attempt. It is shared as a signed disc (the course-editions format) with the counterpart's lines and the canvas track, but never as a model answer the next learner is graded against: R1 still holds. Whether exemplars are part of the standard or a Hyper-Learning feature is Q-S16.
+
+---
+
+## 10. Value checks: the `ValueReport`
 
 The consilience check (Kole's +1) asks: **do the learner's values, arguments and stories belong to the same person?** The report carries three strands per value, exactly as the Office does now.
 
@@ -442,9 +517,9 @@ Rules:
 
 ---
 
-## 10. Packaging, sealing and credentials
+## 11. Packaging, sealing and credentials
 
-### 10.1 The `Bundle` (sealed submission)
+### 11.1 The `Bundle` (sealed submission)
 
 The `.hlsub` from the integrity draft becomes a profile of a general format, `.opl`:
 
@@ -453,12 +528,12 @@ The `.hlsub` from the integrity draft becomes a profile of a general format, `.o
 - for assessment, the whole ZIP is **encrypted to the reviewer's public key with HPKE (RFC 9180)**, so only the reviewer (and the learner, who keeps the unencrypted copy to read, R5) can open it. Q-I5 (HPKE vs age) is answered here as HPKE because it is an IETF standard with libraries on every platform and is what MLS and other standards use;
 - the learner can read but not edit a sealed bundle; any change breaks the proof (integrity I-12).
 
-### 10.2 `Judgment` and `MasteryCredential`
+### 11.2 `Judgment` and `MasteryCredential`
 
-- A `Judgment` is the reviewer's decision on the three dimensions, each with a short written rationale and pointers to the evidence they relied on. It is signed by the reviewer, not the app.
-- A reviewer or institution MAY then issue an **Open Badges 3.0 / Verifiable Credential 2.0** `MasteryCredential` whose `evidence` links to the bundle's manifest hash and lists the three dimensions. The credential states what a human judged; it never embeds the graph or the meaning graph.
+- A `Judgment` is the reviewer's decision on the four dimensions, each with a short written rationale and pointers to the evidence they relied on. It is signed by the reviewer, not the app.
+- A reviewer or institution MAY then issue an **Open Badges 3.0 / Verifiable Credential 2.0** `MasteryCredential` whose `evidence` links to the bundle's manifest hash and lists the four dimensions. The credential states what a human judged; it never embeds the graph or the meaning graph.
 
-### 10.3 Triangulation (why three dimensions)
+### 11.3 Triangulation (why four dimensions)
 
 No single dimension counts as mastery. The reviewer reads them together:
 
@@ -469,11 +544,13 @@ No single dimension counts as mastery. The reviewer reads them together:
 | Weak | Strong | That the success isn't luck: a thin graph that happens to answer the probes. Explanation exposes it either way. |
 | Weak | Weak | What the learner would teach next. A clear synthesis is the start of mastery, not the end. |
 
-The integrity measures (build log, positionality, presence, live recall, surprise gestures) are what make dimension 3 expensive to outsource to an agent: the explanation has to match a graph, a build history and a self that all belong to the same person.
+**Dimension 4 closes the loop.** Explaining what the protégé got wrong (3) is not the same as being able to do it right. The demonstration shows whether the learner can turn the repaired graph into action with a real counterpart. A learner strong on 3 but weak on 4 understands the failure but can't yet perform; strong on 4 but weak on 3 may perform from habit without knowing why.
+
+The integrity measures (build log, positionality, presence, live recall, surprise gestures) are what make dimensions 3 and 4 expensive to outsource to an agent: the explanation and the performance have to match a graph, a build history and a self that all belong to the same person.
 
 ---
 
-## 11. How it fits existing standards
+## 12. How it fits existing standards
 
 | Standard | How OPL uses it |
 |---|---|
@@ -493,24 +570,24 @@ The integrity measures (build log, positionality, presence, live recall, surpris
 
 ---
 
-## 12. Conformance levels
+## 13. Conformance levels
 
-A product claims a level for a role. Each level includes the ones below.
+A product claims a conformance level (C1 to C4, named so they aren't confused with the four mastery dimensions) for a role. Each level includes the ones below.
 
 | Level | Name | A producer must | An examiner/reviewer must |
 |---|---|---|---|
-| **L1** | Graph | Export and import `LearningGraph` and `BuildLog`; hash chain; R1, R8 | Read and display them; verify hashes |
-| **L2** | Protégé | Accept examination of its graphs | Run the reference protégé (P1, P2, P3, P5) with identical results on the published test graphs; emit `ExaminationRecord` with traces; flag ungrounded agent output |
-| **L3** | Interpretive | Produce `EvidenceRecord`s anchored to probes and graph points; `ValueReport` with `consilience-v1` | Show anchors and value reports; never present suggestions as findings |
-| **L4** | Sealed | Sign with a hardware-held P-256 key; seal `Bundle` with HPKE; passkey presence | Verify proofs and presence; record a signed `Judgment`; optionally issue a credential |
+| **C1** | Graph | Export and import `LearningGraph` and `BuildLog`; hash chain; R1, R8 | Read and display them; verify hashes |
+| **C2** | Protégé | Accept examination of its graphs | Run the reference protégé (P1, P2, P3, P5) with identical results on the published test graphs; emit `ExaminationRecord` with traces; flag ungrounded agent output |
+| **C3** | Interpretive and demonstrative | Produce `EvidenceRecord`s anchored to probes and graph points, including demonstrations with a counterpart and a canvas track; `ValueReport` with `consilience-v1` | Show anchors and value reports; never present suggestions as findings |
+| **C4** | Sealed | Sign with a hardware-held P-256 key; seal `Bundle` with HPKE; passkey presence | Verify proofs and presence; record a signed `Judgment`; optionally issue a credential |
 
-**Test suite.** The standard ships invented test graphs (a hospital night shift, a café, a community garden, like the AI self-test) with the reference outputs every L2 examiner must reproduce. These are software test vectors, not answer keys for learners: they check that two programs compute the same walk, not that a learner built the "right" graph.
+**Test suite.** The standard ships invented test graphs (a hospital night shift, a café, a community garden, like the AI self-test) with the reference outputs every C2 examiner must reproduce. These are software test vectors, not answer keys for learners: they check that two programs compute the same walk, not that a learner built the "right" graph.
 
-**Hyper-Learning today:** below L1 (no export). The roadmap in section 14 gets it to L2 with mostly existing code.
+**Hyper-Learning today:** below C1 (no export). The roadmap in section 15 gets it to C2 with mostly existing code.
 
 ---
 
-## 13. Privacy rules (normative summary)
+## 14. Privacy rules (normative summary)
 
 - No location in any file. Only `devicesAgreed: true/false`. Location stripped from media.
 - No face landmarks, face templates or face embeddings. Body joints only.
@@ -523,21 +600,22 @@ A product claims a level for a role. Each level includes the ones below.
 
 ---
 
-## 14. Path from today's app (proposal; no code until Kole says go)
+## 15. Path from today's app (proposal; no code until Kole says go)
 
 Each step is one PR when it's time, roughly in this order:
 
-1. **Export L1** (read-only): write `LearningGraph` + `BuildLog` from existing records. Needs: store quotes on cards, structure event `detail` as JSON, record proposal provenance.
+1. **Export C1** (read-only): write `LearningGraph` + `BuildLog` from existing records. Needs: store quotes on cards, structure event `detail` as JSON, record proposal provenance.
 2. **Examination records**: save what `NovaWalker`, `Simulator`, the page check and breaks already compute as `ExaminationRecord`s; add P3 (why) and P5 (load-bearing), which are small graph functions.
 3. **Interpretation prompts**: after each test, Zu-zu offers "explain / critique / synthesize" prompts; the Studio can record a take answering one, and its anchors are saved.
 4. **Value report export** from `Consilience` and `SaidShown`, with redaction.
 5. **One signing scheme**: move take signing to Data Integrity proofs with the P-256 key in the Secure Enclave (needs the HCS Studio LLC developer account, like the rest of integrity).
-6. **Bundle + reviewer key**, after PR 29's open questions are settled.
-7. **Publish the standard separately** (schemas, vocabularies, test graphs) in its own repo under the LLC, with an open licence (Q-S9).
+6. **Demonstrations**: scenarios with a counterpart, prompts drawn from the exam's weak spots, the graph on screen during the take with a canvas track (needs scenarios, v2).
+7. **Bundle + reviewer key**, after PR 29's open questions are settled.
+8. **Publish the standard separately** (schemas, vocabularies, test graphs) in its own repo under the LLC, with an open licence (Q-S9).
 
 ---
 
-## 15. Open questions for Kole
+## 16. Open questions for Kole
 
 - **Q-S1 Name.** "Open Protégé Learning (OPL)" is a placeholder. Would you rather name it after the Third Flip, or keep the app's name out of it so others adopt it more easily?
 - **Q-S2 Who owns it.** Start as an HCS Studio spec with an open licence, then offer it to a standards body (1EdTech or a W3C Community Group) once a second app implements it? Or aim for a group from the start?
@@ -550,4 +628,9 @@ Each step is one PR when it's time, roughly in this order:
 - **Q-S9 Where it lives.** A `standard/` folder in this repo for now, or a separate public repo from the start? Licence proposal: CC BY 4.0 for the text, Apache-2.0 for schemas and test graphs.
 - **Q-S10 Signatures.** OK to make P-256 (hardware-held) the default and drop Ed25519 from the integrity and course-edition drafts, so there's one scheme everywhere?
 - **Q-S11 Third-party examiners on your learners.** When another company's examiner agent probes a Hyper-Learning graph (P8), should the learner have to approve each examiner, or can a course approve examiners for everyone in it?
-- **Q-S12 Paper alignment.** Do the three dimensions here match your paper's definitions closely enough? In particular, dimension 1 is worded as "coherent and defensible, with textual evidence" rather than "accurate", to keep R1 (no answer key). Does that fit your argument?
+- **Q-S12 Paper alignment.** Do the three dimensions here match your paper's definitions closely enough? In particular, your 2026-12-23 wording keeps "accurately represents" in dimension 1. In the standard, "accurate" can only mean accurate to the cited text (page evidence), never to an expert map, or R1 breaks. Is that the meaning you intend?
+- **Q-S13 Name for level 4.** "Demonstrative Mastery" is a working name. Alternatives: Enactive, Performative, Applied. Which fits your paper?
+- **Q-S14 Who plays the buyer first?** An AI agent from a scenario persona (works alone, any time), a classmate or you in a role-play, or fixed scripted lines? Recommended: agent first, with scripted lines as the fallback, because it needs no scheduling.
+- **Q-S15 Counterpart word.** The standard says "counterpart" (buyer in sales, patient in nursing, VP in industrial psychology). OK, or do you prefer another general term?
+- **Q-S16 Exemplars.** Should a learner's best demonstration become a shareable exemplar (with consent), and is that part of the open standard or a Hyper-Learning feature?
+- **Q-S17 Graphics.** In your note, "graphics manipulated" means the learner's own graph on screen, or course templates (for example, a sales-motion diagram) the learner fills in and moves? Drafted to allow both.
