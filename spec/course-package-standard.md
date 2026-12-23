@@ -159,10 +159,10 @@ sections:
       - {id: intro,   type: watch,  media: m-intro}
       - {id: graph,   type: graph,  level: representational, asks: ["What makes a handover go wrong?"], connections: [raises, lowers]}
       - {id: board,   type: board,  level: representational, template: forces-rings}
-      - {id: zuzu,    type: face,   step: simulations, level: instructional, player: zu-zu, counterpart: charge-nurse, uses: [board, graph]}
-      - {id: explain, type: record, level: interpretive, seconds: 120,
+      - {id: zuzu,    type: face,   step: scripting, level: instructional, player: zu-zu, counterpart: charge-nurse, uses: [board, graph]}
+      - {id: explain, type: record, step: scripting, level: interpretive, seconds: 120,
          prompts: [{say: "Where did Zu-zu's handover break, and which piece caused it?"}, {say: "Move one piece and say why.", move: board}]}
-      - {id: perform, type: face,   step: simulations, level: demonstrative, player: learner, counterpart: charge-nurse, uses: [board], record: true}
+      - {id: perform, type: face,   step: scoping, level: demonstrative, player: learner, counterpart: charge-nurse, uses: [board], record: true}
       - {id: take,    type: author_take, show: after_commit, media: m-author-take, access: locked}
     submit: {full: [graph, board, zuzu, explain, perform]}
     rubric:
@@ -202,18 +202,20 @@ Kole's training system has six steps, and every part of a course belongs to one 
 | 6. Scaling | Sharing the product and process of immersion with others |
 
 - A package names its pathway in the manifest (`pathway: opl:pathway/six-s`). Sections and activities carry `step:` with one of `sense-making`, `scripting`, `scenarios`, `simulations`, `scoping`, `scaling`. A section's step is the default for its activities; an activity may override it.
-- The app uses the steps for navigation (the six-step path) and the Office can show progress per step. Steps and mastery levels are separate tags: a step says **where in the journey** a part sits, a level says **what kind of mastery** it shows. For example, a Simulations activity can be instructional (Zu-zu faces the counterpart) or demonstrative (the learner does).
+- The app uses the steps for navigation (the six-step path) and the Office can show progress per step. Steps and mastery levels are separate tags: a step says **where in the journey** a part sits, a level says **what kind of mastery** it shows. Kole's "studying" is Scripting: "Studying is watching and listening to Zu-Zu respond to the knowledge graph you built for them" (2026-12-23). The learner hears their own thinking played back, so any gap they hear is a gap in their graph.
 - The six steps are published as a SKOS vocabulary like the others (section 5.3 of the learner standard), so other apps can show them too.
 - Whether the six steps are **required** for every package, or the **default** that other authors may replace with their own pathway, is Q-P12. Drafted as the default: a package without `pathway` gets the six steps, and an author may name another published pathway.
 
-| Typical fit (a suggestion, not a rule) | Activity types |
-|---|---|
-| Sense-Making | `read`, `graph`, `board` (forces templates) |
-| Scripting | `watch`, `read` aloud, `record` analysing a snippet |
-| Scenarios | `face` with a counterpart and disruptions, `board` |
-| Simulations | `face` (Zu-zu, then the learner), role practice |
-| Scoping | `board` and `record` where the learner sets and builds their own solution |
-| Scaling | sharing an exemplar or disc, commenting on others' work |
+How the steps line up with the mastery levels (agreed by Kole, 2026-12-23):
+
+| Step | What the learner does | Mastery level | Typical activity types |
+|---|---|---|---|
+| 1. Sense-Making | Builds the graph: the problem space, supporting and restraining forces | Representational | `read`, `graph`, `board` (forces templates) |
+| 2. Scripting | Watches and listens to Zu-zu respond from that graph, analyses it, repairs the graph | Instructional and Interpretive | `face` with `player: zu-zu`, `record` (explain what Zu-zu did), `watch` |
+| 3. Scenarios | Solves a harder situation with new characters and disruptions | (all, on new ground) | `face` with new counterparts and disruptions, `board` |
+| 4. Simulations | Practises the roles themselves, ungraded | practice | `face` with `player: learner`, not submitted |
+| 5. Scoping | Owns the solution and runs the recorded, graded call | Demonstrative | `face` with `player: learner, record: true`, in `submit` |
+| 6. Scaling | Shares the product and process with others | (Second Flip) | exemplar or disc, comments on others' work |
 
 ## 7. Media to manipulate (templates)
 
