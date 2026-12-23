@@ -207,4 +207,10 @@ final class KokoroVoice {
         guard state == .ready else { return nil }
         return try? await manager.synthesize(text: text, voice: Self.voice)
     }
+
+    /// A line in another Kokoro voice (the buyer test). A voice other than Heart downloads the first time it's used.
+    /// Throws, so the test can show why a voice didn't work.
+    func wav(_ text: String, voice: String) async throws -> Data {
+        try await manager.synthesize(text: text, voice: voice)
+    }
 }

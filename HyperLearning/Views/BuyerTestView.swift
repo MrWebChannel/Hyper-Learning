@@ -1,0 +1,272 @@
+import SwiftUI
+import UIKit
+
+/// The buyer test: Zu-zu calls a made-up buyer from its board, then you call him, then a scored self-test.
+/// It shows what the buyer heard and how long each answer took, so we can judge the AI and the voices.
+struct BuyerTestView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var test = BuyerTest()
+    @State private var mode: BuyerTest.Mode = .zuzu
+    @State private var draft = ""
+    @State private var copied = false
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 14) {
+                Segmented(options: BuyerTest.Mode.allCases, selection: $mode, label: { $0.title }, color: Theme.coral)
+                settings
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 12) {
+                            switch mode {
+                            case .zuzu:
+                                buyerCard
+                                boardCard
+                                turnList
+                            case .you:
+                                buyerCard
+                                turnList
+                            case .check:
+                                checkList
+                            }
+                            Color.clear.frame(height: 1).id("end")
+                        }
+                    }
+                    .onChange(of: test.turns.count) { _, _ in
+                        withAnimation { proxy.scrollTo("end", anchor: .bottom) }
+                    }
+                }
+                controls
+            }
+            .padding(20)
+            .background(Theme.paper)
+            .navigationTitle("Buyer test · \(AppVersion.label)")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+                ToolbarItem(placement: .primaryAction) {
+                    Button(copied ? "Copied" : "Copy results") {
+                        UIPasteboard.general.string = test.report
+                        copied = true
+                    }
+                    .disabled(test.busy || (test.turns.isEmpty && test.checks.isEmpty))
+                }
+            }
+        }
+        .onChange(of: mode) { _, _ in
+            test.reset()
+            draft = ""
+        }
+        .onChange(of: test.busy) { _, _ in copied = false }
+        .onChange(of: VoiceInput.shared.isRecording) { _, on in
+            if on { test.hush() }
+        }
+        .onDisappear {
+            VoiceInput.shared.finish()
+            test.stop()
+        }
+    }
+
+    // MARK: Pieces
+
+    private var settings: some View {
+        HStack(spacing: 24) {
+            Toggle("Neural voices (\(KokoroVoice.shared.statusText))", isOn: $test.neural)
+            Toggle("AI words \(BuyerCall.name)'s answers", isOn: $test.reword)
+        }
+        .font(.system(size: 14))
+        .foregroundStyle(Theme.ink)
+        .disabled(test.busy)
+    }
+
+    private var buyerCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Image(systemName: test.speaking == .buyer ? "speaker.wave.2.fill" : "person.crop.circle.fill")
+                    .font(.system(size: 28))
+                    .foregroundStyle(Theme.teal)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(BuyerCall.name).font(Theme.serif(20)).foregroundStyle(Theme.ink)
+                    Text(BuyerCall.role).font(.system(size: 14)).foregroundStyle(Theme.muted)
+                }
+            }
+            ForEach(BuyerCall.clues, id: \.self) { clue in
+                Text("• " + clue).font(.system(size: 15)).foregroundStyle(Theme.ink)
+            }
+            ForEach(BuyerMood.Part.allCases, id: \.self) { part in
+                HStack {
+                    Text(part.rawValue)
+                        .font(.system(size: 14))
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: 130, alignment: .leading)
+                    ProgressView(value: test.call.mood.value(part)).tint(Theme.teal)
+                }
+            }
+            Text("These three multiply, so one near zero stalls him.")
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.muted)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
+    }
+
+    private var boardCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                SmallCaps("\(Agent.name)'s board", color: Theme.coral)
+                Spacer()
+                Button("Full board") { test.board = BuyerCall.goodBoard }.buttonStyle(ChipStyle(dark: false))
+                Button("Board with a gap") { test.board = BuyerCall.gapBoard }.buttonStyle(ChipStyle(dark: false))
+            }
+            Text("\(Agent.name) says only what is here, from top to bottom.")
+                .font(.system(size: 14))
+                .foregroundStyle(Theme.muted)
+            ForEach(test.board.indices, id: \.self) { i in
+                HStack(spacing: 8) {
+                    TextField("A thought \(Agent.name) can say", text: thought(i), axis: .vertical)
+                        .textFieldStyle(.roundedBorder)
+                    Button { if i > 0 { test.board.swapAt(i, i - 1) } } label: { Image(systemName: "arrow.up") }
+                        .disabled(i == 0)
+                        .accessibilityLabel("Move up")
+                    Button { if test.board.indices.contains(i) { test.board.remove(at: i) } } label: { Image(systemName: "trash") }
+                        .accessibilityLabel("Remove")
+                }
+            }
+            Button { test.board.append("") } label: { Label("Add a thought", systemImage: "plus") }
+                .disabled(test.board.count >= BuyerCall.maxTurns)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
+        .disabled(test.busy)
+    }
+
+    /// Safe while a row is being removed.
+    private func thought(_ i: Int) -> Binding<String> {
+        Binding(
+            get: { test.board.indices.contains(i) ? test.board[i] : "" },
+            set: { if test.board.indices.contains(i) { test.board[i] = $0 } }
+        )
+    }
+
+    private var turnList: some View {
+        ForEach(test.turns) { turn in
+            VStack(alignment: .leading, spacing: 6) {
+                SmallCaps(name(turn.who), color: color(turn.who))
+                Text(turn.text).font(.system(size: 18)).foregroundStyle(Theme.ink)
+                if !turn.note.isEmpty {
+                    Text(turn.note).font(.system(size: 13)).foregroundStyle(Theme.muted).textSelection(.enabled)
+                }
+                if turn.canJudge {
+                    HStack(spacing: 8) {
+                        Text("Did he hear you right?").font(.system(size: 14)).foregroundStyle(Theme.ink)
+                        Button("Yes") { test.judge(turn.id, right: true) }
+                            .buttonStyle(ChipStyle(selected: turn.heardRight == true, dark: false))
+                        Button("No") { test.judge(turn.id, right: false) }
+                            .buttonStyle(ChipStyle(selected: turn.heardRight == false, dark: false))
+                    }
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
+        }
+    }
+
+    private var checkList: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("This plays both voices, then tries \(BuyerTestCase.all.count) lines a learner might say. It takes about a minute. Then press Copy results and paste them into the chat.")
+                .font(.system(size: 16))
+                .foregroundStyle(Theme.ink)
+            ForEach(test.checks) { line in
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(line.title, systemImage: icon(line.ok))
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(line.ok == false ? Theme.coral : line.ok == true ? Theme.teal : Theme.ink)
+                    Text(line.detail).font(.system(size: 14)).foregroundStyle(Theme.ink).textSelection(.enabled)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 12).fill(Color.white))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var controls: some View {
+        switch mode {
+        case .zuzu:
+            Button(test.busy ? "Stop" : "\(Agent.name), make the call") {
+                if test.busy { test.stop() } else { test.startZuzu() }
+            }
+            .buttonStyle(BigButtonStyle(color: Theme.coral))
+        case .you:
+            if test.turns.isEmpty || test.call.ended {
+                Button(test.turns.isEmpty ? "Call \(BuyerCall.name)" : "Call again") {
+                    draft = ""
+                    test.startYou()
+                }
+                .buttonStyle(BigButtonStyle(color: Theme.teal))
+                .disabled(test.busy)
+            } else {
+                yourLine
+            }
+        case .check:
+            Button(test.busy ? "Stop" : "Run the self-test") {
+                if test.busy { test.stop() } else { test.startCheck() }
+            }
+            .buttonStyle(BigButtonStyle(color: Theme.violet))
+        }
+    }
+
+    private var yourLine: some View {
+        let listening = VoiceInput.shared.activeField != nil
+        let thinking = test.busy && test.speaking == nil
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(test.call.prompt).font(Theme.serif(20)).foregroundStyle(Theme.ink)
+            HStack(spacing: 10) {
+                MicButton(text: $draft)
+                    .allowsHitTesting(!thinking)
+                    .opacity(thinking ? 0.4 : 1)
+                TextField("Hold the mic and talk, or type. Fix any wrong words before you say it.", text: $draft, axis: .vertical)
+                    .textFieldStyle(.roundedBorder)
+                    .lineLimit(1...4)
+                Button("Say it") {
+                    test.send(draft)
+                    draft = ""
+                }
+                .buttonStyle(ChipStyle(selected: true, dark: false))
+                .keyboardShortcut(.return, modifiers: .command)
+                .disabled(test.busy || listening || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            if let problem = VoiceInput.shared.errorText {
+                Text(problem).font(.system(size: 14)).foregroundStyle(Theme.coral)
+            }
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
+    }
+
+    private func name(_ who: BuyerTest.Who) -> String {
+        switch who {
+        case .zuzu: return Agent.name
+        case .you: return "You"
+        case .buyer: return BuyerCall.name
+        case .app: return "Result"
+        }
+    }
+
+    private func color(_ who: BuyerTest.Who) -> Color {
+        switch who {
+        case .zuzu: return Theme.coral
+        case .you: return Theme.violet
+        case .buyer: return Theme.teal
+        case .app: return Theme.muted
+        }
+    }
+
+    private func icon(_ ok: Bool?) -> String {
+        guard let ok else { return "info.circle" }
+        return ok ? "checkmark.circle.fill" : "xmark.octagon.fill"
+    }
+}
