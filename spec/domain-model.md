@@ -10,6 +10,7 @@ v0.3 (2026-12-11, **PROPOSED, not decided**): section-specific lens questions wr
 
 **Platform decided 2026-12-14:** Mac only for now (run as Mac Catalyst), all AI on device, aimed at M3 and newer Macs for power, storage and responsiveness. A mobile (iPad/iPhone) version comes later and will be quite different. This supersedes "iPad only".
 Status: **design only. No code yet.** This file is the single source of truth, as in Avalon.
+Open standard (draft, 2026-12-18): [third-flip-standard.md](third-flip-standard.md) turns the graph, Zu-zu's examinations, Studio evidence and value checks into portable files other apps can read and write.
 Diagrams: Miro board, sections "Interaction Map" and "Domain Model" below the v4 FCM screens.
 
 Markers: **[MVP]** first build · **[v2]** / **[later]** modelled now, built later · **(guess)** my assumption, not yet confirmed · **Q-n** open question (list at the end).
