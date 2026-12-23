@@ -72,6 +72,26 @@ my-course.hlpkg
 
 Inside a PDF, the same files are attached with the same names.
 
+### 3.1 A tree the app reads branch by branch
+
+Kole, 2026-12-23: the YAML in a book is a tree that pulls what it needs. So the package is a tree, not one big file:
+
+```
+package.yaml                      root: manifest, objectives, the list of branches
+└── course.yaml                   trunk: sections, each pointing at its branch
+    ├── sections/intro.yaml       open branch
+    ├── sections/part-1.yaml      open branch
+    ├── locked/part-2.yaml.enc    locked branch (encrypted, section 9)
+    │   ├── counterparts/…        leaves the branch needs
+    │   └── templates/…
+    └── media.yaml                media leaves, fetched only when an activity opens them
+```
+
+- Each branch is referenced by path and SHA-256 (`{ref: sections/part-1.yaml, sha256: …}`), so the app loads only the branch the learner opens, and can check it wasn't changed.
+- A branch can sit inside the package, inside the PDF as an attachment, or at a URL (for drops added later).
+- A locked branch is one encrypted file. Until it's unlocked the app knows only its title, what it unlocks (`features:`) and how to unlock it, so the course map can show it greyed out with an offer.
+- Features a branch turns on (for example `counterpart`, `templates`, `author_take`) are listed on the branch, so unlocking a branch is also how a book unlocks app features. The features are ordinary open source app code; what's locked is the author's content that uses them, not the code (section 9).
+
 ---
 
 ## 4. The manifest (`package.yaml`)
@@ -296,13 +316,25 @@ The app is open source, so anyone can change it. **Any check written in the app'
 
 ```yaml
 access:
-  - part: locked/section-3.yaml.enc
+  - part: locked/part-2.yaml.enc
     cipher: AES-256-GCM
-    key_id: k-sec3
-    unlock: {server: https://keys.example.com/unlock, offer: "Full course"}
+    key_id: k-part2
+    unlock: {service: https://store.example.com/unlock, protocol: course-package-unlock/0.1, offer: full-course}
   - part: media:m-author-take
-    unlock: {server: https://keys.example.com/media, offer: "Full course"}
+    unlock: {service: https://store.example.com/unlock, protocol: course-package-unlock/0.1, offer: full-course}
 ```
+
+### 9.1a The unlock service is replaceable
+
+Checking a purchase is the author's business, not the format's. The package names an **unlock service** by URL and the small protocol it speaks; any store or commerce system can sit behind it (an author's own shop, a college bookstore, a coaching practice's billing, or HCS's own system). The app never needs to know which.
+
+The protocol is deliberately small (draft):
+
+1. **Ask.** The app sends: the package `id` and `version`, the `offer` and `key_id`s it wants, the learner's **device public key** (did:key), and a **proof of purchase** whose format the service defines (a receipt code, a licence key, a signed-in session, an LMS enrolment). The format doesn't look inside the proof.
+2. **Answer.** The service either refuses (with a reason and, optionally, where to buy), or returns the content keys **encrypted to that device key** (HPKE), plus optional signed media URLs and an expiry.
+3. **Revoke or renew.** Keys for future drops can be withheld; keys already delivered for past content can't be taken back (section 9.2).
+
+An author with no store at all can skip the service and hand out keys directly (for example a class code that decrypts a college package). The format only fixes the ask and the answer, so swapping commerce systems never means re-making the package.
 
 ### 9.2 The honest limits
 
@@ -389,3 +421,4 @@ A coach needs to push work, keep the client in one place, and see growth without
 - **Q-P10 Office highlight.** All three dashboards are always there. Should a package be allowed to highlight one, or should they always look equal?
 - **Q-P11 Public examples.** The worked examples here are invented (a hospital handover course) so none of your private course material is in the public repo. OK to keep it that way until a course is released?
 - **Q-P12 Six steps: required or default?** Every Hyper-Learning course uses your six steps. For other authors using the open format, should the six steps be required, or the default they may replace with their own pathway (drafted as the default)?
+- **Q-P13 Unlock service.** The draft leaves purchase checking to a replaceable unlock service with a small ask-and-answer protocol, so your own commerce system can sit behind it for HCS books while other authors use theirs. What does your system need to receive and send back, so the protocol fits it without changes?
