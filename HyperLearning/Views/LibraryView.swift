@@ -14,6 +14,7 @@ struct LibraryView: View {
     @State private var importing = false
     @State private var errorText: String?
     @State private var showSelfTest = false
+    @State private var showBuyerTest = false
     @State private var player = LibraryPlayer()
 
     private var selected: BookRecord? { books.first { $0.id == selectedId } ?? books.first }
@@ -36,6 +37,18 @@ struct LibraryView: View {
                         .background(Capsule().fill(Theme.violet))
                 }
                 .padding(.leading, 8)
+                Button {
+                    player.stop()
+                    showBuyerTest = true
+                } label: {
+                    Label("Buyer test", systemImage: "phone.fill")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(Capsule().fill(Theme.coral))
+                }
+                .padding(.leading, 8)
+                .sheet(isPresented: $showBuyerTest) { BuyerTestView() }
             }
             .sheet(isPresented: $showSelfTest) { SelfTestView() }
             .padding(.horizontal, 32)

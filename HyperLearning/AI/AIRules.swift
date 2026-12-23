@@ -94,7 +94,7 @@ extension AITasks {
     #if canImport(FoundationModels)
     /// One guided-generation call with greedy sampling (same input, same answer: cacheable and testable).
     /// Tries the permissive guardrails meant for the learner's own text first, then the default model once.
-    private func generate<T: Generable>(_ type: T.Type, instructions: String, prompt: String) async throws -> T {
+    func generate<T: Generable>(_ type: T.Type, instructions: String, prompt: String) async throws -> T {
         // OS 27 SDK: the samplingMode initializer replaces the deprecated GenerationOptions(sampling:).
         let options = GenerationOptions(samplingMode: .greedy)
         var lastError: Error?

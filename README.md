@@ -100,3 +100,13 @@ Pick it from the voice menu beside Zu-zu (it shows the voice's name). Everything
 - **Mac voices**: Premium and Enhanced English voices first. Download more in System Settings → Accessibility → Spoken Content → System Voice → Manage Voices.
 
 The first build after this change fetches the FluidAudio package, which takes a minute.
+
+## Buyer test
+
+In the Library, press **Buyer test**. It answers three questions before we build courses with a buyer: does the on-device AI hear the right point, how long does each answer take, and do two voices sound good enough? Marcus and his kitchens are made up.
+
+1. **Zu-zu calls**: Zu-zu says only what is on its board. Load "Board with a gap" to see the call break.
+2. **You call**: hold the mic (or type), fix any wrong words, then press Say it. Mark whether Marcus heard you right.
+3. **Self-test**: plays both voices and scores 20 lines. Press Copy results and paste them into the chat.
+
+Turn on **Neural voices** to hear Kokoro for both sides. Marcus's voice downloads the first time he speaks, so his first line is slow.

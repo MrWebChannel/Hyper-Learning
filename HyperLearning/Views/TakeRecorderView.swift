@@ -266,6 +266,16 @@ struct TakeRecorderView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
 
+            if director.phase == .ready {
+                Button { director.start(context: context) } label: {
+                    Label("Start the take", systemImage: "record.circle").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(CoralButton())
+                .keyboardShortcut(.return, modifiers: [])
+                .accessibilityHint("Starts the 2-minute recording")
+                Text("Press Return to start. Esc stops and saves.")
+                    .font(.system(size: 11)).foregroundStyle(Theme.muted)
+            }
             if director.phase == .recording {
                 Button { director.finish(reason: "finish") } label: {
                     Label("Stop and save", systemImage: "stop.fill").frame(maxWidth: .infinity)
