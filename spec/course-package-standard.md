@@ -94,6 +94,7 @@ licence:
 requires:
   learner-standard: ">=0.1"              # third-flip-standard.md
   features: [graph, protege, studio, counterpart, templates]
+pathway: opl:pathway/six-s               # the learning steps parts are tagged with (section 6.1)
 office:
   highlight: schwartz                    # optional; all three dashboards are always present
 integrity:                               # college defaults; see integrity.md
@@ -152,15 +153,16 @@ sections:
     title: Why handovers fail
     opens: {week: 1}                   # course: by week; coaching: opens_after_days
     serves: [obj-name-obstacle, obj-small-step]
+    step: sense-making                 # default step for activities below; each may override
     activities:
       - {id: read,    type: read,   source: s1, pages: "12-19"}
       - {id: intro,   type: watch,  media: m-intro}
       - {id: graph,   type: graph,  level: representational, asks: ["What makes a handover go wrong?"], connections: [raises, lowers]}
       - {id: board,   type: board,  level: representational, template: forces-rings}
-      - {id: zuzu,    type: face,   level: instructional, player: zu-zu, counterpart: charge-nurse, uses: [board, graph]}
+      - {id: zuzu,    type: face,   step: simulations, level: instructional, player: zu-zu, counterpart: charge-nurse, uses: [board, graph]}
       - {id: explain, type: record, level: interpretive, seconds: 120,
          prompts: [{say: "Where did Zu-zu's handover break, and which piece caused it?"}, {say: "Move one piece and say why.", move: board}]}
-      - {id: perform, type: face,   level: demonstrative, player: learner, counterpart: charge-nurse, uses: [board], record: true}
+      - {id: perform, type: face,   step: simulations, level: demonstrative, player: learner, counterpart: charge-nurse, uses: [board], record: true}
       - {id: take,    type: author_take, show: after_commit, media: m-author-take, access: locked}
     submit: {full: [graph, board, zuzu, explain, perform]}
     rubric:
@@ -185,6 +187,33 @@ Activity types:
 Unknown types MUST be skipped with a note, so a package written for a newer app still opens in an older one.
 
 ---
+
+### 6.1 Learning steps (Kole's six steps)
+
+Kole's training system has six steps, and every part of a course belongs to one of them (Kole, 2026-12-23):
+
+| Step | Kole's definition |
+|---|---|
+| 1. Sense-Making | Helping define the problem space, supporting and restraining forces |
+| 2. Scripting | Reviewing interaction snippets, watching or reading aloud and analyzing |
+| 3. Scenarios | Solving challenging situations, characters, and disruptions |
+| 4. Simulations | Practicing roles and responsibilities to imagine reactions & solutions |
+| 5. Scoping | Owning the parameters and production of a solution |
+| 6. Scaling | Sharing the product and process of immersion with others |
+
+- A package names its pathway in the manifest (`pathway: opl:pathway/six-s`). Sections and activities carry `step:` with one of `sense-making`, `scripting`, `scenarios`, `simulations`, `scoping`, `scaling`. A section's step is the default for its activities; an activity may override it.
+- The app uses the steps for navigation (the six-step path) and the Office can show progress per step. Steps and mastery levels are separate tags: a step says **where in the journey** a part sits, a level says **what kind of mastery** it shows. For example, a Simulations activity can be instructional (Zu-zu faces the counterpart) or demonstrative (the learner does).
+- The six steps are published as a SKOS vocabulary like the others (section 5.3 of the learner standard), so other apps can show them too.
+- Whether the six steps are **required** for every package, or the **default** that other authors may replace with their own pathway, is Q-P12. Drafted as the default: a package without `pathway` gets the six steps, and an author may name another published pathway.
+
+| Typical fit (a suggestion, not a rule) | Activity types |
+|---|---|
+| Sense-Making | `read`, `graph`, `board` (forces templates) |
+| Scripting | `watch`, `read` aloud, `record` analysing a snippet |
+| Scenarios | `face` with a counterpart and disruptions, `board` |
+| Simulations | `face` (Zu-zu, then the learner), role practice |
+| Scoping | `board` and `record` where the learner sets and builds their own solution |
+| Scaling | sharing an exemplar or disc, commenting on others' work |
 
 ## 7. Media to manipulate (templates)
 
@@ -357,3 +386,4 @@ A coach needs to push work, keep the client in one place, and see growth without
 - **Q-P9 LMS.** Which LMS do your colleges use (Canvas, Moodle, Blackboard, D2L)? That decides whether LTI alone is enough or a Common Cartridge or cmi5 export is worth doing early.
 - **Q-P10 Office highlight.** All three dashboards are always there. Should a package be allowed to highlight one, or should they always look equal?
 - **Q-P11 Public examples.** The worked examples here are invented (a hospital handover course) so none of your private course material is in the public repo. OK to keep it that way until a course is released?
+- **Q-P12 Six steps: required or default?** Every Hyper-Learning course uses your six steps. For other authors using the open format, should the six steps be required, or the default they may replace with their own pathway (drafted as the default)?
