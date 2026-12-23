@@ -46,6 +46,18 @@ final class VoiceInput {
         }
     }
 
+    /// Nothing is recording, starting, or still finishing its last words.
+    var isIdle: Bool { !isRecording && !starting && activeField == nil }
+
+    /// Stops at once and drops anything still on its way (hands-free turns, whose words are already in).
+    func cancel() {
+        if starting { releasedEarly = true }
+        guard activeField != nil else { return }
+        let old = task
+        cleanUp()
+        old?.cancel()
+    }
+
     /// Finger lifted: stop the microphone and let the last words come through.
     func finish() {
         if starting { releasedEarly = true }
@@ -78,12 +90,19 @@ final class VoiceInput {
         isRecording = true
         activeField = field
         let prefix = base.trimmingCharacters(in: .whitespaces).isEmpty ? "" : base.trimmingCharacters(in: .whitespaces) + " "
+        var spoken = SpokenText()
         task = recognizer.recognitionTask(with: req) { [weak self] result, error in
             let text = result?.bestTranscription.formattedString
+            let closes = result?.speechRecognitionMetadata != nil
             let done = error != nil || (result?.isFinal ?? false)
             DispatchQueue.main.async {
-                if let text, !text.isEmpty { update(prefix + text) }
-                if done { self?.cleanUp() }
+                // Words from a recording that was already stopped or replaced must not reach the new one.
+                guard let self, self.request === req else { return }
+                if let text, !text.isEmpty {
+                    spoken.hear(text, closes: closes)
+                    update(prefix + spoken.text)
+                }
+                if done { self.cleanUp() }
             }
         }
     }

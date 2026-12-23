@@ -16,6 +16,7 @@ struct BuyerTestView: View {
                 Segmented(options: BuyerTest.Mode.allCases, selection: $mode, label: { $0.title }, color: Theme.coral)
                 waves
                 settings
+                if mode == .you { turnSettings }
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 12) {
@@ -58,6 +59,15 @@ struct BuyerTestView: View {
             draft = ""
         }
         .onChange(of: test.busy) { _, _ in copied = false }
+        .onChange(of: test.handsFree) { _, on in
+            guard mode == .you else { return }
+            if on {
+                draft = ""
+                test.yourTurn()
+            } else {
+                fixWords()
+            }
+        }
         .onChange(of: VoiceInput.shared.isRecording) { _, on in
             if on { test.hush() }
         }
@@ -124,6 +134,25 @@ struct BuyerTestView: View {
         .font(.system(size: 14))
         .foregroundStyle(Theme.ink)
         .disabled(test.busy)
+    }
+
+    /// How your turns work: by themselves, or with the button held down.
+    private var turnSettings: some View {
+        @Bindable var taker = test.taker
+        return HStack(spacing: 18) {
+            Toggle("Hands-free", isOn: $test.handsFree)
+            Picker("Send my line after", selection: $taker.wait) {
+                Text("1.5 s of quiet").tag(1.5)
+                Text("2.5 s of quiet").tag(2.5)
+                Text("4 s of quiet").tag(4.0)
+            }
+            .disabled(!test.handsFree)
+            Spacer()
+        }
+        .pickerStyle(.menu)
+        .tint(Theme.teal)
+        .font(.system(size: 14))
+        .foregroundStyle(Theme.ink)
     }
 
     private var buyerCard: some View {
@@ -256,6 +285,8 @@ struct BuyerTestView: View {
                 }
                 .buttonStyle(BigButtonStyle(color: Theme.teal))
                 .disabled(test.busy)
+            } else if test.taker.on {
+                handsFreeLine
             } else {
                 yourLine
             }
@@ -265,6 +296,43 @@ struct BuyerTestView: View {
             }
             .buttonStyle(BigButtonStyle(color: Theme.violet))
         }
+    }
+
+    /// Hands-free: talk, and a quiet moment sends it.
+    private var handsFreeLine: some View {
+        let taker = test.taker
+        let ready = !taker.heard.isEmpty
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(test.call.prompt).font(Theme.serif(20)).foregroundStyle(Theme.ink)
+            Text(ready ? taker.heard : "Your turn. Just talk.")
+                .font(.system(size: 18))
+                .foregroundStyle(ready ? Theme.ink : Theme.muted)
+            ProgressView(value: taker.left ?? 1).tint(Self.green)
+                .accessibilityHidden(true)
+            Text(taker.holding ? "Take your time. Speak again or press Done."
+                               : "When the bar runs out, your line is sent. Talking fills it again.")
+                .font(.system(size: 13)).foregroundStyle(Theme.muted)
+            HStack(spacing: 10) {
+                Button("Let me think") { taker.think() }
+                    .buttonStyle(ChipStyle(selected: taker.holding, dark: false))
+                Button("Fix the words") { fixWords() }
+                    .buttonStyle(ChipStyle(dark: false))
+                Spacer()
+                Button("Done") { taker.done() }
+                    .buttonStyle(ChipStyle(selected: true, dark: false))
+                    .keyboardShortcut(.return, modifiers: [])
+                    .disabled(!ready)
+            }
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
+    }
+
+    /// Closes the microphone and puts what was heard in the box, to correct and send by hand.
+    private func fixWords() {
+        guard test.taker.on else { return }
+        draft = test.taker.heard
+        test.taker.stop()
     }
 
     private var yourLine: some View {

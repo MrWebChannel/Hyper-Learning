@@ -75,7 +75,7 @@ final class CallVoices {
 
     /// Says one line and returns when it's finished or stopped.
     @discardableResult
-    func say(_ text: String, as speaker: Speaker) async -> Spoken {
+    func say(_ text: String, as speaker: Speaker, tone: BuyerTone = .plain) async -> Spoken {
         stop()
         let mine = generation
         let line = text.replacingOccurrences(of: Agent.name, with: Agent.name.replacingOccurrences(of: "-", with: ""))
@@ -91,7 +91,7 @@ final class CallVoices {
                     let wav = try await KokoroVoice.shared.wav(line, voice: id)
                     guard generation == mine else { return Self.stopped }
                     let wait = Date().timeIntervalSince(start)
-                    if await play(wav, clip: SoundClip(wav: wav), as: speaker, voice: "Neural · \(choice)", mine) {
+                    if await play(wav, clip: SoundClip(wav: wav), as: speaker, tone: tone, voice: "Neural · \(choice)", mine) {
                         return Spoken(wait: wait, voice: "Neural · \(choice)", problem: nil)
                     }
                     problem = "the neural sound didn't play"
@@ -109,7 +109,7 @@ final class CallVoices {
         if let made = await makeMacLine(line, voice: mac, mine) {
             guard generation == mine else { return Self.stopped }
             let wait = Date().timeIntervalSince(start)
-            if await play(made.wav, clip: made, as: speaker, voice: name, mine) {
+            if await play(made.wav, clip: made, as: speaker, tone: tone, voice: name, mine) {
                 return Spoken(wait: wait, voice: name, problem: problem)
             }
         }
@@ -131,8 +131,17 @@ final class CallVoices {
     private static let stopped = Spoken(wait: 0, voice: "", problem: "stopped")
 
     /// Plays one made line to its end. False if it couldn't start.
-    private func play(_ wav: Data, clip made: SoundClip?, as speaker: Speaker, voice: String, _ mine: Int) async -> Bool {
-        guard let p = try? AVAudioPlayer(data: wav), p.play() else { return false }
+    private func play(_ wav: Data, clip made: SoundClip?, as speaker: Speaker, tone: BuyerTone, voice: String, _ mine: Int) async -> Bool {
+        guard let p = try? AVAudioPlayer(data: wav) else { return false }
+        // Changing the rate keeps the pitch, so he sounds slower or quicker, not deeper or higher.
+        p.enableRate = true
+        p.rate = tone.rate
+        p.volume = tone.volume
+        if tone.pause > 0 {
+            await pause(tone.pause)
+            guard generation == mine else { return true }
+        }
+        guard p.play() else { return false }
         player = p
         clip = made
         used[speaker] = voice

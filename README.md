@@ -110,3 +110,5 @@ In the Library, press **Buyer test**. It answers three questions before we build
 3. **Self-test**: plays both voices and scores 20 lines. Press Copy results and paste them into the chat.
 
 The green wave is the caller and the blue wave is Marcus; each draws the sound you are hearing. **Neural voices** (Kokoro) are on by default, and the first call waits while they download. The name beside each wave is the voice that was really used, so you can tell when a Mac voice stepped in.
+
+When you call, **Hands-free** opens the microphone on your turn and sends your line after a quiet moment (2.5 seconds, or your choice). It waits twice as long when you stop on a word like "and" or "because". **Let me think** stops the clock, **Done** (Return) sends at once, and **Fix the words** lets you correct a mishearing. Turn Hands-free off to hold the mic and talk as before.

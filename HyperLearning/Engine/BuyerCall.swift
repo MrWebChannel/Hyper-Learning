@@ -62,10 +62,48 @@ struct BuyerMatch: Equatable {
     var by: String
 }
 
+/// How a line is said. The voice engine has no emotion setting, so feeling comes from the words and from how they're
+/// paced: how fast, how loud, and how long he hesitates first.
+enum BuyerTone {
+    case plain, weary, guarded, hopeful, brisk
+
+    var rate: Float {
+        switch self {
+        case .plain: return 1
+        case .weary: return 0.9
+        case .guarded: return 0.95
+        case .hopeful: return 1.05
+        case .brisk: return 1.12
+        }
+    }
+    var volume: Float { self == .weary ? 0.85 : 1 }
+    /// Seconds of hesitation before the first word.
+    var pause: Double {
+        switch self {
+        case .weary: return 0.35
+        case .guarded: return 0.2
+        default: return 0
+        }
+    }
+}
+
+extension BuyerPoint {
+    var tone: BuyerTone {
+        switch kind {
+        case .problem: return .weary
+        case .worry: return .guarded
+        case .step: return could < 0 ? .guarded : .hopeful
+        case .gain: return .hopeful
+        case .pressure: return .brisk
+        }
+    }
+}
+
 struct BuyerReply: Equatable {
     enum Kind { case answers, asksAgain, notYet, repeats, agrees, leaves }
     let kind: Kind
     let line: String
+    var tone: BuyerTone = .plain
     /// Only plain answers may be reworded by the AI; the rest are said as written.
     var canReword: Bool { kind == .answers }
 }
@@ -86,47 +124,47 @@ struct BuyerCall {
     static let points: [BuyerPoint] = [
         BuyerPoint(id: "copying", kind: .problem, about: "orders are copied by hand or kept on whiteboards, and some get lost",
                    hints: ["whiteboard", "by hand", "copy", "copied", "lost order", "go missing", "goes missing"],
-                   line: "Yes, we copy every order off a whiteboard, and some of them get lost.",
+                   line: "Yes. We copy every order off a whiteboard, and some of them just get lost.",
                    could: 0, would: 0, matters: 0.25),
         BuyerPoint(id: "refunds", kind: .problem, about: "mistakes cost the company money in refunds or lost customers",
                    hints: ["refund", "money back", "lose customers", "losing customers", "costing you"],
-                   line: "Every lost order is a refund, and it adds up by the end of the month.",
+                   line: "Don't remind me. Every lost order is a refund, and it really adds up.",
                    could: 0, would: 0, matters: 0.25),
         BuyerPoint(id: "late", kind: .problem, about: "Marcus himself stays late, is tired, or fixes the mess at night",
                    hints: ["stay late", "stays late", "staying late", "late at night", "at night", "tired", "evening"],
-                   line: "I'm the one who stays late to sort out the next day's orders.",
+                   line: "And guess who stays late to sort it out? Me. Almost every night.",
                    could: 0, would: 0, matters: 0.35),
         BuyerPoint(id: "burned", kind: .worry, about: "software or a change let them down before, or it is fine to stop if it fails",
                    hints: ["last system", "last software", "before", "let you down", "didn't work", "stop any", "cancel"],
-                   line: "The last system failed in its first month, so I'm careful now.",
+                   line: "Look, the last system failed in its first month. So yes, I'm careful now.",
                    could: 0, would: 0.35, matters: 0),
         BuyerPoint(id: "time", kind: .worry, about: "the staff are busy, or have no time to learn or be trained",
                    hints: ["busy", "no time", "training", "learn it", "minutes to learn"],
-                   line: "My cooks have no time for training in the busy season.",
+                   line: "My cooks? In the busy season? They have no time for training.",
                    could: 0.2, would: 0, matters: 0),
         BuyerPoint(id: "trial", kind: .step, about: "a small, short or low-risk first step, such as a trial in one kitchen",
                    hints: ["one kitchen", "two weeks", "trial", "pilot", "try it", "small test", "start small"],
-                   line: "One kitchen for a short trial is something I could manage.",
+                   line: "One kitchen, for a short trial. Okay, I could manage that.",
                    could: 0.5, would: 0, matters: 0),
         BuyerPoint(id: "switch", kind: .step, about: "a big change all at once, in every kitchen or the whole company",
                    hints: ["all four", "every kitchen", "all your kitchens", "whole company", "all at once", "replace everything"],
-                   line: "Changing every kitchen at once is too big a risk for us.",
+                   line: "Every kitchen at once? No. That's too big a risk for us.",
                    could: -0.3, would: 0, matters: 0),
         BuyerPoint(id: "fewer", kind: .gain, about: "the result for the business: orders stop getting lost, fewer mistakes, time saved",
                    hints: ["fewer", "stop getting lost", "stop going missing", "no more lost", "save time", "saves time", "hours back"],
-                   line: "If orders really stopped getting lost, that would help.",
+                   line: "If orders really stopped getting lost? Honestly, that would help a lot.",
                    could: 0, would: 0.35, matters: 0),
         BuyerPoint(id: "relief", kind: .gain, about: "how Marcus would feel or live after: calm, home on time, evenings with family",
                    hints: ["home", "dinner", "family", "relax", "calm", "evenings back", "sleep"],
-                   line: "Being home for dinner would be a real change for me.",
+                   line: "Home for dinner, for once! That would be a real change for me.",
                    could: 0, would: 0.1, matters: 0.2),
         BuyerPoint(id: "price", kind: .worry, about: "the price, the cost of buying it, a discount or a contract",
                    hints: ["price", "discount", "per month", "contract", "dollars", "cheap", "how much"],
-                   line: "Price matters, but first I need to know it would work here.",
+                   line: "Sure, price matters. But first, show me it would work here.",
                    could: 0, would: 0, matters: 0),
         BuyerPoint(id: "pressure", kind: .pressure, about: "pushing him to decide, sign or buy right now",
                    hints: ["sign today", "decide today", "right now", "only today", "last chance", "you should buy", "you need to buy"],
-                   line: "I don't decide anything on the first call.",
+                   line: "Whoa. I don't decide anything on the first call.",
                    could: -0.2, would: -0.2, matters: 0)
     ]
 
@@ -153,12 +191,12 @@ struct BuyerCall {
             if let p = Self.point("pressure") { mood.move(p) }
             if pushes >= 2 {
                 ended = true
-                return BuyerReply(kind: .leaves, line: "I think we're done here. Goodbye.")
+                return BuyerReply(kind: .leaves, line: "I think we're done here. Goodbye.", tone: .brisk)
             }
-            return finish(BuyerReply(kind: .answers, line: Self.point("pressure")?.line ?? "Not today."))
+            return finish(BuyerReply(kind: .answers, line: Self.point("pressure")?.line ?? "Not today.", tone: .brisk))
         }
         guard match.sure, !heard.isEmpty else {
-            return finish(BuyerReply(kind: .asksAgain, line: "What do you mean by that?"))
+            return finish(BuyerReply(kind: .asksAgain, line: "Hmm. What do you mean by that?", tone: .guarded))
         }
 
         // The buyer's list runs problems, worries, steps, gains, so a whole pitch in one breath
@@ -177,17 +215,17 @@ struct BuyerCall {
         if mood.ready >= Self.agreeAt, touched.contains("trial") {
             ended = true
             agreed = true
-            return BuyerReply(kind: .agrees, line: "Alright. One kitchen, two weeks. Send me the details.")
+            return BuyerReply(kind: .agrees, line: "Alright, let's do it! One kitchen, two weeks. Send me the details.", tone: .hopeful)
         }
-        if let answer { return finish(BuyerReply(kind: .answers, line: answer.line)) }
-        if tooSoon { return finish(BuyerReply(kind: .notYet, line: "What would that fix? You haven't said what's wrong.")) }
-        return finish(BuyerReply(kind: .repeats, line: "You've said that. What else?"))
+        if let answer { return finish(BuyerReply(kind: .answers, line: answer.line, tone: answer.tone)) }
+        if tooSoon { return finish(BuyerReply(kind: .notYet, line: "What would that fix? You haven't said what's wrong.", tone: .guarded)) }
+        return finish(BuyerReply(kind: .repeats, line: "You've said that. What else?", tone: .brisk))
     }
 
     private mutating func finish(_ reply: BuyerReply) -> BuyerReply {
         guard turns >= Self.maxTurns else { return reply }
         ended = true
-        return BuyerReply(kind: .leaves, line: "I have to get back to the kitchen. Let's leave it there.")
+        return BuyerReply(kind: .leaves, line: "I have to get back to the kitchen. Let's leave it there.", tone: .brisk)
     }
 
     /// The next prompt for a person making the call. It names the move, never the words.
