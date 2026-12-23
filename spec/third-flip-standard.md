@@ -3,6 +3,8 @@
 Status: **draft for discussion, no code.** Written 2026-12-18 from Kole's notes on the Third Flip and the three dimensions of mastery. **Updated 2026-12-23: a fourth dimension** (the learner works the real interaction with a counterpart, such as a buyer, guided by prompts; recorded and graded). See section 9.
 Working name for the standard: **Open Protégé Learning (OPL)**. The name is a placeholder (Q-S1).
 
+Companion: [course-package-standard.md](course-package-standard.md) covers what a course author sends in (reading, media, prompts, objectives, templates, counterparts, locked parts); this file covers what the learner produces.
+
 Related spec: [domain-model.md](domain-model.md) (types and invariants), [two-graphs.md](two-graphs.md) (comprehension and meaning graphs), [studio-recording.md](studio-recording.md) (takes), and `integrity.md` (sealed submission, positionality, presence; open as PR 29, not yet on main).
 
 Words: a **thought** is a node and a **connection** is an arrow between two thoughts (Kole's vocabulary). The **protégé** is any teachable agent; in Hyper-Learning it is Zu-zu. The **learner** is the human. The **reviewer** is the instructor or examiner who judges.
