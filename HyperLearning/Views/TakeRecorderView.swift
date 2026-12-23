@@ -4,8 +4,8 @@ import AVFoundation
 import Combine
 import UIKit
 
-/// Stand & Deliver: record one 2-minute vertical take with the Mac's camera, a webcam, or an iPhone (Continuity Camera).
-/// The banner is burned into the video's lower third; a touch expands it (and the expand is logged).
+/// Stand & Deliver: record one 2-minute take in standard 16:9 with the Mac's camera, a webcam, or an iPhone (Continuity Camera).
+/// The banner is burned into the bottom of the video; a touch expands it (and the expand is logged).
 /// Cues move on a hand swipe, the Next button, or the space bar. Silence never moves anything.
 struct TakeRecorderView: View {
     let story: StoryRecord
@@ -92,8 +92,9 @@ struct TakeRecorderView: View {
     // MARK: The stage
 
     private var stage: some View {
-        HStack(alignment: .top, spacing: 24) {
-            leftPanel.frame(width: 300)
+        HStack(alignment: .top, spacing: 20) {
+            // The wide picture gets the setup column's room once you're recording, so the cues are easy to read.
+            if director.phase == .ready { leftPanel.frame(width: 260) }
             GeometryReader { g in
                 let size = Self.fit(g.size)
                 ZStack(alignment: .topLeading) {
@@ -108,9 +109,9 @@ struct TakeRecorderView: View {
                 .overlay(RoundedRectangle(cornerRadius: 22).stroke(Theme.ink, lineWidth: 5))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            rightPanel.frame(width: 260)
+            ScrollView { rightPanel }.frame(width: 250)
         }
-        .padding(28)
+        .padding(20)
     }
 
     private var storyIsEmpty: Bool {
@@ -168,21 +169,6 @@ struct TakeRecorderView: View {
                     Text("Two minutes, no retakes. Your next take of this story is told from a new perspective.")
                         .font(.system(size: 13)).foregroundStyle(Theme.muted)
                     Button("Close") { close() }.buttonStyle(ChipStyle(selected: false, dark: false))
-                case .recording:
-                    Button { director.advance(by: "tap/space") } label: { Label("Next cue", systemImage: "forward.fill") }
-                        .buttonStyle(CoralButton())
-                        .keyboardShortcut(.space, modifiers: [])
-                        .accessibilityHint("Moves the banner to the next cue")
-                    Text("Swipe a hand sideways to move on. The Next cue button and the space bar do the same.")
-                        .font(.system(size: 13)).foregroundStyle(Theme.muted)
-                    if director.lastCueReached {
-                        Text("That was the last cue. Keep going until the time is up, or finish now.")
-                            .font(.system(size: 13)).foregroundStyle(Theme.coral)
-                    }
-                    Button("Finish now") { director.finish(reason: "finish") }
-                        .buttonStyle(ChipStyle(selected: false, dark: false))
-                case .saving:
-                    HStack(spacing: 8) { ProgressView(); Text("Saving and signing your take\u{2026}").font(.system(size: 14)) }
                 default:
                     EmptyView()
                 }
@@ -224,7 +210,7 @@ struct TakeRecorderView: View {
                     .font(.system(size: 14)).tint(Theme.teal)
                     .onChange(of: centerStage) { _, on in cam.setCenterStage(on) }
             }
-            Text("The take is vertical, so sit back or stand until your hands are in the frame. Gestures need both hands visible.")
+            Text("The take is a standard wide picture. Gestures need both hands visible.")
                 .font(.system(size: 12)).foregroundStyle(Theme.muted)
         }
         .padding(14)
@@ -283,6 +269,20 @@ struct TakeRecorderView: View {
                 .buttonStyle(CoralButton())
                 .keyboardShortcut(.escape, modifiers: [])
                 .accessibilityHint("Ends the take now and keeps it")
+
+                Button { director.advance(by: "tap/space") } label: {
+                    Label("Next cue", systemImage: "forward.fill").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(CoralButton())
+                .keyboardShortcut(.space, modifiers: [])
+                .accessibilityHint("Moves the banner to the next cue")
+                Text(director.lastCueReached ? "That was the last cue. Keep going until the time is up, or stop now."
+                                             : "Swipe a hand sideways to move on. The button and the space bar do the same.")
+                    .font(.system(size: 13)).foregroundStyle(director.lastCueReached ? Theme.coral : Theme.muted)
+                progressChips
+            }
+            if director.phase == .saving {
+                HStack(spacing: 8) { ProgressView(); Text("Saving and signing your take\u{2026}").font(.system(size: 14)) }
             }
 
             VStack(alignment: .leading, spacing: 10) {
@@ -305,7 +305,7 @@ struct TakeRecorderView: View {
 
             if director.phase == .ready {
                 gestureTest
-                Text("Gestures need your hands inside the picture: sit back until the preview shows you from the waist up.")
+                Text("Gestures need your hands inside the picture: sit back until the preview shows your head and elbows.")
                     .font(.system(size: 12)).foregroundStyle(Theme.muted)
             }
 
@@ -345,7 +345,7 @@ struct TakeRecorderView: View {
     static func clock(_ seconds: Int) -> String { String(format: "%d:%02d", seconds / 60, seconds % 60) }
 }
 
-// MARK: - The burned-in overlay (drawn at 720 x 1280)
+// MARK: - The burned-in overlay (drawn at 1280 x 720)
 
 struct BurnInOverlay: View {
     let state: BurnInState
@@ -391,7 +391,7 @@ struct BurnInOverlay: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 28)
-            .padding(.bottom, 60)
+            .padding(.bottom, 28)
         }
         .frame(width: CGFloat(TakeCamera.outWidth), height: CGFloat(TakeCamera.outHeight))
     }
@@ -403,7 +403,7 @@ struct BurnInOverlay: View {
                 Spacer()
                 Text(state.expanded ? "touch to close" : "touch to expand").font(.system(size: 16)).foregroundStyle(.white.opacity(0.75))
             }
-            Text(state.cue).font(.system(size: 40, weight: .semibold, design: .serif)).foregroundStyle(.white)
+            Text(state.cue).font(.system(size: 42, weight: .semibold, design: .serif)).foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
             if state.expanded {
                 Text(state.full).font(.system(size: 22)).foregroundStyle(.white.opacity(0.92))

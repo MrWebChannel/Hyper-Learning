@@ -14,6 +14,7 @@ struct BuyerTestView: View {
         NavigationStack {
             VStack(spacing: 14) {
                 Segmented(options: BuyerTest.Mode.allCases, selection: $mode, label: { $0.title }, color: Theme.coral)
+                waves
                 settings
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -68,11 +69,58 @@ struct BuyerTestView: View {
 
     // MARK: Pieces
 
-    private var settings: some View {
-        HStack(spacing: 24) {
-            Toggle("Neural voices (\(KokoroVoice.shared.statusText))", isOn: $test.neural)
-            Toggle("AI words \(BuyerCall.name)'s answers", isOn: $test.reword)
+    private static let green = Color(hex: 0x3DDC84)
+    private static let blue = Color(hex: 0x4C9BFF)
+
+    /// The caller's wave is green and the buyer's is blue. Each one draws the sound you are hearing.
+    private var waves: some View {
+        let listening = VoiceInput.shared.isRecording
+        return HStack(spacing: 14) {
+            wave(name: mode == .you ? "You" : Agent.name,
+                 detail: mode == .you ? (listening ? "Listening" : "Your microphone") : voiceLine(.zuzu),
+                 color: Self.green,
+                 active: mode == .you ? listening : test.voices.sounding == .zuzu,
+                 samples: mode == .you ? { MicWave.shared.window() } : { test.voices.wave() })
+            wave(name: BuyerCall.name, detail: voiceLine(.buyer), color: Self.blue,
+                 active: test.voices.sounding == .buyer, samples: { test.voices.wave() })
         }
+    }
+
+    private func wave(name: String, detail: String, color: Color, active: Bool, samples: @escaping () -> [Float]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(name).font(.system(size: 15, weight: .bold)).foregroundStyle(color)
+                Spacer()
+                Text(detail).font(.system(size: 13)).foregroundStyle(Theme.mutedOnDark).lineLimit(1)
+            }
+            SoundWaveView(color: color, active: active, samples: samples).frame(height: 70)
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.stage))
+    }
+
+    /// The voice that was really heard, so a fallback can't pass as the neural voice.
+    private func voiceLine(_ who: CallVoices.Speaker) -> String {
+        if test.gettingReady { return "Getting the voice ready (\(KokoroVoice.shared.statusText))" }
+        return test.voices.used[who] ?? "Hasn't spoken yet"
+    }
+
+    private var settings: some View {
+        @Bindable var voices = test.voices
+        return HStack(spacing: 18) {
+            Toggle("Neural voices", isOn: $voices.neural)
+            Picker("\(Agent.name)", selection: $voices.zuzuVoice) {
+                ForEach(CallVoices.zuzuChoices) { Text($0.name).tag($0.id) }
+            }
+            .disabled(!voices.neural)
+            Picker(BuyerCall.name, selection: $voices.buyerVoice) {
+                ForEach(CallVoices.buyerChoices) { Text($0.name).tag($0.id) }
+            }
+            .disabled(!voices.neural)
+            Toggle("AI words his answers", isOn: $test.reword)
+        }
+        .pickerStyle(.menu)
+        .tint(Theme.teal)
         .font(.system(size: 14))
         .foregroundStyle(Theme.ink)
         .disabled(test.busy)
@@ -83,7 +131,7 @@ struct BuyerTestView: View {
             HStack(spacing: 10) {
                 Image(systemName: test.speaking == .buyer ? "speaker.wave.2.fill" : "person.crop.circle.fill")
                     .font(.system(size: 28))
-                    .foregroundStyle(Theme.teal)
+                    .foregroundStyle(Color(hex: 0x1D5FD1))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(BuyerCall.name).font(Theme.serif(20)).foregroundStyle(Theme.ink)
                     Text(BuyerCall.role).font(.system(size: 14)).foregroundStyle(Theme.muted)
@@ -258,9 +306,8 @@ struct BuyerTestView: View {
 
     private func color(_ who: BuyerTest.Who) -> Color {
         switch who {
-        case .zuzu: return Theme.coral
-        case .you: return Theme.violet
-        case .buyer: return Theme.teal
+        case .zuzu, .you: return Color(hex: 0x14804A)      // the waves' green and blue, dark enough to read on white
+        case .buyer: return Color(hex: 0x1D5FD1)
         case .app: return Theme.muted
         }
     }

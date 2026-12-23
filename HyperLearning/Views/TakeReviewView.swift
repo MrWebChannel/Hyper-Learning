@@ -12,6 +12,8 @@ struct TakeReviewView: View {
     @Query private var allCards: [CardRecord]
     @State private var player: AVPlayer?
     @State private var verified: Bool?
+    /// The video's own shape: takes made before v0.1.48 are vertical.
+    @State private var shape: CGFloat = CGFloat(TakeCamera.outWidth) / CGFloat(TakeCamera.outHeight)
     @State private var transcribeError: String?
 
     /// Takes being transcribed right now, so opening the review twice doesn't start a second run.
@@ -21,12 +23,12 @@ struct TakeReviewView: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 24) {
-            videoColumn.frame(width: 320)
+            videoColumn.frame(width: shape > 1 ? 440 : 320)
             VStack(alignment: .leading, spacing: 14) {
                 header
                 HStack(alignment: .top, spacing: 20) {
                     timingLog
-                    transcriptPanel.frame(width: 380)
+                    transcriptPanel.frame(width: shape > 1 ? 320 : 380)
                 }
             }
         }
@@ -35,6 +37,10 @@ struct TakeReviewView: View {
         .background(Theme.paper)
         .task(id: take.id) {
             player = AVPlayer(url: take.videoURL)
+            if let track = try? await AVURLAsset(url: take.videoURL).loadTracks(withMediaType: .video).first,
+               let size = try? await track.load(.naturalSize), size.width > 0, size.height > 0 {
+                shape = size.width / size.height
+            }
             let manifest = take.manifest, signature = take.signature, key = take.publicKey
             let url = take.videoURL, sha = take.videoSHA
             verified = await Task.detached(priority: .utility) {
@@ -56,7 +62,7 @@ struct TakeReviewView: View {
                     Rectangle().fill(Theme.stage)
                 }
             }
-            .aspectRatio(CGFloat(TakeCamera.outWidth) / CGFloat(TakeCamera.outHeight), contentMode: .fit)
+            .aspectRatio(shape, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).stroke(Theme.ink, lineWidth: 4))
 

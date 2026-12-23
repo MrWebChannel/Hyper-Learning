@@ -2,8 +2,8 @@ import SwiftUI
 import SwiftData
 
 /// The Studio: build a story from what you learned, link its "if I..., then..." to your graph,
-/// say what happened, and deliver it on camera (Stand & Deliver): a 2-minute vertical take, recorded with the
-/// iPhone as the Mac's camera, prompts burned in, transcribed and signed on this Mac. No retakes.
+/// say what happened, and deliver it on camera (Stand & Deliver): a 2-minute take in standard 16:9, recorded with the
+/// Mac's camera, a webcam or an iPhone, prompts burned in, transcribed and signed on this Mac. No retakes.
 /// The four beats are Kole's; the app shows them as plain questions, never as an acronym.
 struct StudioView: View {
     let bookId: String
@@ -147,7 +147,7 @@ private struct StoryEditor: View {
                     Spacer()
                     Button { onDeliver() } label: { Label("Record a take", systemImage: "video.fill") }
                         .buttonStyle(CoralButton())
-                        .help("Two minutes on camera, with your iPhone as the Mac's camera. No retakes: each new take is a new perspective.")
+                        .help("Two minutes on camera. No retakes: each new take is a new perspective.")
                 }
                 Text("From \(bookTitle). Tell it as something that happened to you, using what the book taught you.")
                     .font(.system(size: 14)).foregroundStyle(Theme.muted)

@@ -109,4 +109,4 @@ In the Library, press **Buyer test**. It answers three questions before we build
 2. **You call**: hold the mic (or type), fix any wrong words, then press Say it. Mark whether Marcus heard you right.
 3. **Self-test**: plays both voices and scores 20 lines. Press Copy results and paste them into the chat.
 
-Turn on **Neural voices** to hear Kokoro for both sides. Marcus's voice downloads the first time he speaks, so his first line is slow.
+The green wave is the caller and the blue wave is Marcus; each draws the sound you are hearing. **Neural voices** (Kokoro) are on by default, and the first call waits while they download. The name beside each wave is the voice that was really used, so you can tell when a Mac voice stepped in.

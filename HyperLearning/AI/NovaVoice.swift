@@ -46,10 +46,18 @@ final class NovaVoice {
             .filter { $0.language.hasPrefix("en") && !$0.voiceTraits.contains(.isNoveltyVoice)
                 && !$0.voiceTraits.contains(.isPersonalVoice) }
             .sorted { a, b in
+                // The old robotic voices sort to the top by name (Eddy, Flo…), so they go last (Kole, v0.1.47).
+                if isMechanical(a) != isMechanical(b) { return !isMechanical(a) }
                 if a.quality != b.quality { return rank(a.quality) > rank(b.quality) }
                 if a.language.hasPrefix("en-US") != b.language.hasPrefix("en-US") { return a.language.hasPrefix("en-US") }
                 return a.name < b.name
             }
+    }
+
+    /// Apple's older rule-based voices (Eddy, Flo, Fred…). They sound robotic and much alike.
+    static func isMechanical(_ v: AVSpeechSynthesisVoice) -> Bool {
+        let id = v.identifier.lowercased()
+        return id.contains("eloquence") || id.contains("speech.synthesis.voice")
     }
 
     private static func rank(_ q: AVSpeechSynthesisVoiceQuality) -> Int {

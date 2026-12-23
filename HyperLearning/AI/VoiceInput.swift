@@ -89,7 +89,14 @@ final class VoiceInput {
     }
 
     private static func tap(_ req: SFSpeechAudioBufferRecognitionRequest) -> AVAudioNodeTapBlock {
-        { buffer, _ in req.append(buffer) }
+        { buffer, _ in
+            req.append(buffer)
+            // The learner's own sound wave (SoundWaveView). Only the last moment is held, for drawing.
+            if let f = buffer.floatChannelData {
+                let step = buffer.stride
+                MicWave.shared.push((0..<Int(buffer.frameLength)).map { f[0][$0 * step] }, rate: buffer.format.sampleRate)
+            }
+        }
     }
 
     private func cleanUp() {
@@ -102,6 +109,7 @@ final class VoiceInput {
         task = nil
         isRecording = false
         activeField = nil
+        MicWave.shared.clear()
         // Give the speaker back to Zu-zu.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
     }

@@ -5,12 +5,12 @@ import Vision
 import QuartzCore
 
 /// The Studio camera: Continuity Camera only (an iPhone used as the Mac's camera).
-/// Each frame is cropped to vertical 9:16 (720 x 1280), the banner overlay is burned in, and it's written
-/// with the microphone's audio to a .mov. Vision reads body points from the same vertical frame.
+/// Each frame is fitted to standard 16:9 (1280 x 720), the banner overlay is burned in, and it's written
+/// with the microphone's audio to a .mov. Vision reads body points from the same frame.
 /// Not @MainActor: capture callbacks run on `queue`; anything for the UI is sent to the main queue.
 final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureAudioDataOutputSampleBufferDelegate {
-    static let outWidth = 720
-    static let outHeight = 1280
+    static let outWidth = 1280
+    static let outHeight = 720
 
     let session = AVCaptureSession()
     private(set) var cameraName = ""
@@ -21,7 +21,7 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     weak var previewLayer: AVCaptureVideoPreviewLayer? { didSet { applyPreview() } }
     var mirrorPreview = true { didSet { applyPreview() } }
 
-    /// Follows how the camera is turned (an iPhone mounted upright gives a true vertical frame).
+    /// Follows how the camera is turned (an iPhone lying on its side gives the full wide frame).
     private var rotation: AVCaptureDevice.RotationCoordinator?
     private var rotationWatch: NSKeyValueObservation?
     private(set) var angle: CGFloat = 0
@@ -34,7 +34,7 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     var onFrames: ((Int) -> Void)?
 
     private let queue = DispatchQueue(label: "studio.capture")
-    /// The live picture on screen, drawn from the same vertical frames that are recorded (about 15 a second).
+    /// The live picture on screen, drawn from the same frames that are recorded (about 15 a second).
     /// The system preview layer froze on Mac Catalyst, so the app draws its own.
     let feed = PreviewFeed()
     private let previewContext = CIContext()
@@ -242,7 +242,7 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     func start() { sessionQueue.async { if !self.session.isRunning { self.session.startRunning() } } }
     func stop() { sessionQueue.async { if self.session.isRunning { self.session.stopRunning() } } }
 
-    /// The banner (and countdown) to burn into every frame from now on. A 720 x 1280 transparent image.
+    /// The banner (and countdown) to burn into every frame from now on. A 1280 x 720 transparent image.
     func setOverlay(_ image: CGImage?) {
         let ci = image.map { CIImage(cgImage: $0) }
         lock.lock(); overlay = ci; lock.unlock()
@@ -324,7 +324,7 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
             DispatchQueue.main.async { self.onFrames?(n) }
         }
         let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-        let frame = Self.vertical(CIImage(cvPixelBuffer: pixels))
+        let frame = Self.fitted(CIImage(cvPixelBuffer: pixels))
         readPose(frame)
         let now = CACurrentMediaTime()
         if now - lastPreview >= 1.0 / 15 {
@@ -356,8 +356,9 @@ final class TakeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
         adaptor.append(out, withPresentationTime: pts)
     }
 
-    /// Centre-crops any frame to 9:16 and scales it to 720 x 1280 with its origin at zero.
-    static func vertical(_ image: CIImage) -> CIImage {
+    /// Centre-crops any frame to 16:9 and scales it to 1280 x 720 with its origin at zero.
+    /// Most webcams are already 16:9, so nothing is lost.
+    static func fitted(_ image: CIImage) -> CIImage {
         let e = image.extent
         let target: CGFloat = CGFloat(outWidth) / CGFloat(outHeight)
         var crop = e

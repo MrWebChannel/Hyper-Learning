@@ -43,9 +43,11 @@ final class BuyerTest {
     var board: [String] = BuyerCall.goodBoard
     /// The AI rewords the buyer's line; off, he says the written one.
     var reword = true
-    var neural = false { didSet { voices.neural = neural } }
+    /// True while the neural voices load before a call.
+    private(set) var gettingReady = false
 
-    @ObservationIgnored private let voices = CallVoices()
+    /// The two voices, and the sound being heard, for the waves.
+    @ObservationIgnored let voices = CallVoices()
     @ObservationIgnored private var job: Task<Void, Never>?
     /// Bumped when a call is stopped or restarted, so an answer still on its way is dropped.
     @ObservationIgnored private var run = 0
@@ -64,6 +66,7 @@ final class BuyerTest {
         job = nil
         voices.stop()
         speaking = nil
+        gettingReady = false
         busy = false
     }
 
@@ -128,7 +131,15 @@ final class BuyerTest {
         turns[i].heardRight = right
     }
 
+    private func getReady(_ mine: Int) async {
+        gettingReady = true
+        await voices.getReady()
+        if mine == run { gettingReady = false }
+    }
+
     private func open(_ mine: Int) async {
+        await getReady(mine)
+        guard mine == run else { return }
         await speak(BuyerCall.opening, as: .buyer, mine)
     }
 
@@ -167,8 +178,9 @@ final class BuyerTest {
         speaking = nil
         guard let i = turns.firstIndex(where: { $0.id == id }) else { return }
         turns[i].note += ", voice \(Self.secs(spoken.wait)). Reply began after \(Self.secs(hearTime + wordTime + spoken.wait))."
+        if !spoken.voice.isEmpty { turns[i].note += "\nSpoken by: \(spoken.voice)" }
         if !wordNote.isEmpty { turns[i].note += "\n" + wordNote }
-        if let p = spoken.problem, p != "stopped" { turns[i].note += "\n\(spoken.voice) used: \(p)" }
+        if let p = spoken.problem, p != "stopped" { turns[i].note += ", because \(p)" }
     }
 
     static func describe(_ m: BuyerMatch) -> String {
@@ -197,6 +209,8 @@ final class BuyerTest {
         checks.append(CheckLine(title: "On-device AI", ok: AITasks.shared.isAvailable, detail: AITasks.shared.statusText))
 
         // The two voices first, while you're listening.
+        await getReady(mine)
+        guard mine == run else { return }
         for (who, line) in [(CallVoices.Speaker.zuzu, "Hello Marcus, this is \(Agent.name)."),
                             (CallVoices.Speaker.buyer, "Hello. I've got about five minutes.")] {
             let spoken = await voices.say(line, as: who)
