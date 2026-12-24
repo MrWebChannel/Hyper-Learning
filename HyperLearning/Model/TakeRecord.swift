@@ -100,6 +100,8 @@ enum TakeRole: String, Codable {
     case opener, situation, obstacle, change, outcome, curveball, gesture
     /// Steps from a script: a prompt that isn't one of the four beats, and a clip being played.
     case say, clip
+    /// Arranging a board, and saying how and why.
+    case move
 
     var label: String {
         switch self {
@@ -112,6 +114,7 @@ enum TakeRole: String, Codable {
         case .gesture: return "Gesture"
         case .say: return "Say"
         case .clip: return "Clip"
+        case .move: return "Move a piece"
         }
     }
 

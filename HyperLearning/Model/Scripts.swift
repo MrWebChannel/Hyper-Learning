@@ -4,6 +4,8 @@ import SwiftData
 /// What a step in a script asks for.
 enum StepKind: String, Codable {
     case opener, say, gesture, clip, zuzu
+    /// Arrange a board, then say how and why. The board's id is in `mediaId`.
+    case board
 
     var label: String {
         switch self {
@@ -11,6 +13,7 @@ enum StepKind: String, Codable {
         case .say: return "Say"
         case .clip: return "Play a clip"
         case .zuzu: return "\(Agent.name) asks"
+        case .board: return "Move a piece"
         }
     }
 }
@@ -117,7 +120,7 @@ enum PromptFill {
 
 /// A prompt in the catalogue: one that comes with the app, or one the learner built.
 struct Prompt: Identifiable, Equatable {
-    enum Topic: String, CaseIterable { case story = "Story", explain = "Explain", gesture = "Gesture", feeling = "Feeling" }
+    enum Topic: String, CaseIterable { case story = "Story", explain = "Explain", gesture = "Gesture", feeling = "Feeling", move = "Move" }
     let id: String
     let kind: StepKind
     let topic: Topic
@@ -126,8 +129,10 @@ struct Prompt: Identifiable, Equatable {
     var fill = ""
     var seconds = 30
     var mine = false
+    /// The board to arrange, for "Move a piece".
+    var boardId = ""
 
-    var step: ScriptStep { ScriptStep(kind: kind, text: text, cue: cue, fill: fill, seconds: seconds) }
+    var step: ScriptStep { ScriptStep(kind: kind, text: text, cue: cue, fill: fill, seconds: seconds, mediaId: boardId) }
 
     /// The app's own prompts, on by default. Own wording, not tied to any course.
     static let builtIn: [Prompt] = [
@@ -148,6 +153,9 @@ struct Prompt: Identifiable, Equatable {
         Prompt(id: "p.feel", kind: .say, topic: .feeling, text: "What did you feel, and where did you feel it?"),
         Prompt(id: "p.value", kind: .say, topic: .feeling, text: "I believe \u{201C}___\u{201D}. How did that show?", fill: "mirror"),
         Prompt(id: "p.cost", kind: .say, topic: .feeling, text: "What did it cost you to stay quiet?"),
+        Prompt(id: "p.near", kind: .board, topic: .move, text: "Which moves work close up, and which belong to everyone?", seconds: 90, boardId: "board.near"),
+        Prompt(id: "p.pull", kind: .board, topic: .move, text: "Put the strongest pull closest to the middle", seconds: 90, boardId: "board.pull"),
+        Prompt(id: "p.effort", kind: .board, topic: .move, text: "Sort what is worth your effort", seconds: 90, boardId: "board.effort"),
     ]
 }
 
@@ -162,8 +170,10 @@ final class PromptRecord {
     var fill: String
     var seconds: Int
     var createdAt: Date
+    /// The board to arrange; empty for other kinds.
+    var boardId: String = ""
 
-    init(kind: StepKind, topic: Prompt.Topic, text: String, cue: String, fill: String, seconds: Int) {
+    init(kind: StepKind, topic: Prompt.Topic, text: String, cue: String, fill: String, seconds: Int, boardId: String = "") {
         self.id = "prompt." + UUID().uuidString
         self.kindRaw = kind.rawValue
         self.topicRaw = topic.rawValue
@@ -171,12 +181,13 @@ final class PromptRecord {
         self.cue = cue
         self.fill = fill
         self.seconds = seconds
+        self.boardId = boardId
         self.createdAt = Date()
     }
 
     var prompt: Prompt {
         Prompt(id: id, kind: StepKind(rawValue: kindRaw) ?? .say, topic: Prompt.Topic(rawValue: topicRaw) ?? .story,
-               text: text, cue: cue, fill: fill, seconds: seconds, mine: true)
+               text: text, cue: cue, fill: fill, seconds: seconds, mine: true, boardId: boardId)
     }
 }
 

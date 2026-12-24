@@ -8,6 +8,7 @@ struct StudioView: View {
     let bookId: String
     /// The PDFs of the chosen course, or nil for all courses.
     let courseBooks: Set<String>?
+    let go: (Room) -> Void
     @Environment(\.modelContext) private var context
     @Query(sort: \StoryRecord.createdAt, order: .reverse) private var allStories: [StoryRecord]
     @Query private var books: [BookRecord]
@@ -17,8 +18,20 @@ struct StudioView: View {
     @Query(sort: \ScriptRecord.createdAt) private var allScripts: [ScriptRecord]
     @Query(sort: \MediaRecord.createdAt, order: .reverse) private var allMedia: [MediaRecord]
     @Query(sort: \SelfCardRecord.createdAt, order: .reverse) private var selfCards: [SelfCardRecord]
+    @Query private var madeBoards: [BoardRecord]
+    @Query(sort: \ArrangementRecord.createdAt, order: .reverse) private var arrangements: [ArrangementRecord]
     @AppStorage("courseId") private var courseId = ""
     @AppStorage("studio.tab") private var tabRaw = StudioTab.stories.rawValue
+    @AppStorage("media.filter") private var mediaFilter = "Movable"
+    @AppStorage(Room.studio.boardKey) private var triedBoard = ""
+    @AppStorage(Room.workshop.boardKey) private var workshopBoard = ""
+    @AppStorage(Room.mirror.boardKey) private var mirrorBoard = ""
+    @AppStorage(Room.office.boardKey) private var officeBoard = ""
+    @AppStorage("workshop.board") private var workshopShowsBoard = false
+    @AppStorage("mirror.tab") private var mirrorTab = "mirrors"
+    @AppStorage("office.view") private var officeTab = OfficeTab.everything.rawValue
+    /// A board page over the Media tab: trying one out, or seeing it in all three rooms.
+    @State private var boardPage: BoardPage?
     @State private var selectedId: String?
     /// The learner's own script that is open; nil is the standard one.
     @State private var scriptId: String?
@@ -39,8 +52,9 @@ struct StudioView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            RoomHeader(room: .studio, title: tab.heading) {
-                PillTabs(options: StudioTab.allCases, selection: Binding(get: { tab }, set: { tabRaw = $0.rawValue }),
+            RoomHeader(room: .studio, title: heading) {
+                if boardPage != nil { BackLink(text: "Back to Media") { boardPage = nil } }
+                PillTabs(options: StudioTab.allCases, selection: Binding(get: { tab }, set: { tabRaw = $0.rawValue; boardPage = nil }),
                          label: { $0.title }, color: Theme.coral)
             }
             switch tab {
@@ -50,9 +64,16 @@ struct StudioView: View {
                            storyId: Binding(get: { selected?.id }, set: { selectedId = $0 }),
                            onEditStory: { tabRaw = StudioTab.stories.rawValue }, onNewStory: startFirstStory,
                            onNew: { newScript() }, onRecord: { startTake($0, script: $1) }, onReview: { reviewingId = $0 },
-                           onPrompts: { tabRaw = StudioTab.prompts.rawValue }, onMedia: { tabRaw = StudioTab.media.rawValue })
+                           onPrompts: { tabRaw = StudioTab.prompts.rawValue }, onMedia: { showMedia("All") }, onBoards: { showMedia("Movable") })
             case .prompts: PromptsTab(scripts: scripts, onAdd: add)
-            case .media: MediaTab(media: media, scripts: scripts, courseId: courseId, onAdd: add)
+            case .media:
+                switch boardPage {
+                case .trying: BoardsView(room: .studio)
+                case .rooms(let b): BoardRooms(board: b) { open(b, in: $0) }
+                case nil:
+                    MediaTab(media: media, scripts: scripts, courseId: courseId, onAdd: add,
+                             onTry: { triedBoard = $0.id; boardPage = .trying }, onOpen: { open($0, in: $1) }, onRooms: { boardPage = .rooms($0) })
+                }
             }
         }
         .padding(.horizontal, 28).padding(.vertical, 18)
@@ -118,14 +139,48 @@ struct StudioView: View {
 
     private func title(of id: String) -> String { books.first { $0.id == id }?.title ?? "a book" }
 
+    private var heading: String {
+        guard tab == .media else { return tab.heading }
+        switch boardPage {
+        case .trying: return Room.studio.boardQuestion
+        case .rooms: return "One graphic, opened in three rooms"
+        case nil: return mediaFilter == "Movable" ? "Graphics with pieces to move" : tab.heading
+        }
+    }
+
     // MARK: Actions
+
+    private func showMedia(_ filter: String) {
+        mediaFilter = filter
+        boardPage = nil
+        tabRaw = StudioTab.media.rawValue
+    }
+
+    /// Goes to a room with this board open.
+    private func open(_ b: BoardGraphic, in room: Room) {
+        switch room {
+        case .workshop: workshopBoard = b.id; workshopShowsBoard = true
+        case .mirror: mirrorBoard = b.id; mirrorTab = "boards"
+        case .office: officeBoard = b.id; officeTab = OfficeTab.boards.rawValue
+        default: return
+        }
+        go(room)
+    }
+
+    /// The pieces of the last try of each board in the Studio, for the names and lines on them.
+    private var tries: [String: [BoardPiece]] {
+        var out: [String: [BoardPiece]] = [:]
+        for a in arrangements where a.roomRaw == Room.studio.rawValue && out[a.boardId] == nil { out[a.boardId] = a.pieces }
+        return out
+    }
 
     /// A new take: a new perspective and connection, with the opener, curveball and gesture picked now.
     private func startTake(_ s: StoryRecord, script: ScriptRecord?) {
         let kept = selfCards.filter { $0.statusRaw == "kept" }
         let beliefs = (kept.filter(\.isCore) + kept.filter { !$0.isCore }).map(\.text)
         let plan = TakePlan.make(story: s, cards: allCards, arrows: allArrows, previous: takes,
-                                 script: script?.steps, media: allMedia, beliefs: beliefs)
+                                 script: script?.steps, media: allMedia, beliefs: beliefs,
+                                 boards: madeBoards.map(\.graphic) + BoardGraphic.builtIn, tries: tries)
         recording = (s, plan, script?.id ?? "")
         EventLog.append("take_opened", detail: "\(s.id) \(plan.perspective.rawValue) \(script?.id ?? "standard")", bookId: s.bookId, in: context)
     }
@@ -180,6 +235,11 @@ struct StudioView: View {
         if let own = stories.first(where: { $0.id == s.storyId }) { selectedId = own.id }
         tabRaw = StudioTab.scripts.rawValue
     }
+}
+
+private enum BoardPage: Equatable {
+    case trying
+    case rooms(BoardGraphic)
 }
 
 private enum StudioTab: String, CaseIterable {

@@ -10,7 +10,7 @@ struct MirrorRoom: View {
     @Query(sort: \MirrorPlacementRecord.createdAt) private var placements: [MirrorPlacementRecord]
     @Query(sort: \MyMirrorRecord.createdAt) private var myMirrors: [MyMirrorRecord]
     @Query private var books: [BookRecord]
-    @State private var tab: MirrorTab = .mirrors
+    @AppStorage("mirror.tab") private var tabRaw = MirrorTab.mirrors.rawValue
     /// The mirror that is open, if any.
     @State private var openId: String?
     /// The thought being looked at.
@@ -20,6 +20,7 @@ struct MirrorRoom: View {
     @State private var making = false
     @State private var deleting: MyMirrorRecord?
 
+    private var tab: MirrorTab { MirrorTab(rawValue: tabRaw) ?? .mirrors }
     private var thoughts: [SelfCardRecord] { allThoughts.filter { $0.statusRaw != "dismissed" } }
     private var kept: [SelfCardRecord] { thoughts.filter { $0.statusRaw == "kept" } }
     private var pending: [SelfCardRecord] { thoughts.filter { $0.statusRaw == "pending" } }
@@ -34,7 +35,7 @@ struct MirrorRoom: View {
                 OpenMirror(model: m, thoughts: thoughts, looks: looks.filter { $0.mirrorId == m.id }, focus: focus,
                            sits: { sits($0) },
                            onFocus: { focusId = $0 }, onOpen: { openId = $0 }, onBack: { openId = nil },
-                           onGraph: { openId = nil; showingSix = false; tab = .graph })
+                           onGraph: { openId = nil; showingSix = false; tabRaw = MirrorTab.graph.rawValue })
                     .id(m.id)
             } else if showingSix {
                 SixMirrors(thoughts: thoughts, looks: looks, placements: placements,
@@ -46,8 +47,9 @@ struct MirrorRoom: View {
                     case .mirrors: hall
                     case .reflections:
                         ReflectionList(thoughts: thoughts, bookTitle: bookTitle, sits: { sits($0) },
-                                       onLook: { focusId = $0; tab = .mirrors }, onOpen: { openId = $0 })
+                                       onLook: { focusId = $0; tabRaw = MirrorTab.mirrors.rawValue }, onOpen: { openId = $0 })
                     case .graph: MirrorGraphView(thoughts: kept)
+                    case .boards: BoardsView(room: .mirror)
                     }
                 }
                 .padding(.horizontal, 28).padding(.top, 18)
@@ -66,7 +68,7 @@ struct MirrorRoom: View {
 
     private var header: some View {
         RoomHeader(room: .mirror, title: tab.heading) {
-            PillTabs(options: MirrorTab.allCases, selection: $tab, label: { $0.title }, color: Theme.violet)
+            PillTabs(options: MirrorTab.allCases, selection: Binding(get: { tab }, set: { tabRaw = $0.rawValue }), label: { $0.title }, color: Theme.violet)
         }
     }
 
@@ -231,13 +233,14 @@ struct MirrorSeat: Identifiable {
 }
 
 private enum MirrorTab: String, CaseIterable, Identifiable {
-    case mirrors, reflections, graph
+    case mirrors, reflections, graph, boards
     var id: String { rawValue }
     var title: String {
         switch self {
         case .mirrors: return "All mirrors"
         case .reflections: return "My reflections"
         case .graph: return "Graph"
+        case .boards: return "Boards"
         }
     }
     var heading: String {
@@ -245,6 +248,7 @@ private enum MirrorTab: String, CaseIterable, Identifiable {
         case .mirrors: return "Pick a mirror and look again"
         case .reflections: return "Your thoughts about yourself"
         case .graph: return "What it means to me"
+        case .boards: return Room.mirror.boardQuestion
         }
     }
 }

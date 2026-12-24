@@ -3,16 +3,17 @@ import SwiftData
 
 /// The Office's tabs. The raw values are saved.
 enum OfficeTab: String, CaseIterable, Identifiable {
-    case everything = "all", dashboards = "dash", mastery, sheets, play
+    case everything = "all", dashboards = "dash", mastery, sheets, play, boards
     var id: String { rawValue }
     /// Play is reached from the dashboards, so it has no tab of its own.
-    static let shown: [OfficeTab] = [.everything, .dashboards, .mastery, .sheets]
+    static let shown: [OfficeTab] = [.everything, .dashboards, .mastery, .sheets, .boards]
     var title: String {
         switch self {
         case .everything: return "Everything"
         case .dashboards, .play: return "Dashboards"
         case .mastery: return "Mastery"
         case .sheets: return "Sheets"
+        case .boards: return "Boards"
         }
     }
     var heading: String {
@@ -22,6 +23,7 @@ enum OfficeTab: String, CaseIterable, Identifiable {
         case .play: return "Play all three together"
         case .mastery: return "What you can prove so far"
         case .sheets: return "What you say, and what you show"
+        case .boards: return Room.office.boardQuestion
         }
     }
 }

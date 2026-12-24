@@ -8,6 +8,8 @@ struct TakeCue: Equatable, Identifiable {
     let full: String
     /// The clip to play while this cue shows, if any.
     var clip: TakeClip?
+    /// The board to arrange or talk about while this cue shows, if any.
+    var board: BoardCue?
 }
 
 /// A clip inside a take, and the second it stops at.
@@ -50,8 +52,10 @@ struct TakePlan {
     let gestureAt: Double
 
     /// `script` is the learner's own; nil tells the story the standard way. `beliefs` fill blanks from the Mirror.
+    /// `tries` are the pieces of the learner's last try of each board, for the names and lines on them.
     static func make(story: StoryRecord, cards: [CardRecord], arrows: [ArrowRecord], previous: [TakeRecord],
-                     script: [ScriptStep]? = nil, media: [MediaRecord] = [], beliefs: [String] = []) -> TakePlan {
+                     script: [ScriptStep]? = nil, media: [MediaRecord] = [], beliefs: [String] = [],
+                     boards: [BoardGraphic] = [], tries: [String: [BoardPiece]] = [:]) -> TakePlan {
         let bookCards = cards.filter { $0.bookId == story.bookId }
         let bookArrows = arrows.filter { $0.bookId == story.bookId }
         func text(_ id: String) -> String { bookCards.first { $0.id == id }?.text ?? "" }
@@ -140,6 +144,21 @@ struct TakePlan {
                     let play = TakeCue(role: .clip, cue: m.title, full: "Listen. The next cue comes up when the clip stops.",
                                        clip: TakeClip(url: url, isVideo: m.isVideo, stopAt: asks ? step.askAt : m.duration))
                     return asks ? [play, TakeCue(role: .say, cue: promptCue(step.askText), full: step.askText)] : [play]
+                case .board:
+                    guard let b = boards.first(where: { $0.id == step.mediaId }) else { return [] }
+                    let start = (tries[b.id] ?? b.pieces).map { p in
+                        var q = p
+                        q.order = 0
+                        return q
+                    }
+                    // The questions are worded in the take, once Zu-zu has picked a piece.
+                    let asks = (0..<BoardCue.picks).flatMap { n in
+                        [TakeCue(role: .move, cue: "How, piece \(n + 1)", full: "", board: BoardCue(board: b, ask: .how(n), start: start)),
+                         TakeCue(role: .move, cue: "Why, piece \(n + 1)", full: "", board: BoardCue(board: b, ask: .why(n), start: start))]
+                    }
+                    return [TakeCue(role: .move, cue: step.cue.isEmpty ? promptCue(step.text) : step.cue,
+                                    full: step.text + "\nDrag the pieces and talk while you do it. Then \(Agent.name) picks up to \(BoardCue.picks) of them and asks how and why.",
+                                    board: BoardCue(board: b, ask: .arrange, start: start))] + asks
                 case .say, .gesture:
                     if let role = step.role, let own = storyBeats.first(where: { $0.role == role }) { return [own] }
                     let values = PromptFill.values(step.fill, graph: [from, to].filter { !$0.isEmpty }, mirror: beliefs)
