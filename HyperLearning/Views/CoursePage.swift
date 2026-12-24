@@ -230,23 +230,16 @@ struct CoursePage: View {
 
     // MARK: Actions
 
-    private func book(of s: CourseSection) -> BookRecord? { books.first { $0.id == s.bookId } ?? books.first }
+    private func book(of s: CourseSection) -> BookRecord? { courseWork.book(of: s) }
 
     private func study(_ s: CourseSection) {
         guard let b = book(of: s) else { return }
         onStudy(b, s.page > 0 ? s.page : nil)
     }
 
-    /// The learner's work on one section: thoughts from its pages. Tests and takes belong to the whole PDF.
-    private func work(on s: CourseSection, in sections: [CourseSection]) -> StepProgress {
-        guard let b = book(of: s) else { return StepProgress() }
-        let pages = CourseText.pages(of: s, in: sections, firstBook: books.first?.id ?? "")
-        let mine = cards.filter { $0.bookId == b.id && (pages?.contains($0.page) ?? true) }
-        let ids = Set(mine.map(\.id))
-        return StepProgress(thoughts: mine.count,
-                            connections: arrows.filter { ids.contains($0.fromCardId) || ids.contains($0.toCardId) }.count,
-                            tests: tests(b.id), takes: takes.filter { $0.bookId == b.id }.count)
-    }
+    private var courseWork: CourseWork { CourseWork(books: books, cards: cards, arrows: arrows, takes: takes, tests: tests) }
+
+    private func work(on s: CourseSection, in sections: [CourseSection]) -> StepProgress { courseWork.progress(on: s, in: sections) }
 
     private func toggleDone(_ s: CourseSection) {
         var list = course.sections

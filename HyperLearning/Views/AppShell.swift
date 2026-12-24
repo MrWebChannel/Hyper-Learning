@@ -8,7 +8,7 @@ struct AppShell: View {
     @AppStorage("openBookId") private var openBookId = ""
     @Query private var runs: [QuestionnaireRunRecord]
     @AppStorage("starter.dismissed") private var starterDismissed = false
-    @AppStorage("office.tab") private var officeTab = "dash"
+    @AppStorage("office.view") private var officeTab = OfficeTab.everything.rawValue
 
     /// The course picked in a room's course switcher. Empty means all courses.
     @AppStorage("courseId") private var courseId = ""
@@ -58,7 +58,8 @@ struct AppShell: View {
                 case .studio:
                     StudioView(bookId: openBook?.id ?? "", courseBooks: courseBooks)
                 case .office:
-                    OfficeView(courseBooks: courseBooks)
+                    OfficeView(courseBooks: courseBooks, openInWorkshop: { openInWorkshop($0, page: $1) }, go: { room = $0 })
+                        .modifier(MockupScale())
                 }
             }
         // Top-aligned, so a room that still can't fit loses its bottom edge, never its top row.

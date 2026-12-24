@@ -60,7 +60,7 @@ struct ConsiliencePlayView: View {
                     lanes
                 }
             }
-            zuzuPanel.frame(width: 380)
+            zuzuPanel.frame(width: 330)
         }
         .onDisappear { stop() }
         .onAppear { if startId.isEmpty { startId = starts.first?.id ?? "" } }

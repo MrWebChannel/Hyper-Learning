@@ -59,7 +59,7 @@ struct StarterSheetsView: View {
                         .font(.ui(11.5)).foregroundStyle(Theme.muted).padding(.top, 4)
                 }
             }
-            saidShownPanel(rows, gap).frame(width: 400)
+            saidShownPanel(rows, gap).frame(width: 340)
         }
         .sheet(item: $taking) { req in
             QuestionnaireTaker(sheet: req.sheet) { answers in
