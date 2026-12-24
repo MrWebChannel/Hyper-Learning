@@ -1,10 +1,9 @@
 import SwiftUI
 import SwiftData
 
-/// The Studio: build a story from what you learned, link its "if I..., then..." to your graph,
-/// say what happened, and deliver it on camera (Stand & Deliver): a 2-minute take in standard 16:9, recorded with the
-/// Mac's camera, a webcam or an iPhone, prompts burned in, transcribed and signed on this Mac. No retakes.
-/// The four beats are Kole's; the app shows them as plain questions, never as an acronym.
+/// The Studio (v9 mock-ups, screens 5 to 7): stories, the scripts made from them, the prompt catalogue, and clips.
+/// A story is told on camera (Stand & Deliver): a 2-minute take in standard 16:9, prompts burned in, transcribed and
+/// signed on this Mac. No retakes. The four beats are Kole's; the app shows them as plain questions, never as an acronym.
 struct StudioView: View {
     let bookId: String
     /// The PDFs of the chosen course, or nil for all courses.
@@ -12,50 +11,57 @@ struct StudioView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \StoryRecord.createdAt, order: .reverse) private var allStories: [StoryRecord]
     @Query private var books: [BookRecord]
-    @State private var selectedId: String?
     @Query(sort: \TakeRecord.createdAt, order: .reverse) private var takes: [TakeRecord]
     @Query private var allCards: [CardRecord]
     @Query private var allArrows: [ArrowRecord]
-    @State private var recording: (story: StoryRecord, plan: TakePlan)?
+    @Query(sort: \ScriptRecord.createdAt) private var allScripts: [ScriptRecord]
+    @Query(sort: \MediaRecord.createdAt, order: .reverse) private var allMedia: [MediaRecord]
+    @Query(sort: \SelfCardRecord.createdAt, order: .reverse) private var selfCards: [SelfCardRecord]
+    @AppStorage("courseId") private var courseId = ""
+    @AppStorage("studio.tab") private var tabRaw = StudioTab.stories.rawValue
+    @State private var selectedId: String?
+    /// The learner's own script that is open; nil is the standard one.
+    @State private var scriptId: String?
+    @State private var recording: (story: StoryRecord, plan: TakePlan, scriptId: String)?
     @State private var reviewingId: String?
 
+    private var tab: StudioTab { StudioTab(rawValue: tabRaw) ?? .stories }
     private var stories: [StoryRecord] { allStories.filter { courseBooks?.contains($0.bookId) ?? true } }
     private var selected: StoryRecord? { stories.first { $0.id == selectedId } ?? stories.first }
+    /// Scripts of the stories on show, and scripts whose story was deleted.
+    private var scripts: [ScriptRecord] {
+        let hidden = Set(allStories.map(\.id)).subtracting(stories.map(\.id))
+        return allScripts.filter { !hidden.contains($0.storyId) }
+    }
+    private var media: [MediaRecord] {
+        courseId.isEmpty ? allMedia : allMedia.filter { $0.courseId == courseId || $0.courseId.isEmpty }
+    }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
-            storyList
-                .frame(width: 280)
-                .background(Color.white)
-            Divider()
-            Group {
-                if let s = selected {
-                    StoryEditor(story: s, bookTitle: title(of: s.bookId), takes: takes.filter { $0.storyId == s.id },
-                                onDeliver: { startTake(s) }, onReview: { reviewingId = $0 },
-                                onDelete: { delete(s) })
-                        .id(s.id)
-                } else {
-                    VStack(spacing: 14) {
-                        Image(systemName: "play.rectangle.fill").font(.system(size: 54)).foregroundStyle(Theme.coral)
-                        Text("Tell a story").font(Theme.serif(34)).foregroundStyle(Theme.ink)
-                        Text("Take what you learned from a book and tell it as something that happened to you: what was going on, what got in the way, what you tried, and what happened.")
-                            .font(.ui(16)).multilineTextAlignment(.center).foregroundStyle(Theme.muted)
-                            .frame(maxWidth: 520)
-                        Button("Start a story") { newStory() }.buttonStyle(CoralButton())
-                            .disabled(bookId.isEmpty)
-                        if bookId.isEmpty {
-                            Text("Add a book in the Library first.").font(.ui(13)).foregroundStyle(Theme.muted)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
+        VStack(alignment: .leading, spacing: 14) {
+            RoomHeader(room: .studio, title: tab.heading) {
+                PillTabs(options: StudioTab.allCases, selection: Binding(get: { tab }, set: { tabRaw = $0.rawValue }),
+                         label: { $0.title }, color: Theme.coral)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            switch tab {
+            case .stories: storiesTab
+            case .scripts:
+                ScriptsTab(scripts: scripts, stories: stories, takes: takes, media: allMedia, scriptId: $scriptId,
+                           storyId: Binding(get: { selected?.id }, set: { selectedId = $0 }),
+                           onEditStory: { tabRaw = StudioTab.stories.rawValue }, onNewStory: startFirstStory,
+                           onNew: { newScript() }, onRecord: { startTake($0, script: $1) }, onReview: { reviewingId = $0 },
+                           onPrompts: { tabRaw = StudioTab.prompts.rawValue }, onMedia: { tabRaw = StudioTab.media.rawValue })
+            case .prompts: PromptsTab(scripts: scripts, onAdd: add)
+            case .media: MediaTab(media: media, scripts: scripts, courseId: courseId, onAdd: add)
+            }
         }
+        .padding(.horizontal, 28).padding(.vertical, 18)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .modifier(MockupScale())
         .background(Theme.paper)
         .overlay {
             if let r = recording {
-                TakeRecorderView(story: r.story, plan: r.plan, onClose: { recording = nil },
+                TakeRecorderView(story: r.story, plan: r.plan, scriptId: r.scriptId, onClose: { recording = nil },
                                  onSaved: { id in recording = nil; reviewingId = id })
                     .transition(.opacity)
             } else if let id = reviewingId, let take = takes.first(where: { $0.id == id }) {
@@ -65,43 +71,63 @@ struct StudioView: View {
         }
     }
 
+    // MARK: Stories
+
+    private var storiesTab: some View {
+        HStack(alignment: .top, spacing: 18) {
+            storyList.frame(width: 276)
+            if let s = selected {
+                StoryEditor(story: s, bookTitle: title(of: s.bookId), takes: takes.filter { $0.storyId == s.id },
+                            onDeliver: { startTake(s, script: nil) }, onReview: { reviewingId = $0 },
+                            onScript: { makeScript(from: s) }, onDelete: { delete(s) })
+                    .id(s.id)
+                    .frame(maxWidth: .infinity)
+            } else {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Tell a story").font(Theme.serif(24)).foregroundStyle(Theme.ink)
+                    Text("Take what you learned from a book and tell it as something that happened to you: what was going on, what got in the way, what you tried, and what happened.")
+                        .font(.ui(15)).foregroundStyle(Theme.muted)
+                    if bookId.isEmpty {
+                        Text("Add a PDF in the Library first.").font(.ui(13)).foregroundStyle(Theme.muted)
+                    } else {
+                        Button("Start a story") { newStory() }.buttonStyle(FillButton(color: Theme.coral))
+                    }
+                }
+                .modifier(WhiteCard())
+            }
+        }
+    }
+
     private var storyList: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SmallCaps("Studio", color: Theme.coral)
-            CourseSwitcher()
-            Text("Your stories").font(Theme.serif(26)).foregroundStyle(Theme.ink)
-            Button { newStory() } label: { Label("New story", systemImage: "plus") }
-                .buttonStyle(CoralButton())
-                .disabled(bookId.isEmpty)
+        VStack(alignment: .leading, spacing: 10) {
+            SmallCaps("Stories", color: Theme.coral)
             ScrollView {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 4) {
                     ForEach(stories) { s in
-                        Button { selectedId = s.id } label: {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(s.title.isEmpty ? "Untitled story" : s.title)
-                                    .font(.ui(15, weight: .bold)).foregroundStyle(Theme.ink).lineLimit(2)
-                                Text(title(of: s.bookId)).font(.ui(12)).foregroundStyle(Theme.muted).lineLimit(1)
-                            }
-                            .padding(10)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(RoundedRectangle(cornerRadius: 10)
-                                .fill(s.id == selected?.id ? Theme.coral.opacity(0.12) : Color.clear))
-                        }
-                        .buttonStyle(.plain)
+                        StudioRow(title: s.title.isEmpty ? "Untitled story" : s.title, line: title(of: s.bookId),
+                                  chip: nil, selected: s.id == selected?.id) { selectedId = s.id }
                     }
                 }
             }
+            Button("+ New story") { newStory() }
+                .buttonStyle(FillButton(color: Theme.coral, wide: true))
+                .disabled(bookId.isEmpty)
         }
-        .padding(20)
+        .modifier(WhiteCard(padding: 16, fillsHeight: true))
     }
 
     private func title(of id: String) -> String { books.first { $0.id == id }?.title ?? "a book" }
 
+    // MARK: Actions
+
     /// A new take: a new perspective and connection, with the opener, curveball and gesture picked now.
-    private func startTake(_ s: StoryRecord) {
-        let plan = TakePlan.make(story: s, cards: allCards, arrows: allArrows, previous: takes)
-        recording = (s, plan)
-        EventLog.append("take_opened", detail: "\(s.id) \(plan.perspective.rawValue)", bookId: s.bookId, in: context)
+    private func startTake(_ s: StoryRecord, script: ScriptRecord?) {
+        let kept = selfCards.filter { $0.statusRaw == "kept" }
+        let beliefs = (kept.filter(\.isCore) + kept.filter { !$0.isCore }).map(\.text)
+        let plan = TakePlan.make(story: s, cards: allCards, arrows: allArrows, previous: takes,
+                                 script: script?.steps, media: allMedia, beliefs: beliefs)
+        recording = (s, plan, script?.id ?? "")
+        EventLog.append("take_opened", detail: "\(s.id) \(plan.perspective.rawValue) \(script?.id ?? "standard")", bookId: s.bookId, in: context)
     }
 
     private func newStory() {
@@ -113,11 +139,100 @@ struct StudioView: View {
         EventLog.append("story_started", detail: s.id, bookId: bookId, in: context)
     }
 
+    private func startFirstStory() {
+        tabRaw = StudioTab.stories.rawValue
+        if stories.isEmpty { newStory() }
+    }
+
     private func delete(_ s: StoryRecord) {
         EventLog.append("story_deleted", detail: s.title, bookId: s.bookId, in: context)
         context.delete(s)
         try? context.save()
         selectedId = nil
+    }
+
+    private func makeScript(from s: StoryRecord) {
+        selectedId = s.id
+        if let mine = allScripts.first(where: { $0.storyId == s.id }) { scriptId = mine.id } else { newScript() }
+        tabRaw = StudioTab.scripts.rawValue
+    }
+
+    /// The learner's own copy of the standard script, for the story that is open.
+    @discardableResult
+    private func newScript() -> ScriptRecord {
+        let name = selected.map { $0.title.isEmpty ? "Untitled story" : $0.title } ?? "New script"
+        let same = allScripts.filter { $0.title == name || $0.title.hasPrefix(name + " ") }.count
+        let s = ScriptRecord(title: same == 0 ? name : "\(name) \(same + 1)", storyId: selected?.id ?? "", steps: ScriptText.standard)
+        context.insert(s)
+        try? context.save()
+        scriptId = s.id
+        EventLog.append("script_made", detail: s.title, bookId: selected?.bookId ?? "", in: context)
+        return s
+    }
+
+    /// Adds a prompt or a clip to the end of a script (a new one if nil), and shows it there.
+    private func add(_ step: ScriptStep, to script: ScriptRecord?) {
+        let s = script ?? newScript()
+        s.steps.append(step)
+        try? context.save()
+        EventLog.append("script_step_added", detail: "\(s.title): \(step.text)", bookId: "", in: context)
+        scriptId = s.id
+        if let own = stories.first(where: { $0.id == s.storyId }) { selectedId = own.id }
+        tabRaw = StudioTab.scripts.rawValue
+    }
+}
+
+private enum StudioTab: String, CaseIterable {
+    case stories, scripts, prompts, media
+    var title: String { rawValue.capitalized }
+    var heading: String {
+        switch self {
+        case .stories: return "Tell what you learned as a story"
+        case .scripts: return "Turn a story into a script"
+        case .prompts: return "Build a prompt, or take one from the catalogue"
+        case .media: return "Recorded audio and video, ready to play"
+        }
+    }
+}
+
+/// A row in the Studio's left-hand lists.
+struct StudioRow: View {
+    let title: String
+    let line: String
+    let chip: (text: String, kind: ChipKind)?
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.ui(15, weight: .bold)).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.leading)
+                HStack {
+                    Text(line).font(.ui(13)).foregroundStyle(Theme.muted).lineLimit(1)
+                    Spacer(minLength: 4)
+                    if let chip { Chip(chip.text, chip.kind) }
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 12).fill(selected ? Color(hex: 0xFDE9E3) : Color.clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// "Add to a script": pick one of yours, or start a new one.
+struct AddToScript<L: View>: View {
+    let scripts: [ScriptRecord]
+    let pick: (ScriptRecord?) -> Void
+    @ViewBuilder let label: () -> L
+
+    var body: some View {
+        Menu {
+            ForEach(scripts) { s in Button(s.title) { pick(s) } }
+            Button { pick(nil) } label: { Label("A new script", systemImage: "plus") }
+        } label: { label() }
     }
 }
 
@@ -129,6 +244,7 @@ private struct StoryEditor: View {
     let takes: [TakeRecord]
     let onDeliver: () -> Void
     let onReview: (String) -> Void
+    let onScript: () -> Void
     let onDelete: () -> Void
     @Environment(\.modelContext) private var context
     @Query private var allCards: [CardRecord]
@@ -147,10 +263,12 @@ private struct StoryEditor: View {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .firstTextBaseline) {
                     TextField("Give your story a title", text: $story.title)
-                        .textFieldStyle(.plain).font(Theme.serif(28)).foregroundStyle(Theme.ink)
+                        .textFieldStyle(.plain).font(Theme.serif(22)).foregroundStyle(Theme.ink)
                     Spacer()
-                    Button { onDeliver() } label: { Label("Record a take", systemImage: "video.fill") }
-                        .buttonStyle(CoralButton())
+                    Button("Its script", action: onScript).buttonStyle(FillButton.quiet)
+                        .help("Choose the prompts and clips for this story's takes.")
+                    Button("\u{25CF} Record a take") { onDeliver() }
+                        .buttonStyle(FillButton(color: Theme.coral))
                         .help("Two minutes on camera. No retakes: each new take is a new perspective.")
                 }
                 Text("From \(bookTitle). Tell it as something that happened to you, using what the book taught you.")
@@ -177,13 +295,13 @@ private struct StoryEditor: View {
                         .font(.ui(12)).foregroundStyle(Theme.muted)
                 }
                 .padding(16)
-                .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
+                .background(RoundedRectangle(cornerRadius: 16).fill(Color.white))
 
                 Button(role: .destructive) { onDelete() } label: { Label("Delete story", systemImage: "trash") }
                     .foregroundStyle(Theme.coral)
             }
-            .padding(32)
-            .frame(maxWidth: 860, alignment: .leading)
+            .padding(.bottom, 20)
+            .frame(maxWidth: 940, alignment: .leading)
         }
     }
 
@@ -263,7 +381,7 @@ private struct StoryEditor: View {
             }
         }
         .padding(16)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.tealPale.opacity(0.5)))
+        .background(RoundedRectangle(cornerRadius: 16).fill(Theme.tealPale.opacity(0.5)))
     }
 
     private func cardMenu(_ id: String, placeholder: String, pick: @escaping (String) -> Void) -> some View {

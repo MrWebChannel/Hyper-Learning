@@ -6,6 +6,15 @@ struct TakeCue: Equatable, Identifiable {
     let role: TakeRole
     let cue: String
     let full: String
+    /// The clip to play while this cue shows, if any.
+    var clip: TakeClip?
+}
+
+/// A clip inside a take, and the second it stops at.
+struct TakeClip: Equatable {
+    let url: URL
+    let isVideo: Bool
+    let stopAt: Double
 }
 
 /// The surprise opener. Chosen at random when the take starts, so a pre-made clip can't know it.
@@ -40,7 +49,9 @@ struct TakePlan {
     let gestureCue: TakeCue
     let gestureAt: Double
 
-    static func make(story: StoryRecord, cards: [CardRecord], arrows: [ArrowRecord], previous: [TakeRecord]) -> TakePlan {
+    /// `script` is the learner's own; nil tells the story the standard way. `beliefs` fill blanks from the Mirror.
+    static func make(story: StoryRecord, cards: [CardRecord], arrows: [ArrowRecord], previous: [TakeRecord],
+                     script: [ScriptStep]? = nil, media: [MediaRecord] = [], beliefs: [String] = []) -> TakePlan {
         let bookCards = cards.filter { $0.bookId == story.bookId }
         let bookArrows = arrows.filter { $0.bookId == story.bookId }
         func text(_ id: String) -> String { bookCards.first { $0.id == id }?.text ?? "" }
@@ -92,7 +103,7 @@ struct TakePlan {
         }
         let from = arrow.map { text($0.fromCardId) } ?? ""
         let to = arrow.map { text($0.toCardId) } ?? ""
-        let beats = [
+        let storyBeats = [
             beat(.situation, "What was going on?", notes: story.situation, fallback: from),
             beat(.obstacle, "What got in the way, and how did it feel?", notes: story.obstacle,
                  fallback: lowering.map { "\(text($0.fromCardId)) lowers \(text($0.toCardId))" } ?? ""),
@@ -113,6 +124,34 @@ struct TakePlan {
                            full: "Why does \u{201C}\(f)\u{201D} \(verb) \u{201C}\(t)\u{201D}? You marked it as one of your weakest connections. Answer in your own words, right now.")
         }
 
+        var beats = storyBeats
+        var curveballInScript = false
+        if let script {
+            beats = script.flatMap { step -> [TakeCue] in
+                switch step.kind {
+                case .opener: return []          // always first, and always a surprise
+                case .zuzu:
+                    guard !curveballInScript, let c = curveball else { return [] }
+                    curveballInScript = true
+                    return [c]
+                case .clip:
+                    guard let m = media.first(where: { $0.id == step.mediaId }), let url = m.url else { return [] }
+                    let asks = step.askAt > 0 && !step.askText.isEmpty
+                    let play = TakeCue(role: .clip, cue: m.title, full: "Listen. The next cue comes up when the clip stops.",
+                                       clip: TakeClip(url: url, isVideo: m.isVideo, stopAt: asks ? step.askAt : m.duration))
+                    return asks ? [play, TakeCue(role: .say, cue: promptCue(step.askText), full: step.askText)] : [play]
+                case .say, .gesture:
+                    if let role = step.role, let own = storyBeats.first(where: { $0.role == role }) { return [own] }
+                    let values = PromptFill.values(step.fill, graph: [from, to].filter { !$0.isEmpty }, mirror: beliefs)
+                    let text = PromptFill.fill(step.text, with: values)
+                    let cue = step.cue.isEmpty ? promptCue(text) : step.cue
+                    return [TakeCue(role: step.kind == .gesture ? .gesture : .say, cue: cue, full: text)]
+                }
+            }
+            // A script of only an opener still needs something to say.
+            if beats.isEmpty { beats = storyBeats }
+        }
+
         let opener = OpenerGesture.allCases.randomElement() ?? .leftHand
         let curveballAt = Double.random(in: 45...80)
         var gestureAt = Double.random(in: 65...100)
@@ -125,11 +164,15 @@ struct TakePlan {
             openerCue: TakeCue(role: .opener, cue: opener.cue,
                                full: "\(opener.cue). This opener is picked at random when the take starts, so the video shows a live person."),
             beats: beats,
-            curveball: curveball, curveballAt: curveballAt,
+            // In a script that places Zu-zu's question, it comes up there instead of at a random moment.
+            curveball: curveballInScript ? nil : curveball, curveballAt: curveballAt,
             gestureCue: TakeCue(role: .gesture, cue: "Show with your hands how big that gap felt",
                                 full: "Hold both hands up where the camera can see them, as far apart as the gap felt. Only the positions of your wrists are kept, never your face."),
             gestureAt: gestureAt)
     }
+
+    /// A prompt is its own cue when it's short enough to read at a glance.
+    static func promptCue(_ s: String) -> String { s.split(separator: " ").count <= 9 ? s : cueWords(s, max: 9) }
 
     /// A few cue words from a longer note: the first clause, at most `max` words.
     static func cueWords(_ s: String, max: Int = 6) -> String {

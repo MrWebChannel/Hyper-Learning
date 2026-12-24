@@ -16,6 +16,11 @@ Kole, 2026-12-17 (v7 mock-ups on Miro). Everything runs on the Mac (Mac Catalyst
 - **Transcript** after the take, on device: SpeechAnalyzer / SpeechTranscriber (macOS 26), falling back to the on-device SFSpeechRecognizer. Never a server.
 - **Review:** the video with its burn-in, the timing log, the transcript with "p. N" chips where a phrase matches a thought (shared content words), signature check, Share video. No retake button.
 
+## Scripts (v0.1.53)
+- A take can follow the learner's own script. The surprise opener always comes first and the random mid-take gesture still comes. Zu-zu's question comes where the script puts it, or at a random moment if the script leaves it out.
+- A clip plays through the speakers during the take, so the microphone picks it up. A video clip's picture is on screen only, not in the recording. The clip's end, or its question, moves to the next cue; silence still never does.
+- `TakeRecord.scriptId` says which script was used. It isn't in the signed manifest; the log's rows show what was asked.
+
 ## Files
 `Model/TakeRecord.swift`, `Engine/TakePlan.swift`, `Engine/TakeDirector.swift`, `Engine/TakeCamera.swift`, `Engine/GestureWatcher.swift`, `Engine/TakeProcessing.swift`, `Views/TakeRecorderView.swift`, `Views/TakeReviewView.swift`. Camera Info.plist keys are in `Config/HyperLearning-Info.plist` (merged via `INFOPLIST_FILE` in `Config/Platforms.xcconfig`), so the project file is unchanged.
 

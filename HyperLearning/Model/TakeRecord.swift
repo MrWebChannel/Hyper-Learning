@@ -32,6 +32,8 @@ final class TakeRecord {
     var signature: String
     var publicKey: String
     var createdAt: Date
+    /// The learner's own script it was told from; empty for the standard one.
+    var scriptId: String = ""
 
     init(id: String, bookId: String, storyId: String, perspective: Perspective, arrowId: String, videoFile: String) {
         self.id = id
@@ -96,6 +98,8 @@ enum Perspective: String, CaseIterable, Codable {
 /// The parts of a take. The story beats are Kole's four; the app never shows them as an acronym.
 enum TakeRole: String, Codable {
     case opener, situation, obstacle, change, outcome, curveball, gesture
+    /// Steps from a script: a prompt that isn't one of the four beats, and a clip being played.
+    case say, clip
 
     var label: String {
         switch self {
@@ -106,6 +110,8 @@ enum TakeRole: String, Codable {
         case .outcome: return "Outcome"
         case .curveball: return "\(Agent.name) asks"
         case .gesture: return "Gesture"
+        case .say: return "Say"
+        case .clip: return "Clip"
         }
     }
 
