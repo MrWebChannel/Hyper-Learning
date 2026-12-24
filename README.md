@@ -23,7 +23,7 @@ You need a Mac with **Xcode 26** (free on the Mac App Store). Steps:
 3. **Pick an iPad.** At the top of the Xcode window, in the middle, you'll see **HyperLearning ›** followed by a device name. Click the device name and choose an iPad under **iOS Simulators**, for example **iPad Air 11-inch (M3)** or **iPad Pro 13-inch (M4)**.
 4. **Run.** Press **⌘R** (or the ▶ button at the top left). The first build takes a minute or two. The Simulator opens and the app launches.
 5. **Turn it sideways.** In the Simulator press **⌘→** (Device → Rotate Right). The app is designed for landscape.
-6. **Add the PDF.** In the Library, tap the dashed **+** cover and choose **Add the sample (5-E paper)**, then **Play the graph**: the 5-E paper is bundled. To add any other PDF: drag the PDF file from Finder onto the Simulator window, choose **On My iPad** in the Files sheet and tap **Save**. Then in the app tap **+ → Import a PDF…**, tap **Browse**, then **On My iPad**, and pick the file.
+6. **Add the PDF.** In the Library, click **Add a course or PDF** and choose **Add the sample (5-E paper)**, then **Play the graph** or **Open in the Workshop**: the 5-E paper is bundled. To add any other PDF: drag the PDF file from Finder onto the Simulator window, choose **On My iPad** in the Files sheet and tap **Save**. Then in the app tap **Add a course or PDF → Import a PDF…**, tap **Browse**, then **On My iPad**, and pick the file.
 
 **If something goes wrong**
 - *"Signing for HyperLearning requires a development team"*: click **HyperLearning** at the top of the left sidebar, then the **HyperLearning** target, then **Signing & Capabilities**, and choose your name (Personal Team) under **Team**. The simulator normally doesn't need this; a real iPad does.
@@ -47,6 +47,8 @@ You need a Mac with **Xcode 26** (free on the Mac App Store). Steps:
 |---|---|
 | Library and PDF import (PDFKit), sample PDF | `Views/LibraryView.swift`, `PDF/PDFStore.swift` |
 | Kole's Empathic Sense Making questions (five lenses, lens map, slots filled from the PDF page on device) | `Model/Framework.swift`, lens bar in `Views/WorkspaceView.swift`, `AI/AITasks.swift` |
+| Courses: shelves, course page, course editor, knowledge domains | `Model/Course.swift`, `Views/LibraryView.swift`, `Views/CoursePage.swift`, `Engine/KnowledgeMap.swift` |
+| The six steps and the course switcher, on top of every room | `Model/LearningStep.swift`, `Views/RoomStrip.swift` |
 | Hold-to-talk voice answers (on-device speech) | `AI/VoiceInput.swift` |
 | Cards and arrows: raises/lowers, low/med/high, page, Plutchik feeling; hunches dashed, page-backed solid | `Views/GraphCanvas.swift`, `Views/InspectorPanel.swift` |
 | SwiftData kept flat (arrows store card ids) | `Model/Records.swift` |
@@ -65,9 +67,13 @@ Not in this slice yet: the self graph and bridges, scenarios, crystal arrows (re
 - **Storage:** SwiftData (flat models) for the learner's live, private state (graphs, edits, self graph); YAML for authored, shareable content (frameworks and scenarios). GRDB is the fallback if SwiftData gets in the way.
 - **PDFs:** the app keeps only a page index to find and show passages. It never stores a graph derived from the PDF.
 
-## The 6 S's
+## The six steps
 
-The learning path, and the app's main navigation: Sense-Making, Scripting, Scenarios, Simulations, Stand & Deliver, Scaling. The MVP starts with Sense-Making and the Zu-zu teaching loop.
+Sense-Making, Scripting, Scenarios, Simulations, Scoping, Scaling. They run along the top of every room; click one to read what it means. The first two are counted from your own work (thoughts, connections, tests of Zu-zu, takes). The other four open in later builds.
+
+## Courses
+
+In the Library, choose **Add a course or PDF → New course…**: name it, list its knowledge domains and sections, and pick its PDFs. Choose a course at the top right and the Library, Workshop, Studio and the Office dashboards show only that course. The Mirror stays whole, because it is about you, not a course. Deleting a course keeps its PDFs and your work.
 
 ## Run on your Mac (no developer account needed)
 
@@ -103,7 +109,7 @@ The first build after this change fetches the FluidAudio package, which takes a 
 
 ## Buyer test
 
-In the Library, press **Buyer test**. It answers three questions before we build courses with a buyer: does the on-device AI hear the right point, how long does each answer take, and do two voices sound good enough? Marcus and his kitchens are made up.
+In the Library, choose **Tests → Buyer test**. It answers three questions before we build courses with a buyer: does the on-device AI hear the right point, how long does each answer take, and do two voices sound good enough? Marcus and his kitchens are made up.
 
 1. **Zu-zu calls**: Zu-zu says only what is on its board. Load "Board with a gap" to see the call break.
 2. **You call**: hold the mic (or type), fix any wrong words, then press Say it. Mark whether Marcus heard you right.

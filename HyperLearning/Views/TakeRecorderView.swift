@@ -131,7 +131,7 @@ struct TakeRecorderView: View {
         let plan = director.plan
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                SmallCaps("Studio \u{00B7} Stand & Deliver", color: Theme.coral)
+                SmallCaps("Studio \u{00B7} New take", color: Theme.coral)
                 Text(story.title.isEmpty ? "Your take" : story.title).font(Theme.serif(28)).foregroundStyle(Theme.ink)
 
                 VStack(alignment: .leading, spacing: 6) {

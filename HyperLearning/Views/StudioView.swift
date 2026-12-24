@@ -7,8 +7,10 @@ import SwiftData
 /// The four beats are Kole's; the app shows them as plain questions, never as an acronym.
 struct StudioView: View {
     let bookId: String
+    /// The PDFs of the chosen course, or nil for all courses.
+    let courseBooks: Set<String>?
     @Environment(\.modelContext) private var context
-    @Query(sort: \StoryRecord.createdAt, order: .reverse) private var stories: [StoryRecord]
+    @Query(sort: \StoryRecord.createdAt, order: .reverse) private var allStories: [StoryRecord]
     @Query private var books: [BookRecord]
     @State private var selectedId: String?
     @Query(sort: \TakeRecord.createdAt, order: .reverse) private var takes: [TakeRecord]
@@ -17,6 +19,7 @@ struct StudioView: View {
     @State private var recording: (story: StoryRecord, plan: TakePlan)?
     @State private var reviewingId: String?
 
+    private var stories: [StoryRecord] { allStories.filter { courseBooks?.contains($0.bookId) ?? true } }
     private var selected: StoryRecord? { stories.first { $0.id == selectedId } ?? stories.first }
 
     var body: some View {

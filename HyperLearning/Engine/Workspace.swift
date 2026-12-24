@@ -51,8 +51,6 @@ final class Workspace {
     /// The last simulation, kept for the ending card and the level line.
     var simResult: SimResult?
     var simBeatShown = 0
-    /// Which of the six S's the learner is on (0 Sense-Making, 3 Simulations).
-    var sixS: Int { (simResult != nil || (isPlaying && !meters.isEmpty)) ? 3 : 0 }
     var isPlaying = false
     var activeCardId: String?
     var activeArrowId: String?

@@ -5,11 +5,13 @@ import SwiftData
 /// Each asks the same thing: do your values (Mirror), arguments (Workshop) and stories (Studio) agree?
 /// Mock-ups v5.1, M4 and M5.
 struct OfficeView: View {
+    /// The PDFs of the chosen course, or nil for all courses. Values always come from the whole Mirror.
+    let courseBooks: Set<String>?
     @Environment(\.modelContext) private var context
     @Query private var selfCards: [SelfCardRecord]
-    @Query private var arrows: [ArrowRecord]
+    @Query private var allArrows: [ArrowRecord]
     @Query private var cards: [CardRecord]
-    @Query(sort: \StoryRecord.createdAt, order: .reverse) private var stories: [StoryRecord]
+    @Query(sort: \StoryRecord.createdAt, order: .reverse) private var allStories: [StoryRecord]
     @AppStorage("office.framework") private var frameworkRaw = FoundationFramework.haidt.rawValue
     /// Kole (2026-12-17): Consilience Play lives in the Office, beside the three dashboards.
     /// "dash" (the three dashboards), "play" (Consilience Play) or "sheets" (starter sheets, said vs shown).
@@ -18,6 +20,8 @@ struct OfficeView: View {
     @State private var answer = ""
     @State private var wording: String?
 
+    private var arrows: [ArrowRecord] { allArrows.filter { courseBooks?.contains($0.bookId) ?? true } }
+    private var stories: [StoryRecord] { allStories.filter { courseBooks?.contains($0.bookId) ?? true } }
     private var framework: FoundationFramework { FoundationFramework(rawValue: frameworkRaw) ?? .haidt }
 
     private func cardName(_ id: String) -> String { cards.first { $0.id == id }?.text ?? "?" }
@@ -58,6 +62,10 @@ struct OfficeView: View {
             HStack(alignment: .top, spacing: 24) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 6) {
+                        if courseBooks != nil {
+                            Text("Arguments and stories are from this course only. Values are from your whole Mirror.")
+                                .font(.system(size: 13)).foregroundStyle(Theme.ink)
+                        }
                         columnHeads
                         ForEach(rows) { r in row(r) }
                         if framework == .haidt { consilienceRow(score, rows) }
