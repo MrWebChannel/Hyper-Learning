@@ -18,7 +18,9 @@ struct ScriptsTab: View {
     let onReview: (String) -> Void
     let onPrompts: () -> Void
     let onMedia: () -> Void
+    let onBoards: () -> Void
     @Environment(\.modelContext) private var context
+    @Query private var boards: [BoardRecord]
     @State private var deleting = false
 
     private var script: ScriptRecord? { scripts.first { $0.id == scriptId } }
@@ -170,20 +172,20 @@ struct ScriptsTab: View {
                 Button("Make my own copy", action: onNew).buttonStyle(FillButton.quiet)
             }
         } else {
-            HStack(spacing: 10) {
+            FlowRow(spacing: 14) {
                 Button("+ Add a prompt", action: onPrompts)
                 Button("+ Add a clip", action: onMedia)
+                Button("+ Add a board", action: onBoards)
                 if !steps.contains(where: { $0.kind == .zuzu }) {
                     Button("+ \(Agent.name)'s question") {
                         change { $0 + [ScriptStep(kind: .zuzu, text: "One question you have not seen", seconds: 20)] }
                     }
                 }
-                Spacer(minLength: 0)
                 Button("Delete script") { deleting = true }
             }
             .buttonStyle(.plain)
             .font(.ui(14, weight: .bold)).foregroundStyle(Theme.quietInk)
-            .padding(.horizontal, 16).frame(minHeight: 44)
+            .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
             .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color(hex: 0xCFC7B8), style: StrokeStyle(lineWidth: 2, dash: [7, 6])))
         }
     }
@@ -194,6 +196,7 @@ struct ScriptsTab: View {
         case .say: return Theme.coral
         case .clip: return Theme.teal
         case .zuzu: return Theme.violet
+        case .board: return Theme.coralInk
         }
     }
 
@@ -201,6 +204,10 @@ struct ScriptsTab: View {
         switch step.kind {
         case .opener: return "Picked when you press Start"
         case .zuzu: return "Taken from your weakest connection"
+        case .board:
+            let all = boards.map(\.graphic) + BoardGraphic.builtIn
+            guard let b = all.first(where: { $0.id == step.mediaId }) else { return "This board was deleted, so the take skips it" }
+            return "Board: \(b.title). \(Agent.name) picks up to \(BoardCue.picks) pieces and asks how and why"
         case .clip:
             guard media.contains(where: { $0.id == step.mediaId }) else { return "This clip was removed, so the take skips it" }
             return step.askText.isEmpty ? "From Media" : "From Media. Stops at \(ScriptText.clock(Int(step.askAt))) to ask: \(step.askText)"

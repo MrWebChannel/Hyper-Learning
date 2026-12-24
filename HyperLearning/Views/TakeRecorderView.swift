@@ -81,6 +81,7 @@ struct TakeRecorderView: View {
             case .opener: voice?.speak(cue.cue + ".")
             case .curveball: voice?.speak("Quick question. " + cue.cue)
             case .gesture: voice?.speak(cue.cue + ".")
+            case .move: if cue.board?.ask != .arrange { voice?.speak(cue.cue) }
             default: break
             }
         }
@@ -111,22 +112,64 @@ struct TakeRecorderView: View {
 
     // MARK: The stage
 
-    private var stage: some View {
+    @ViewBuilder private var stage: some View {
+        if let b = director.current?.board, director.phase == .recording { boardStage(b) } else { videoStage }
+    }
+
+    /// While a board is up it gets the room, and the picture moves to the corner (v9 mock-ups, screen 14).
+    private func boardStage(_ b: BoardCue) -> some View {
+        HStack(alignment: .top, spacing: 20) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 8) {
+                    Text(b.board.title).font(Theme.serif(22)).foregroundStyle(Theme.ink).lineLimit(1)
+                    Spacer(minLength: 8)
+                    boardStep("Arrange", b.ask == .arrange)
+                    boardStep("How", { if case .how = b.ask { return true }; return false }())
+                    boardStep("Why", { if case .why = b.ask { return true }; return false }())
+                }
+                Text(director.showing?.cue ?? "").font(Theme.serif(24)).foregroundStyle(Theme.coralInk)
+                    .fixedSize(horizontal: false, vertical: true)
+                BoardCanvas(board: b.board, pieces: director.pieces, selected: nil, lit: director.litPiece,
+                            onSelect: { _ in }, onChange: { director.movePieces($0, moved: $1) })
+            }
+            .modifier(WhiteCard(padding: 16, fillsHeight: true))
+            ScrollView {
+                VStack(spacing: 14) {
+                    picture(Self.fit(CGSize(width: 290, height: 290)))
+                    rightPanel
+                }
+            }
+            .frame(width: 290)
+        }
+        .padding(20)
+    }
+
+    private func boardStep(_ title: String, _ on: Bool) -> some View {
+        Text(title).font(.ui(13, weight: .bold)).foregroundStyle(on ? Color.white : Theme.quietInk)
+            .padding(.horizontal, 13).padding(.vertical, 6).background(Capsule().fill(on ? Theme.coral : Theme.track))
+    }
+
+    /// The live picture with the prompts over it, as they are burned in.
+    private func picture(_ size: CGSize) -> some View {
+        ZStack(alignment: .topLeading) {
+            LivePreview(feed: director.camera.feed, mirrored: mirror)
+                .frame(width: size.width, height: size.height)
+            BurnInOverlay(state: director.burnIn, onToggle: { director.toggleExpand() })
+                .scaleEffect(size.width / CGFloat(TakeCamera.outWidth), anchor: .topLeading)
+                .frame(width: size.width, height: size.height, alignment: .topLeading)
+        }
+        .frame(width: size.width, height: size.height)
+        .clipShape(RoundedRectangle(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Theme.ink, lineWidth: 5))
+    }
+
+    private var videoStage: some View {
         HStack(alignment: .top, spacing: 20) {
             // The wide picture gets the setup column's room once you're recording, so the cues are easy to read.
             if director.phase == .ready { leftPanel.frame(width: 260) }
             GeometryReader { g in
                 let size = Self.fit(g.size)
-                ZStack(alignment: .topLeading) {
-                    LivePreview(feed: director.camera.feed, mirrored: mirror)
-                        .frame(width: size.width, height: size.height)
-                    BurnInOverlay(state: director.burnIn, onToggle: { director.toggleExpand() })
-                        .scaleEffect(size.width / CGFloat(TakeCamera.outWidth), anchor: .topLeading)
-                        .frame(width: size.width, height: size.height, alignment: .topLeading)
-                }
-                .frame(width: size.width, height: size.height)
-                .clipShape(RoundedRectangle(cornerRadius: 22))
-                .overlay(RoundedRectangle(cornerRadius: 22).stroke(Theme.ink, lineWidth: 5))
+                picture(size)
                 .overlay(alignment: .topTrailing) {
                     // On screen only: the video keeps the clip's sound, not its picture.
                     if let p = clipPlayer, director.showing?.clip?.isVideo == true {
@@ -254,7 +297,7 @@ struct TakeRecorderView: View {
     }
 
     private var progressChips: some View {
-        let cues = [TakeRole.opener.label] + director.plan.beats.map { [.say, .clip, .gesture].contains($0.role) ? $0.cue : $0.role.label }
+        let cues = [TakeRole.opener.label] + director.plan.beats.map { [.say, .clip, .gesture, .move].contains($0.role) ? $0.cue : $0.role.label }
         let at = director.beatIndex + 1          // 0 = opener
         return VStack(alignment: .leading, spacing: 8) {
             SmallCaps("Cues")
@@ -306,6 +349,7 @@ struct TakeRecorderView: View {
                 .keyboardShortcut(.space, modifiers: [])
                 .accessibilityHint("Moves the banner to the next cue")
                 Text(director.lastCueReached ? "That was the last cue. Keep going until the time is up, or stop now."
+                     : director.current?.board?.ask == .arrange ? "Drag the pieces and talk while you do it. Then press Next cue: \(Agent.name) picks some and asks about them."
                                              : "Swipe a hand sideways to move on. The button and the space bar do the same.")
                     .font(.ui(13)).foregroundStyle(director.lastCueReached ? Theme.coral : Theme.muted)
                 progressChips
@@ -402,6 +446,13 @@ struct BurnInOverlay: View {
                 if !state.camera.isEmpty { Text(state.camera).lineLimit(1).chip() }
             }
             .padding(28)
+            .overlay(alignment: .topTrailing) {
+                if let b = state.board {
+                    BoardStill(picture: b, width: 400, numbered: true)
+                        .padding(10).background(RoundedRectangle(cornerRadius: 18).fill(Color.white.opacity(0.94)))
+                        .padding(.top, 88).padding(.trailing, 28)
+                }
+            }
             Spacer()
             VStack(alignment: .leading, spacing: 14) {
                 if let rel = state.relation {

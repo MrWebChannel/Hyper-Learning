@@ -13,6 +13,8 @@ struct BurnInState: Equatable {
     var remaining = Int(TakePlan.length)
     var recording = false
     var camera = ""
+    /// The board as it stands, drawn small in the corner while it is being arranged or explained.
+    var board: BoardPicture?
 }
 
 /// Runs one take: the camera gate, the opener, the cues, the curveball and gesture, the countdown and the log.
@@ -41,6 +43,10 @@ final class TakeDirector {
     @ObservationIgnored var micLevel: Float = -160
     var lastCueReached = false
     var savedTakeId: String?
+    /// Each board of this take and where its pieces are now, by board id.
+    private var boards: [String: (graphic: BoardGraphic, pieces: [BoardPiece])] = [:]
+    /// The pieces Zu-zu has picked so far, by board id.
+    private var picks: [String: [String]] = [:]
     /// The cameras on offer (id, name), best first, and the one in use.
     var cameras: [(id: String, name: String)] = []
     var cameraId = ""
@@ -91,7 +97,8 @@ final class TakeDirector {
         let cue = showing
         return BurnInState(role: cue?.role, cue: cue?.cue ?? "", full: cue?.full ?? "", expanded: expanded,
                            relation: plan.relation, remaining: remaining, recording: phase == .recording,
-                           camera: camera.cameraName)
+                           camera: camera.cameraName,
+                           board: current?.board.map { BoardPicture(board: $0.board, pieces: pieces, lit: litPiece) })
     }
 
     private func now() -> Double? { startHost.map { CACurrentMediaTime() - $0 } }
@@ -193,7 +200,8 @@ final class TakeDirector {
 
         // Random moments, picked at record time. Never on top of another interruption.
         guard beatIndex >= 0, interrupt == nil, t - interruptClosedAt > 6,
-              current?.role != .clip, current?.role != .gesture, current?.role != .curveball else { return }
+              current?.role != .clip, current?.role != .gesture, current?.role != .curveball,
+              current?.board?.ask != .arrange else { return }
         if !curveballDone, t >= plan.curveballAt, let cb = plan.curveball {
             curveballDone = true
             show(cb)
@@ -231,8 +239,8 @@ final class TakeDirector {
         }
         // A scripted gesture: moving hands is the gesture itself until it has been seen.
         if current?.role == .gesture, how == "swipe", rows.last?.gestureSeen == nil { return }
-        if beatIndex + 1 < plan.beats.count {
-            goToBeat(beatIndex + 1, by: how)
+        if let next = nextBeat(from: beatIndex + 1) {
+            goToBeat(next, by: how)
         } else {
             lastCueReached = true
             log("advance_after_last", how)
@@ -249,10 +257,68 @@ final class TakeDirector {
     private func goToBeat(_ i: Int, by how: String) {
         closeRow(role: current?.role, by: how)
         beatIndex = i
-        current = plan.beats[i]
+        let cue = worded(plan.beats[i])
+        current = cue
         expanded = false
-        if plan.beats[i].role == .gesture { watcher.reset() }
-        addRow(plan.beats[i], listen: plan.beats[i].role != .gesture && plan.beats[i].role != .clip)
+        if cue.role == .gesture { watcher.reset() }
+        addRow(cue, listen: cue.role != .gesture && cue.role != .clip)
+    }
+
+    // MARK: Boards
+
+    /// The pieces of the board on show.
+    var pieces: [BoardPiece] { current?.board.flatMap { boards[$0.board.id]?.pieces } ?? [] }
+
+    /// The piece being asked about.
+    var litPiece: String? {
+        guard let b = current?.board else { return nil }
+        switch b.ask {
+        case .arrange: return nil
+        case .how(let n), .why(let n):
+            let list = picks[b.board.id] ?? []
+            return n < list.count ? list[n] : nil
+        }
+    }
+
+    func movePieces(_ new: [BoardPiece], moved id: String) {
+        guard phase == .recording, let b = current?.board else { return }
+        boards[b.board.id] = (b.board, new)
+        if let p = new.first(where: { $0.id == id }) {
+            log("piece_moved", "\(p.called): " + (p.placed ? "\(b.board.area(of: p) ?? "board") at \(Int(p.x)),\(Int(p.y))" : "off the board"))
+        }
+    }
+
+    /// The next cue that can be asked. Fewer pieces on the board means fewer questions.
+    private func nextBeat(from start: Int) -> Int? {
+        guard start < plan.beats.count else { return nil }
+        return (start..<plan.beats.count).first { i in
+            guard let b = plan.beats[i].board else { return true }
+            let picked = picks[b.board.id] ?? []
+            switch b.ask {
+            case .arrange: return true
+            case .how: return (boards[b.board.id]?.pieces ?? []).contains { $0.placed && !picked.contains($0.id) }
+            case .why(let n): return n < picked.count
+            }
+        }
+    }
+
+    /// Picks the piece and words the question at the moment it comes up, so nobody can prepare for it.
+    private func worded(_ cue: TakeCue) -> TakeCue {
+        guard let b = cue.board else { return cue }
+        let id = b.board.id
+        if b.ask == .arrange {
+            if boards[id] == nil { boards[id] = (b.board, b.start) }
+            picks[id] = []
+            return cue
+        }
+        let now = boards[id]?.pieces ?? []
+        if case .how = b.ask, let p = now.filter({ $0.placed && !(picks[id] ?? []).contains($0.id) }).randomElement() {
+            picks[id, default: []].append(p.id)
+            log("piece_picked", p.called)
+            return TakeCue(role: .move, cue: BoardRules.howQuestion(p), full: BoardGraphic.how, board: b)
+        }
+        guard case .why(let n) = b.ask, let list = picks[id], n < list.count, let p = now.first(where: { $0.id == list[n] }) else { return cue }
+        return TakeCue(role: .move, cue: BoardRules.whyQuestion(p, in: now, on: b.board), full: BoardGraphic.why, board: b)
     }
 
     /// The clip reached its end, or the second where the question comes up.
@@ -391,6 +457,8 @@ final class TakeDirector {
             return
         }
 
+        // Dragging a piece moves a hand too, so a swipe means nothing here.
+        if current?.board?.ask == .arrange { return }
         if let dir = watcher.swipe(pose: pose, t: t) {
             log("swipe", dir.rawValue)
             advance(by: "swipe")
@@ -404,6 +472,7 @@ final class TakeDirector {
         phase = .saving
         closeRow(role: interrupt?.role, by: reason == "time" ? "time" : "finish")
         closeRow(role: current?.role, by: reason == "time" ? "time" : "finish")
+        for (id, b) in boards.sorted(by: { $0.key < $1.key }) { log("board_end", "\(id) \(TakeJSON.encode(b.pieces))") }
         log("end", reason)
         let duration = min(elapsed, TakePlan.length)
         camera.finishRecording { [weak self] ok in
@@ -428,6 +497,12 @@ final class TakeDirector {
         take.signature = signed.signature
         take.publicKey = signed.publicKey
         context.insert(take)
+        for b in boards.values where b.pieces.contains(where: \.placed) {
+            let a = ArrangementRecord(boardId: b.graphic.id, room: Room.studio.rawValue, bookId: bookId, pieces: b.pieces)
+            a.takeId = take.id
+            a.keptAt = Date()
+            context.insert(a)
+        }
         try? context.save()
         EventLog.append("take_recorded",
                         detail: "\(take.id) \(take.perspectiveRaw) \(Int(duration))s video \(take.videoSHA.prefix(16))",

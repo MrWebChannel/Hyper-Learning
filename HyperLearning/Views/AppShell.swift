@@ -56,7 +56,7 @@ struct AppShell: View {
                 case .mirror:
                     MirrorRoom().modifier(MockupScale())
                 case .studio:
-                    StudioView(bookId: openBook?.id ?? "", courseBooks: courseBooks)
+                    StudioView(bookId: openBook?.id ?? "", courseBooks: courseBooks, go: { room = $0 })
                 case .office:
                     OfficeView(courseBooks: courseBooks, openInWorkshop: { openInWorkshop($0, page: $1) }, go: { room = $0 })
                         .modifier(MockupScale())

@@ -67,6 +67,8 @@ struct OfficeView: View {
                 ConsiliencePlayView()
             case .sheets:
                 StarterSheetsView()
+            case .boards:
+                BoardsView(room: .office)
             case .dashboards:
                 dashboardPicker(score)
             HStack(alignment: .top, spacing: 24) {

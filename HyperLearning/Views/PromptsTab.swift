@@ -7,6 +7,8 @@ struct PromptsTab: View {
     let onAdd: (ScriptStep, ScriptRecord?) -> Void
     @Environment(\.modelContext) private var context
     @Query(sort: \PromptRecord.createdAt, order: .reverse) private var mine: [PromptRecord]
+    @Query(sort: \BoardRecord.createdAt, order: .reverse) private var madeBoards: [BoardRecord]
+    @State private var boardId = BoardGraphic.builtIn[0].id
     @State private var kind: StepKind = .say
     @State private var topic: Prompt.Topic = .story
     @State private var text = "If I ___, then ___, because ___"
@@ -19,8 +21,10 @@ struct PromptsTab: View {
 
     private var clean: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var cleanCue: String { cue.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var boards: [BoardGraphic] { madeBoards.map(\.graphic) + BoardGraphic.builtIn }
+    private var board: BoardGraphic { boards.first { $0.id == boardId } ?? BoardGraphic.builtIn[0] }
     private var fill: String {
-        guard text.contains(PromptFill.blank) else { return "" }
+        guard kind != .board, text.contains(PromptFill.blank) else { return "" }
         return [fromGraph ? "graph" : "", fromMirror ? "mirror" : ""].filter { !$0.isEmpty }.joined(separator: ",")
     }
 
@@ -47,21 +51,35 @@ struct PromptsTab: View {
             VStack(alignment: .leading, spacing: 16) {
                 SmallCaps("Prompt builder", color: Theme.coral)
                 group("What should you do?") {
-                    choice("Say", kind == .say) { kind = .say }
-                    choice("Gesture", kind == .gesture) { kind = .gesture }
+                    choice("Say", kind == .say) { choose(.say) }
+                    choice("Gesture", kind == .gesture) { choose(.gesture) }
+                    choice("Move a piece", kind == .board) { choose(.board) }
                 }
                 VStack(alignment: .leading, spacing: 7) {
-                    SmallCaps("Write it, with blanks")
+                    SmallCaps(kind == .board ? "Write what to arrange" : "Write it, with blanks")
                     HStack(alignment: .top) {
                         TextField("What did you try?", text: $text, axis: .vertical)
                             .textFieldStyle(.plain).font(Theme.serif(20)).foregroundStyle(Theme.ink).lineLimit(2...4)
-                        Button("+ Blank") { text += (text.isEmpty || text.hasSuffix(" ") ? "" : " ") + PromptFill.blank }
-                            .buttonStyle(FillButton(color: Color(hex: 0xFDE9E3), text: Theme.coral))
+                        if kind != .board {
+                            Button("+ Blank") { text += (text.isEmpty || text.hasSuffix(" ") ? "" : " ") + PromptFill.blank }
+                                .buttonStyle(FillButton(color: Color(hex: 0xFDE9E3), text: Theme.coral))
+                        }
                     }
                     .padding(14)
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.rule, lineWidth: 1.5))
                 }
-                if text.contains(PromptFill.blank) {
+                if kind == .board {
+                    group("Board") {
+                        Menu {
+                            ForEach(boards) { b in Button(b.title) { boardId = b.id } }
+                        } label: {
+                            Text("\(board.title) \u{25BE}").font(.ui(13.5, weight: .bold)).foregroundStyle(Theme.ink)
+                                .padding(.horizontal, 15).padding(.vertical, 9).background(RoundedRectangle(cornerRadius: 12).fill(Theme.quiet))
+                        }
+                        .fixedSize()
+                        Text("\(Agent.name) then picks up to \(BoardCue.picks) pieces and asks how and why.").font(.ui(13)).foregroundStyle(Theme.muted)
+                    }
+                } else if text.contains(PromptFill.blank) {
                     group("Fill the blanks from") {
                         choice("My graph", fromGraph) { fromGraph.toggle() }
                         choice("My mirrors", fromMirror) { fromMirror.toggle() }
@@ -76,7 +94,7 @@ struct PromptsTab: View {
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.rule, lineWidth: 1.5))
                 }
                 HStack(alignment: .top, spacing: 26) {
-                    group("Time") { ForEach([15, 30, 60], id: \.self) { n in choice("\(n) s", seconds == n) { seconds = n } } }
+                    group("Time") { ForEach(kind == .board ? [60, 90, 120] : [15, 30, 60], id: \.self) { n in choice("\(n) s", seconds == n) { seconds = n } } }
                     group("Shelf") { ForEach(Prompt.Topic.allCases, id: \.self) { t in choice(t.rawValue, topic == t) { topic = t } } }
                 }
                 SmallCaps("How it looks")
@@ -159,8 +177,19 @@ struct PromptsTab: View {
         }
     }
 
+    /// Each kind starts with a time that suits it. A board has no blanks, so the example with blanks goes.
+    private func choose(_ k: StepKind) {
+        if (k == .board) != (kind == .board) {
+            seconds = k == .board ? 90 : 30
+            topic = k == .board ? .move : .story
+            if k == .board && text.contains(PromptFill.blank) { text = ""; cue = "" }
+        }
+        kind = k
+    }
+
     private func save() {
-        context.insert(PromptRecord(kind: kind, topic: topic, text: clean, cue: cleanCue, fill: fill, seconds: seconds))
+        context.insert(PromptRecord(kind: kind, topic: topic, text: clean, cue: cleanCue, fill: fill, seconds: seconds,
+                                    boardId: kind == .board ? board.id : ""))
         try? context.save()
         EventLog.append("prompt_made", detail: clean, bookId: "", in: context)
         search = ""

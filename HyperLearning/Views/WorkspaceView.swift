@@ -18,6 +18,8 @@ struct WorkspaceView: View {
     @State private var newCard: NewCardRequest?
     @State private var showLog = false
     @State private var offerReflect = false
+    /// A movable board covers the graph. Saved, so the Studio can send you straight to one.
+    @AppStorage("workshop.board") private var showBoard = false
 
     init(book: BookRecord) {
         self.book = book
@@ -40,6 +42,7 @@ struct WorkspaceView: View {
                     HStack {
                         Text(book.title).font(.ui(13, weight: .bold)).foregroundStyle(Theme.muted).lineLimit(1)
                         Spacer(minLength: 8)
+                        Button("Arrange a board") { showBoard = true }.buttonStyle(FillButton(color: Theme.teal))
                         CourseSwitcher()
                     }
                     LensPanel(ws: ws) { newCard = NewCardRequest(text: "", note: "") }
@@ -56,6 +59,7 @@ struct WorkspaceView: View {
             VStack(spacing: 0) {
                 StageBar(ws: ws, title: book.title, graph: graph,
                          onLog: { showLog = true },
+                         onBoard: { showBoard = true },
                          onAddCard: { newCard = NewCardRequest(text: "", note: "") })
                 ZStack(alignment: .top) {
                     GraphCanvas(ws: ws, cards: cards, arrows: arrows)
@@ -93,6 +97,7 @@ struct WorkspaceView: View {
                     .transition(.move(edge: .trailing))
             }
         }
+        .overlay { if showBoard { boardPage } }
         .animation(.easeInOut(duration: 0.25), value: ws.selectedCardId != nil || ws.selectedArrowId != nil)
         .sheet(item: $newCard) { req in
             NewCardSheet(lens: ws.lens, prompt: ws.prompt, currentPage: ws.currentPage,
@@ -124,7 +129,7 @@ struct WorkspaceView: View {
             // Kole: Reflect is the learner's button, but after 60 s of idle the app offers it once.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(5))
-                if newCard == nil && !showLog && !offerReflect && ws.shouldOfferReflect() {
+                if newCard == nil && !showLog && !showBoard && !offerReflect && ws.shouldOfferReflect() {
                     ws.idleOffered = true
                     offerReflect = true
                 }
@@ -150,6 +155,20 @@ struct WorkspaceView: View {
         }
     }
 
+    /// Covers the graph, so the graph keeps its place underneath.
+    private var boardPage: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            RoomHeader(room: .workshop, title: Room.workshop.boardQuestion) {
+                BackLink(text: "Back to your graph") { showBoard = false }
+            }
+            BoardsView(room: .workshop, bookId: book.id)
+        }
+        .padding(.horizontal, 28).padding(.top, 18)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .modifier(MockupScale())
+        .background(Theme.paper)
+    }
+
     /// Changes whenever the learner edits a card or an arrow, so editing counts as activity.
     private func fingerprint(_ cards: [CardRecord], _ arrows: [ArrowRecord]) -> String {
         cards.map { "\($0.text)\($0.page)\($0.isEnd)" }.joined() + "|" +
@@ -164,6 +183,7 @@ struct StageBar: View {
     let title: String
     let graph: GraphSnapshot
     var onLog: () -> Void
+    var onBoard: () -> Void
     var onAddCard: () -> Void
 
     var body: some View {
@@ -174,6 +194,7 @@ struct StageBar: View {
             .buttonStyle(ChipStyle(selected: false))
             if !ws.showPDF {
                 Text(title).font(Theme.label(14)).foregroundStyle(Theme.teal).lineLimit(1)
+                Button("Arrange a board", action: onBoard).buttonStyle(ChipStyle(selected: false))
             }
             Spacer(minLength: 8)
             Button("Fluid: what if I flip it?") { ws.simMode = .fluid }

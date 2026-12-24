@@ -10,9 +10,13 @@ struct MediaTab: View {
     let scripts: [ScriptRecord]
     let courseId: String
     let onAdd: (ScriptStep, ScriptRecord?) -> Void
+    let onTry: (BoardGraphic) -> Void
+    let onOpen: (BoardGraphic, Room) -> Void
+    let onRooms: (BoardGraphic) -> Void
     @Environment(\.modelContext) private var context
     @Query private var courses: [CourseRecord]
-    @State private var filter = "All"
+    /// Saved, so "+ Add a clip" and "+ Add a board" in a script open the right shelf.
+    @AppStorage("media.filter") private var filter = "Movable"
     @State private var selectedId: String?
     @State private var link = ""
     @State private var choosing = false
@@ -29,6 +33,22 @@ struct MediaTab: View {
     private var selected: MediaRecord? { media.first { $0.id == selectedId } ?? media.first }
 
     var body: some View {
+        if filter == "Movable" {
+            BoardShelf(courseId: courseId, scripts: scripts, onAdd: onAdd, onTry: onTry, onOpen: onOpen, onRooms: onRooms) { filters }
+        } else {
+            clipShelf
+        }
+    }
+
+    private var filters: some View {
+        HStack(spacing: 7) {
+            ForEach(["All", "Audio", "Video", "Movable"], id: \.self) { f in
+                Button(f == "All" ? "All clips" : f) { filter = f }.buttonStyle(ChoiceButton(on: filter == f, color: Theme.ink))
+            }
+        }
+    }
+
+    private var clipShelf: some View {
         HStack(alignment: .top, spacing: 18) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .top, spacing: 14) {
@@ -37,11 +57,7 @@ struct MediaTab: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 if let problem { Text(problem).font(.ui(13.5)).foregroundStyle(Theme.coral) }
-                HStack(spacing: 7) {
-                    ForEach(["All", "Audio", "Video"], id: \.self) { f in
-                        Button(f) { filter = f }.buttonStyle(ChoiceButton(on: filter == f, color: Theme.ink))
-                    }
-                }
+                filters
                 clips
             }
             .frame(maxWidth: .infinity)
