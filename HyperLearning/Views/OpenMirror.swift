@@ -51,11 +51,11 @@ struct OpenMirror: View {
             HStack(alignment: .top, spacing: 18) {
                 VStack(alignment: .leading, spacing: 10) {
                     if !model.howTo.isEmpty {
-                        Text(model.howTo).font(.system(size: 15)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+                        Text(model.howTo).font(.ui(15)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
                     }
                     board
                     Text(model.group == .mine ? model.credit : "\(model.credit) The questions are our own wording.")
-                        .font(.system(size: 12.5)).foregroundStyle(Theme.muted)
+                        .font(.ui(12.5)).foregroundStyle(Theme.muted)
                 }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
@@ -64,10 +64,10 @@ struct OpenMirror: View {
                         otherThoughts
                     }
                 }
-                .frame(width: 340)
+                .frame(width: 372)
             }
         }
-        .padding(.horizontal, 32).padding(.top, 16).padding(.bottom, 14)
+        .padding(.horizontal, 28).padding(.vertical, 18)
         .onAppear { title = look?.title ?? "" }
         .onChange(of: look?.id) { _, _ in title = look?.title ?? title }
         .onChange(of: title) { _, new in
@@ -78,14 +78,8 @@ struct OpenMirror: View {
     }
 
     private var header: some View {
-        HStack(alignment: .bottom, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                SmallCaps("Mirror", color: Theme.violet)
-                Text(model.name).font(Theme.serif(30)).foregroundStyle(Theme.ink)
-            }
-            Spacer()
-            Button(action: onBack) { Label("All mirrors", systemImage: "chevron.left") }
-                .buttonStyle(ChipStyle(selected: false, dark: false))
+        RoomHeader(room: .mirror, title: model.name) {
+            BackLink(text: "All mirrors", action: onBack)
             if looks.count > 1 || (fresh && !looks.isEmpty) {
                 Menu {
                     ForEach(looks) { l in
@@ -96,12 +90,12 @@ struct OpenMirror: View {
                         }
                     }
                 } label: {
-                    Text("Earlier looks").font(Theme.label(13)).foregroundStyle(Theme.ink)
-                        .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Theme.segment))
+                    Text("Earlier looks").font(.ui(13.5, weight: .bold)).foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 15).padding(.vertical, 9).background(RoundedRectangle(cornerRadius: 12).fill(Theme.quiet))
                 }
                 .fixedSize()
             }
-            Button("See my graph", action: onGraph).buttonStyle(ChipStyle(selected: false, dark: false))
+            Button("See my graph", action: onGraph).buttonStyle(FillButton.quiet)
         }
     }
 
@@ -112,7 +106,7 @@ struct OpenMirror: View {
             VStack(spacing: 2) {
                 TextField("Name it", text: $title)
                     .textFieldStyle(.plain).font(Theme.serif(22)).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
-                Text(model.subject).font(.system(size: 13)).foregroundStyle(Theme.muted)
+                Text(model.subject).font(.ui(13)).foregroundStyle(Theme.muted)
             }
             ScrollView {
                 switch model.shape {
@@ -126,10 +120,10 @@ struct OpenMirror: View {
             HStack {
                 Text(model.shape == .forces ? "Click an arrow to make it stronger or weaker. Dot = the feeling on it."
                                             : "Drag thoughts between parts, or use +.")
-                    .font(.system(size: 13)).foregroundStyle(Theme.muted)
+                    .font(.ui(13)).foregroundStyle(Theme.muted)
                 Spacer()
                 if let kept = look?.keptAt {
-                    Text("Kept \(kept.formatted(date: .abbreviated, time: .omitted))").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                    Text("Kept \(kept.formatted(date: .abbreviated, time: .omitted))").font(.ui(13)).foregroundStyle(Theme.muted)
                     Button("Look again") { fresh = true; lookId = nil; title = "" }.buttonStyle(VioletButton(filled: true))
                 } else {
                     Button("Keep this look") { keep() }.buttonStyle(VioletButton(filled: true))
@@ -139,7 +133,7 @@ struct OpenMirror: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(RoundedRectangle(cornerRadius: 18).fill(Color.white))
+        .background(RoundedRectangle(cornerRadius: 16).fill(Color.white))
     }
 
     private var boxes: some View {
@@ -202,9 +196,9 @@ struct OpenMirror: View {
     private var scale: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text(model.ends.0).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.ink)
+                Text(model.ends.0).font(.ui(15, weight: .bold)).foregroundStyle(Theme.ink)
                 Spacer()
-                Text(model.ends.1).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.ink)
+                Text(model.ends.1).font(.ui(15, weight: .bold)).foregroundStyle(Theme.ink)
             }
             ForEach(model.parts) { p in
                 ForEach(placed(in: p.id)) { place in
@@ -212,7 +206,7 @@ struct OpenMirror: View {
                              remove: { takeOut(place) }, moved: { save("mirror_scale", place) })
                 }
                 HStack {
-                    Text(p.title).font(.system(size: 13)).foregroundStyle(Theme.muted)
+                    Text(p.title).font(.ui(13)).foregroundStyle(Theme.muted)
                     addMenu(p)
                 }
             }
@@ -239,7 +233,7 @@ struct OpenMirror: View {
                     if pointsRight { chip(place, color: color) }
                     Button { stronger(place) } label: {
                         Image(systemName: pointsRight ? "arrowshape.right.fill" : "arrowshape.left.fill")
-                            .font(.system(size: CGFloat(14 + place.strength * 9)))
+                            .font(.ui(CGFloat(14 + place.strength * 9)))
                             .foregroundStyle(color)
                             .frame(width: 56, height: 46)
                             .contentShape(Rectangle())
@@ -280,7 +274,7 @@ struct OpenMirror: View {
     private func partContent(_ p: MirrorPart, centered: Bool) -> some View {
         let color = tint(p.tone)
         return VStack(alignment: centered ? .center : .leading, spacing: 8) {
-            Text(p.title).font(.system(size: 14, weight: .bold))
+            Text(p.title).font(.ui(14, weight: .bold))
                 .foregroundStyle(p.tone == .plain ? Theme.muted : (p.tone == .accent ? Theme.violetDeep : color))
             ForEach(placed(in: p.id)) { chip($0, color: color) }
             addMenu(p)
@@ -289,7 +283,7 @@ struct OpenMirror: View {
 
     private func chip(_ place: MirrorPlacementRecord, color: Color) -> some View {
         HStack(alignment: .top, spacing: 8) {
-            Text(thought(place.selfCardId)?.text ?? "").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink)
+            Text(thought(place.selfCardId)?.text ?? "").font(.ui(14, weight: .semibold)).foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .onTapGesture { onFocus(place.selfCardId) }
             Spacer(minLength: 0)
@@ -333,7 +327,7 @@ struct OpenMirror: View {
             ForEach(ordered.prefix(12)) { t in Button(t.text) { put(t.id, in: p.id) } }
         } label: {
             Label("Add a thought", systemImage: "plus")
-                .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.muted)
+                .font(.ui(13, weight: .semibold)).foregroundStyle(Theme.muted)
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.rule, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
         }
@@ -347,7 +341,7 @@ struct OpenMirror: View {
             Text(p?.question ?? "").font(Theme.serif(22)).foregroundStyle(Theme.ink)
             HStack(alignment: .top, spacing: 8) {
                 TextField("Say it in your own words", text: $draft, axis: .vertical)
-                    .textFieldStyle(.plain).lineLimit(2...6).font(.system(size: 16)).foregroundStyle(Theme.ink)
+                    .textFieldStyle(.plain).lineLimit(2...6).font(.ui(16)).foregroundStyle(Theme.ink)
                     .padding(12).background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
                 MicButton(text: $draft)
             }
@@ -389,17 +383,17 @@ struct OpenMirror: View {
         let seats = sits(t.id).filter { $0.id != model.id }
         return MirrorPanel {
             SmallCaps("The same thought in other mirrors", color: Theme.violet)
-            Text("\u{201C}\(t.text)\u{201D}").font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.ink)
+            Text("\u{201C}\(t.text)\u{201D}").font(.ui(14, weight: .bold)).foregroundStyle(Theme.ink)
             if seats.isEmpty {
-                Text("Not in any other mirror yet.").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                Text("Not in any other mirror yet.").font(.ui(13)).foregroundStyle(Theme.muted)
             }
             ForEach(seats) { s in
                 Button { onOpen(s.id) } label: {
                     HStack(spacing: 12) {
                         MirrorIcon(model: s.model).frame(width: 60, height: 34)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(s.model.name).font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.ink)
-                            Text(s.part).font(.system(size: 12.5)).foregroundStyle(Theme.muted)
+                            Text(s.model.name).font(.ui(14, weight: .bold)).foregroundStyle(Theme.ink)
+                            Text(s.part).font(.ui(12.5)).foregroundStyle(Theme.muted)
                         }
                         Spacer(minLength: 0)
                     }
@@ -416,9 +410,9 @@ struct OpenMirror: View {
         if !free.isEmpty {
             MirrorPanel {
                 SmallCaps("Your other thoughts")
-                Text("Drag one into the mirror.").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                Text("Drag one into the mirror.").font(.ui(13)).foregroundStyle(Theme.muted)
                 ForEach(free.prefix(20)) { t in
-                    Text(t.text).font(.system(size: 14)).foregroundStyle(Theme.ink)
+                    Text(t.text).font(.ui(14)).foregroundStyle(Theme.ink)
                         .padding(.horizontal, 12).padding(.vertical, 8)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
@@ -529,7 +523,7 @@ private struct ScaleRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(text).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+                Text(text).font(.ui(15, weight: .semibold)).foregroundStyle(Theme.ink)
                 Spacer()
                 Button(action: remove) { Image(systemName: "xmark").foregroundStyle(Theme.muted) }
                     .buttonStyle(.plain).accessibilityLabel("Take it out of this mirror")

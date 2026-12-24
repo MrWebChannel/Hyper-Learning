@@ -45,7 +45,7 @@ struct MirrorRoom: View {
                     case .graph: MirrorGraphView(thoughts: kept)
                     }
                 }
-                .padding(.horizontal, 32).padding(.top, 16).padding(.bottom, 14)
+                .padding(.horizontal, 28).padding(.top, 18)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -60,26 +60,8 @@ struct MirrorRoom: View {
     }
 
     private var header: some View {
-        HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 2) {
-                SmallCaps("Mirror", color: Theme.violet)
-                Text(tab.heading).font(Theme.serif(30)).foregroundStyle(Theme.ink)
-            }
-            Spacer()
-            HStack(spacing: 4) {
-                ForEach(MirrorTab.allCases) { t in
-                    Button { tab = t } label: {
-                        Text(t.title)
-                            .font(.system(size: 13, weight: .bold))
-                            .padding(.horizontal, 12).padding(.vertical, 7)
-                            .foregroundStyle(tab == t ? Color.white : Theme.ink)
-                            .background(Capsule().fill(tab == t ? Theme.violet : Color.clear))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(3)
-            .background(Capsule().fill(Theme.segment))
+        RoomHeader(room: .mirror, title: tab.heading) {
+            PillTabs(options: MirrorTab.allCases, selection: $tab, label: { $0.title }, color: Theme.violet)
         }
     }
 
@@ -94,7 +76,7 @@ struct MirrorRoom: View {
                         if !mirrors.isEmpty {
                             VStack(alignment: .leading, spacing: 8) {
                                 SmallCaps(g.title, color: Theme.violet)
-                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], alignment: .leading, spacing: 10) {
+                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 148), spacing: 10)], alignment: .leading, spacing: 10) {
                                     ForEach(mirrors) { m in mirrorCard(m) }
                                 }
                             }
@@ -112,24 +94,26 @@ struct MirrorRoom: View {
                 }
                 .padding(.bottom, 14)
             }
-            .frame(width: 340)
+            .frame(width: 360)
         }
     }
 
     private func mirrorCard(_ m: MirrorModel) -> some View {
         let count = looks.filter { $0.mirrorId == m.id }.count
+        // The mirror Zu-zu suggests is outlined, as drawn.
         return Button { openId = m.id } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                MirrorIcon(model: m).frame(height: 66).frame(maxWidth: .infinity)
-                Text(m.name).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.ink)
-                Text(m.question).font(.system(size: 13)).foregroundStyle(Theme.muted)
+            VStack(alignment: .leading, spacing: 2) {
+                MirrorIcon(model: m).frame(height: 72).frame(maxWidth: .infinity).padding(.bottom, 8)
+                Text(m.name).font(.ui(15, weight: .bold)).foregroundStyle(Theme.ink)
+                Text(m.question).font(.ui(13)).foregroundStyle(Theme.muted)
                 Spacer(minLength: 0)
-                if count > 0 { Chip(text: "\(count) look\(count == 1 ? "" : "s")", color: Theme.violet) }
+                if m.group == .mine { Chip("Mine", .mine) } else if count > 0 { Chip("\(count) look\(count == 1 ? "" : "s")", .violet) }
             }
             .multilineTextAlignment(.leading)
-            .padding(13)
-            .frame(maxWidth: .infinity, minHeight: 172, alignment: .topLeading)
-            .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
+            .padding(.horizontal, 14).padding(.vertical, 13)
+            .frame(maxWidth: .infinity, minHeight: 186, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: 16).fill(Color.white))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.violet, lineWidth: m.id == suggested?.id ? 2 : 0))
         }
         .buttonStyle(.plain)
         .contextMenu {
@@ -142,7 +126,7 @@ struct MirrorRoom: View {
     private var waiting: some View {
         MirrorPanel {
             Text("\(pending.count) thought\(pending.count == 1 ? " is" : "s are") waiting for you to place \(pending.count == 1 ? "it" : "them") in the Lotus.")
-                .font(.system(size: 14)).foregroundStyle(Theme.ink)
+                .font(.ui(14)).foregroundStyle(Theme.ink)
             Button("Open the Lotus") { openId = MirrorModel.lotusId }.buttonStyle(VioletButton(filled: true))
         }
     }
@@ -151,27 +135,31 @@ struct MirrorRoom: View {
         MirrorPanel {
             SmallCaps("Looking at this thought", color: Theme.violet)
             if let t = focus {
-                Text("\u{201C}\(t.text)\u{201D}").font(Theme.serif(20)).foregroundStyle(Theme.ink)
-                Text(bookTitle(t.bookId)).font(.system(size: 13)).foregroundStyle(Theme.muted)
+                Text("\u{201C}\(t.text)\u{201D}").font(Theme.serif(21)).foregroundStyle(Theme.ink)
+                Text(bookTitle(t.bookId)).font(.ui(13)).foregroundStyle(Theme.muted)
                 Menu {
                     ForEach(thoughts) { o in Button(o.text) { focusId = o.id } }
                 } label: {
-                    Text("Choose another").font(Theme.label(13)).foregroundStyle(Theme.ink)
-                        .padding(.horizontal, 14).padding(.vertical, 8).background(Capsule().fill(Theme.segment))
+                    Text("Choose another").font(.ui(13.5, weight: .bold)).foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 15).padding(.vertical, 9).background(RoundedRectangle(cornerRadius: 12).fill(Theme.quiet))
                 }
                 .fixedSize()
             } else {
                 Text("No thoughts about yourself yet. Open any mirror and write one, or finish a Workshop session with Reflect.")
-                    .font(.system(size: 14)).foregroundStyle(Theme.muted)
+                    .font(.ui(14)).foregroundStyle(Theme.muted)
             }
         }
     }
 
+    private var suggested: MirrorModel? {
+        focus.flatMap { t in MirrorModel.suggestion(for: t.text, tried: Set(sits(t.id).map(\.id))) }
+    }
+
     @ViewBuilder private var suggestion: some View {
-        if let t = focus, let m = MirrorModel.suggestion(for: t.text, tried: Set(sits(t.id).map(\.id))) {
+        if let t = focus, let m = suggested {
             ZuzuCard {
                 Text("\(m.why) Want to try \(m.name)?").font(Theme.serif(18)).foregroundStyle(.white)
-                Text("You pick the mirror. I only suggest one.").font(.system(size: 13)).foregroundStyle(Theme.mutedOnDark)
+                Text("You pick the mirror. I only suggest one.").font(.ui(13)).foregroundStyle(Color(hex: 0xD9C8C1))
                 Button("Open \(m.name)") { focusId = t.id; openId = m.id }.buttonStyle(VioletButton(filled: true))
             }
         }
@@ -179,11 +167,21 @@ struct MirrorRoom: View {
 
     private var makePanel: some View {
         MirrorPanel {
-            SmallCaps("Make your own")
-            Text("Choose boxes, rings or a line, and write the question for each part.")
-                .font(.system(size: 14)).foregroundStyle(Theme.ink)
-            Button { making = true } label: { Label("Make a mirror", systemImage: "plus") }
-                .buttonStyle(VioletButton(filled: false))
+            SmallCaps("Where mirrors come from")
+            source("On by default", .on, "Known models, free for everyone")
+            source("Course", .course, "Can come with a course package")
+            source("Mine", .mine, "One you draw yourself")
+            Text("Add boxes, rings or a grid, and write the question for each part.")
+                .font(.ui(13)).foregroundStyle(Theme.muted)
+            Button("+ Make a mirror") { making = true }
+                .buttonStyle(FillButton(color: Theme.violetPale, text: Theme.violetDeep))
+        }
+    }
+
+    private func source(_ name: String, _ kind: ChipKind, _ text: String) -> some View {
+        HStack(spacing: 10) {
+            Chip(name, kind)
+            Text(text).font(.ui(13)).foregroundStyle(Theme.ink)
         }
     }
 
@@ -255,23 +253,6 @@ struct MirrorPanel<Content: View>: View {
     }
 }
 
-/// Zu-zu speaking, on the dark stage color.
-struct ZuzuCard<Content: View>: View {
-    @ViewBuilder let content: () -> Content
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            NovaFace(size: 36)
-            VStack(alignment: .leading, spacing: 10) {
-                SmallCaps(Agent.name, color: Theme.coralText)
-                content()
-            }
-        }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Theme.coralDeep))
-    }
-}
-
 // MARK: - My reflections
 
 /// Every thought about yourself, where it came from, and the mirrors it sits in.
@@ -287,7 +268,7 @@ private struct ReflectionList: View {
             LazyVStack(alignment: .leading, spacing: 10) {
                 if thoughts.isEmpty {
                     Text("Nothing here yet. What you say in Reflect, and what you write in a mirror, is kept here.")
-                        .font(.system(size: 15)).foregroundStyle(Theme.muted)
+                        .font(.ui(15)).foregroundStyle(Theme.muted)
                 }
                 ForEach(thoughts) { t in row(t) }
             }
@@ -298,13 +279,13 @@ private struct ReflectionList: View {
     private func row(_ t: SelfCardRecord) -> some View {
         HStack(alignment: .top, spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(t.text).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink)
+                Text(t.text).font(.ui(16, weight: .semibold)).foregroundStyle(Theme.ink)
                 Text("\(bookTitle(t.bookId)) \u{00B7} \(t.createdAt.formatted(date: .abbreviated, time: .omitted))")
-                    .font(.system(size: 12.5)).foregroundStyle(Theme.muted)
+                    .font(.ui(12.5)).foregroundStyle(Theme.muted)
                 FlowRow(spacing: 6) {
-                    if t.statusRaw == "pending" { Chip(text: "Waiting for you to place it", color: Theme.coral) }
+                    if t.statusRaw == "pending" { Chip("Waiting for you to place it", .coral) }
                     ForEach(sits(t.id)) { seat in
-                        Button { onOpen(seat.id) } label: { Chip(text: "\(seat.model.name): \(seat.part)", color: Theme.violet) }
+                        Button { onOpen(seat.id) } label: { Chip("\(seat.model.name): \(seat.part)", .violet) }
                             .buttonStyle(.plain)
                     }
                 }
@@ -396,9 +377,9 @@ private struct MirrorMaker: View {
                             .buttonStyle(VioletButton(filled: false))
                     } else if parts.count > shape.most {
                         Text("This shape holds \(shape.most) parts. Only the first \(shape.most) are saved.")
-                            .font(.system(size: 13)).foregroundStyle(Theme.coral)
+                            .font(.ui(13)).foregroundStyle(Theme.coral)
                     }
-                    if !ready { Text("Give it a name and at least two parts.").font(.system(size: 13)).foregroundStyle(Theme.muted) }
+                    if !ready { Text("Give it a name and at least two parts.").font(.ui(13)).foregroundStyle(Theme.muted) }
                 }
                 .padding(20)
             }
@@ -407,10 +388,10 @@ private struct MirrorMaker: View {
         .background(Theme.paper)
     }
 
-    private func label(_ t: String) -> some View { Text(t).font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.muted) }
+    private func label(_ t: String) -> some View { Text(t).font(.ui(13, weight: .bold)).foregroundStyle(Theme.muted) }
 
     private func box(_ hint: String, _ text: Binding<String>) -> some View {
-        TextField(hint, text: text).textFieldStyle(.plain).font(.system(size: 16)).foregroundStyle(Theme.ink)
+        TextField(hint, text: text).textFieldStyle(.plain).font(.ui(16)).foregroundStyle(Theme.ink)
             .padding(11).background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
     }
 

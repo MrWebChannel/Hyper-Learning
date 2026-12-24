@@ -9,36 +9,48 @@ struct CoursePage: View {
     let arrows: [ArrowRecord]
     let stories: [StoryRecord]
     let takes: [TakeRecord]
+    /// Times Zu-zu was tested on a PDF's graph.
+    let tests: (String) -> Int
+    let triedForceField: Bool
     let onBack: () -> Void
     let onEdit: () -> Void
     let onAddPDF: () -> Void
     let onOpenBook: (BookRecord) -> Void
     let onStudy: (BookRecord, Int?) -> Void
+    let go: (Room) -> Void
+    @State private var openSection: String?
     @Environment(\.modelContext) private var context
 
     private var color: Color { BookCover.color(course.colorIndex) }
 
     var body: some View {
         let sections = course.sections
+        if let s = sections.first(where: { $0.id == openSection }) {
+            SectionPage(section: s, work: work(on: s, in: sections), triedForceField: triedForceField,
+                        onBack: { openSection = nil }, onStudy: book(of: s) == nil ? nil : { study(s) }, go: go,
+                        onToggleDone: { toggleDone(s) })
+        } else {
+            page(sections)
+        }
+    }
+
+    private func page(_ sections: [CourseSection]) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .bottom, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    SmallCaps("Library \u{00B7} \(course.kind.title)")
-                    Text(course.title).font(Theme.serif(30)).foregroundStyle(Theme.ink).lineLimit(1)
-                }
-                Spacer()
-                Button(action: onBack) { Label("Back to the shelves", systemImage: "chevron.left") }
-                    .buttonStyle(ChipStyle(selected: false, dark: false))
-                Button(action: onEdit) { Label("Edit course", systemImage: "pencil") }
-                    .buttonStyle(ChipStyle(selected: false, dark: false))
+            RoomHeader(room: .library, title: course.title) {
+                BackLink(text: "Back to the shelves", action: onBack)
+                Button("Edit course", action: onEdit).buttonStyle(FillButton.quiet)
             }
             HStack(alignment: .top, spacing: 16) {
-                about(sections).frame(width: 300)
+                about(sections).frame(width: 340)
                 sectionList(sections).frame(maxWidth: .infinity)
-                work.frame(width: 340)
+                VStack(spacing: 14) {
+                    adds
+                    yourWork
+                }
+                .frame(width: 440)
             }
         }
-        .padding(.horizontal, 32).padding(.top, 16).padding(.bottom, 20)
+        .padding(.horizontal, 28).padding(.vertical, 18)
     }
 
     // MARK: What it is
@@ -48,31 +60,30 @@ struct CoursePage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     cover
-                    if !course.blurb.isEmpty { Text(course.blurb).font(.system(size: 15)).foregroundStyle(Theme.ink) }
+                    if !course.blurb.isEmpty { Text(course.blurb).font(.ui(14.5)).foregroundStyle(Theme.ink) }
                     if !course.domains.isEmpty {
                         VStack(alignment: .leading, spacing: 7) {
                             SmallCaps("Knowledge domains")
-                            FlowRow(spacing: 6) { ForEach(course.domains, id: \.self) { Chip(text: $0, color: color) } }
+                            FlowRow(spacing: 6) { ForEach(course.domains, id: \.self) { Chip($0, course.kind.chip) } }
                         }
                     }
                     if !course.goals.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: 5) {
                             SmallCaps("What you will be able to do")
-                            ForEach(course.goals, id: \.self) { Text($0).font(.system(size: 14)).foregroundStyle(Theme.ink) }
+                            ForEach(course.goals, id: \.self) { Text($0).font(.ui(13.5)).foregroundStyle(Color(hex: 0x4B5563)) }
                         }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let next = CourseText.current(sections) {
-                Button(next.number.isEmpty ? "Continue" : "Continue section \(next.number)") { study(next) }
-                    .buttonStyle(BigButtonStyle(color: color))
-                    .disabled(books.isEmpty)
+                Button(next.number.isEmpty ? "Continue" : "Continue section \(next.number)") { openSection = next.id }
+                    .buttonStyle(FillButton(color: color, wide: true))
             } else if let b = books.first {
-                Button("Open in the Workshop") { onStudy(b, nil) }.buttonStyle(BigButtonStyle(color: color))
+                Button("Open in the Workshop") { onStudy(b, nil) }.buttonStyle(FillButton(color: color, wide: true))
             }
         }
-        .modifier(CoursePanel())
+        .modifier(WhiteCard(fillsHeight: true))
     }
 
     /// The course as a record cover, with the record sliding out.
@@ -80,18 +91,19 @@ struct CoursePage: View {
         ZStack(alignment: .leading) {
             ZStack {
                 Circle().fill(Theme.ink)
-                Circle().stroke(Color(hex: 0x3A4558), lineWidth: 1).padding(20)
-                Circle().stroke(Color(hex: 0x3A4558), lineWidth: 1).padding(38)
-                Circle().fill(color).padding(54)
+                Circle().stroke(Color(hex: 0x3A4558), lineWidth: 1).padding(22)
+                Circle().stroke(Color(hex: 0x3A4558), lineWidth: 1).padding(40)
+                Circle().fill(color).padding(60)
             }
-            .frame(width: 150, height: 150)
-            .offset(x: 66)
-            Text(course.title).font(Theme.serif(22)).foregroundStyle(.white).lineLimit(4).minimumScaleFactor(0.7)
-                .padding(14)
-                .frame(width: 160, height: 160, alignment: .bottomLeading)
+            .frame(width: 164, height: 164)
+            .offset(x: 72)
+            Text(BookCover.breakable(course.title)).font(Theme.serif(BookCover.size(course.title, fits: 152, largest: 25)))
+                .foregroundStyle(.white).lineLimit(5)
+                .padding(12)
+                .frame(width: 176, height: 176, alignment: .bottomLeading)
                 .background(RoundedRectangle(cornerRadius: 14).fill(color))
         }
-        .frame(width: 220, height: 160, alignment: .leading)
+        .frame(width: 236, height: 176, alignment: .leading)
         .frame(maxWidth: .infinity)
         .accessibilityHidden(true)
     }
@@ -104,101 +116,136 @@ struct CoursePage: View {
             SmallCaps("Sections")
             if sections.isEmpty {
                 Text("No sections yet. List them with Edit course, and give each one the page it starts on.")
-                    .font(.system(size: 14)).foregroundStyle(Theme.muted)
+                    .font(.ui(14)).foregroundStyle(Theme.muted)
             }
             ScrollView {
-                VStack(spacing: 4) {
+                VStack(spacing: 0) {
                     ForEach(sections) { s in sectionRow(s, isCurrent: s.id == currentId) }
                 }
             }
-            if !sections.isEmpty {
-                Text("Click a section to open its PDF there. Click its circle when you've finished it.")
-                    .font(.system(size: 12)).foregroundStyle(Theme.muted)
-            }
         }
-        .modifier(CoursePanel())
+        .modifier(WhiteCard(fillsHeight: true))
     }
 
     private func sectionRow(_ s: CourseSection, isCurrent: Bool) -> some View {
-        HStack(spacing: 12) {
-            Button { toggleDone(s) } label: {
-                Image(systemName: s.done ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 20)).foregroundStyle(s.done ? Theme.teal : Theme.rule)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(s.done ? "Mark as not done" : "Mark as done")
-            Button { study(s) } label: {
-                HStack(spacing: 12) {
-                    if !s.number.isEmpty {
-                        Text(s.number).font(.system(size: 13, weight: .bold)).foregroundStyle(color).frame(minWidth: 28, alignment: .leading)
-                    }
-                    Text(s.title).font(.system(size: 16, weight: isCurrent ? .bold : .regular)).foregroundStyle(Theme.ink)
-                        .multilineTextAlignment(.leading)
-                    Spacer(minLength: 4)
-                    if isCurrent {
-                        Text("You are here").font(Theme.label(11)).foregroundStyle(.white)
-                            .padding(.horizontal, 9).padding(.vertical, 3).background(Capsule().fill(color))
-                    } else if s.page > 0 {
-                        Text("p. \(s.page)").font(.system(size: 12)).foregroundStyle(Theme.muted)
-                    }
+        Button { openSection = s.id } label: {
+            HStack(spacing: 12) {
+                Text(s.number).font(.ui(13, weight: .bold)).foregroundStyle(color)
+                    .frame(minWidth: s.number.isEmpty ? 0 : 26, alignment: .leading)
+                Text(s.title).font(.ui(16, weight: isCurrent ? .bold : .regular)).foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 4)
+                if s.done {
+                    Text("Done").font(.ui(12.5, weight: .bold)).foregroundStyle(Theme.teal)
+                } else if isCurrent {
+                    Text("You are here").font(.ui(11, weight: .bold)).foregroundStyle(.white)
+                        .padding(.horizontal, 9).padding(.vertical, 3).background(Capsule().fill(color))
                 }
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .disabled(books.isEmpty)
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, minHeight: 58)
+            .background(RoundedRectangle(cornerRadius: 10).fill(isCurrent ? color.opacity(0.13) : Color.clear))
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, 12).padding(.vertical, 11)
-        .background(RoundedRectangle(cornerRadius: 10).fill(isCurrent ? color.opacity(0.12) : Color.clear))
+        .buttonStyle(.plain)
     }
 
-    // MARK: Your work
+    // MARK: What it adds, and your work
 
-    private var work: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+    private var adds: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SmallCaps("What this course adds to your rooms").padding(.bottom, 8)
+            added(.workshop, books.isEmpty ? "No PDF yet" : "\(books.count) PDF\(books.count == 1 ? "" : "s") to build graphs from",
+                  "Each section opens at its own page.")
+            added(.mirror, "Nothing yet", "A course package can bring its own mirrors.")
+            added(.studio, "Nothing yet", "A course package can bring its own prompts.")
+            added(.office, "Dashboards for this course", "They count only the work you do in it.")
+        }
+        .modifier(WhiteCard())
+    }
+
+    private func added(_ room: Room, _ title: String, _ line: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Rectangle().fill(Theme.rule).frame(height: 1)
+            HStack(alignment: .top, spacing: 0) {
+                Text(room.title).font(.ui(14, weight: .bold)).foregroundStyle(room.color).frame(width: 98, alignment: .leading)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.ui(14, weight: .bold)).foregroundStyle(Theme.ink)
+                    Text(line).font(.ui(13)).foregroundStyle(Theme.muted)
+                }
+            }
+            .padding(.vertical, 11)
+        }
+    }
+
+    private var yourWork: some View {
+        let ids = Set(books.map(\.id))
+        let storyCount = stories.filter { ids.contains($0.bookId) }.count
+        let takeCount = takes.filter { ids.contains($0.bookId) }.count
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
                 SmallCaps("Your work in this course")
                 ForEach(books) { b in bookWork(b) }
                 if books.isEmpty {
                     Text("This course has no PDF yet. Add one to start building its graph.")
-                        .font(.system(size: 14)).foregroundStyle(Theme.muted)
+                        .font(.ui(14)).foregroundStyle(Theme.muted)
+                } else {
+                    fact("Studio", storyCount + takeCount == 0 ? "None yet"
+                         : "\(storyCount) stor\(storyCount == 1 ? "y" : "ies"), \(takeCount) take\(takeCount == 1 ? "" : "s")")
                 }
-                Button(action: onAddPDF) { Label("Add a PDF to this course", systemImage: "doc.badge.plus") }
-                    .buttonStyle(ChipStyle(selected: books.isEmpty, dark: false))
-                Divider()
-                let ids = Set(books.map(\.id))
-                let storyCount = stories.filter { ids.contains($0.bookId) }.count
-                let takeCount = takes.filter { ids.contains($0.bookId) }.count
-                Text("Studio: \(storyCount) stor\(storyCount == 1 ? "y" : "ies"), \(takeCount) take\(takeCount == 1 ? "" : "s")")
-                    .font(.system(size: 14)).foregroundStyle(Theme.ink)
+                Button("+ Add a PDF to this course", action: onAddPDF)
+                    .buttonStyle(books.isEmpty ? FillButton(color: color) : FillButton.quiet)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .modifier(CoursePanel())
+        .modifier(WhiteCard(fillsHeight: true))
+    }
+
+    private func fact(_ title: String, _ line: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title).font(.ui(14, weight: .bold)).foregroundStyle(Theme.ink).lineLimit(3).multilineTextAlignment(.leading)
+            Text(line).font(.ui(13)).foregroundStyle(Theme.muted)
+        }
     }
 
     private func bookWork(_ b: BookRecord) -> some View {
         let mine = cards.filter { $0.bookId == b.id }
         let links = arrows.filter { $0.bookId == b.id }
         return Button { onOpenBook(b) } label: {
-            VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 16) {
                 GraphPreview(cards: mine, arrows: links, dark: true)
-                    .frame(height: 120).frame(maxWidth: .infinity)
+                    .frame(width: 194, height: 138)
                     .background(Theme.stage)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
-                Text(b.title).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.ink)
-                    .lineLimit(2).multilineTextAlignment(.leading)
-                Text("\(mine.count) thought\(mine.count == 1 ? "" : "s"), \(links.count) connection\(links.count == 1 ? "" : "s")")
-                    .font(.system(size: 13)).foregroundStyle(Theme.muted)
+                VStack(alignment: .leading, spacing: 10) {
+                    fact(b.title, "\(b.pageCount) pages")
+                    fact("Graph", "\(mine.count) thought\(mine.count == 1 ? "" : "s"), \(links.count) connection\(links.count == 1 ? "" : "s")")
+                }
+                Spacer(minLength: 0)
             }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
 
     // MARK: Actions
 
+    private func book(of s: CourseSection) -> BookRecord? { books.first { $0.id == s.bookId } ?? books.first }
+
     private func study(_ s: CourseSection) {
-        guard let b = books.first(where: { $0.id == s.bookId }) ?? books.first else { return }
+        guard let b = book(of: s) else { return }
         onStudy(b, s.page > 0 ? s.page : nil)
+    }
+
+    /// The learner's work on one section: thoughts from its pages. Tests and takes belong to the whole PDF.
+    private func work(on s: CourseSection, in sections: [CourseSection]) -> StepProgress {
+        guard let b = book(of: s) else { return StepProgress() }
+        let pages = CourseText.pages(of: s, in: sections, firstBook: books.first?.id ?? "")
+        let mine = cards.filter { $0.bookId == b.id && (pages?.contains($0.page) ?? true) }
+        let ids = Set(mine.map(\.id))
+        return StepProgress(thoughts: mine.count,
+                            connections: arrows.filter { ids.contains($0.fromCardId) || ids.contains($0.toCardId) }.count,
+                            tests: tests(b.id), takes: takes.filter { $0.bookId == b.id }.count)
     }
 
     private func toggleDone(_ s: CourseSection) {
@@ -208,15 +255,6 @@ struct CoursePage: View {
         course.sections = list
         try? context.save()
         EventLog.append(list[i].done ? "section_done" : "section_reopened", detail: "\(course.title): \(s.label)", bookId: "", in: context)
-    }
-}
-
-private struct CoursePanel: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .padding(18)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(RoundedRectangle(cornerRadius: 18).fill(Color.white))
     }
 }
 
@@ -320,14 +358,14 @@ struct CourseEditor: View {
 
     private func field<Content: View>(_ name: String, @ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text(name).font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.muted)
+            Text(name).font(.ui(13, weight: .bold)).foregroundStyle(Theme.muted)
             content()
         }
     }
 
     private func box(_ hint: String, _ text: Binding<String>, lines: ClosedRange<Int>) -> some View {
         TextField(hint, text: text, axis: .vertical)
-            .textFieldStyle(.plain).lineLimit(lines).font(.system(size: 16)).foregroundStyle(Theme.ink)
+            .textFieldStyle(.plain).lineLimit(lines).font(.ui(16)).foregroundStyle(Theme.ink)
             .padding(11)
             .background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
     }
@@ -335,7 +373,7 @@ struct CourseEditor: View {
     @ViewBuilder private var bookPicker: some View {
         if books.isEmpty {
             Text("No PDFs in your Library yet. Save the course, then add its PDF from the course's page.")
-                .font(.system(size: 14)).foregroundStyle(Theme.muted)
+                .font(.ui(14)).foregroundStyle(Theme.muted)
         } else {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(books) { b in
@@ -344,7 +382,7 @@ struct CourseEditor: View {
                     } label: {
                         HStack(spacing: 10) {
                             Image(systemName: bookIds.contains(b.id) ? "checkmark.square.fill" : "square").foregroundStyle(Theme.teal)
-                            Text(b.title).font(.system(size: 15)).foregroundStyle(Theme.ink).lineLimit(1)
+                            Text(b.title).font(.ui(15)).foregroundStyle(Theme.ink).lineLimit(1)
                             Spacer(minLength: 0)
                         }
                         .padding(.vertical, 5)
@@ -364,7 +402,7 @@ struct CourseEditor: View {
                     box("Section title", $s.title, lines: 1...2)
                     TextField("Page", text: Binding(get: { s.page > 0 ? "\(s.page)" : "" },
                                                     set: { s.page = Int($0.filter(\.isNumber)) ?? 0 }))
-                        .textFieldStyle(.plain).font(.system(size: 16)).foregroundStyle(Theme.ink)
+                        .textFieldStyle(.plain).font(.ui(16)).foregroundStyle(Theme.ink)
                         .padding(11).frame(width: 74)
                         .background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
                     if chosenBooks.count > 1 { bookMenu($s) }
@@ -385,7 +423,7 @@ struct CourseEditor: View {
             ForEach(chosenBooks) { b in Button(b.title) { s.wrappedValue.bookId = b.id } }
         } label: {
             Text(chosenBooks.first { $0.id == s.wrappedValue.bookId }?.title ?? "First PDF")
-                .font(.system(size: 13, weight: .bold)).lineLimit(1).foregroundStyle(Theme.ink)
+                .font(.ui(13, weight: .bold)).lineLimit(1).foregroundStyle(Theme.ink)
                 .frame(width: 110)
         }
     }

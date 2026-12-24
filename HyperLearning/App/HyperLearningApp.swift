@@ -6,6 +6,8 @@ struct HyperLearningApp: App {
     let container: ModelContainer = HyperLearningApp.makeContainer()
     @State private var showSplash = true
 
+    init() { AppFonts.register() }
+
     var body: some Scene {
         WindowGroup {
             ZStack {

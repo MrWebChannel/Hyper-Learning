@@ -3,7 +3,7 @@ import SwiftData
 import UniformTypeIdentifiers
 
 /// The Library: your shelves of courses and PDFs, a page for each course, and a turntable for each PDF
-/// (v9 mock-ups, screens 1 and 2). Picking a course in the strip above opens its page.
+/// (v9 mock-ups, screens 1 and 2). Picking a course in the course switcher opens its page.
 struct LibraryView: View {
     @Binding var courseId: String
     /// Opens a PDF in the Workshop, at the given page if there is one.
@@ -18,7 +18,12 @@ struct LibraryView: View {
     @Query private var bridges: [BridgeRecord]
     @Query(sort: \SelfCardRecord.createdAt, order: .reverse) private var selfCards: [SelfCardRecord]
     @Query(sort: \StoryRecord.createdAt, order: .reverse) private var stories: [StoryRecord]
-    @Query private var takes: [TakeRecord]
+    @Query(sort: \TakeRecord.createdAt, order: .reverse) private var takes: [TakeRecord]
+    @Query private var sessions: [SessionRecord]
+    @Query(sort: \MirrorLookRecord.createdAt, order: .reverse) private var looks: [MirrorLookRecord]
+    @Query private var placements: [MirrorPlacementRecord]
+    @Query private var myMirrors: [MyMirrorRecord]
+    @AppStorage("ui.fullSize") private var fullSize = true
 
     @State private var shelf: LibraryShelf = .everything
     /// The PDF whose turntable is open, if any.
@@ -36,12 +41,14 @@ struct LibraryView: View {
             if let b = books.first(where: { $0.id == openBookPage }) {
                 BookPage(book: b, courses: courses,
                          cards: cards.filter { $0.bookId == b.id }, arrows: arrows.filter { $0.bookId == b.id },
+                         tests: tests(b.id), takes: takes.filter { $0.bookId == b.id }.count,
                          onBack: { openBookPage = nil }, onOpen: { openInWorkshop(b, nil) }, onRemove: { remove(b) })
                     .id(b.id)
             } else if let c = course {
                 CoursePage(course: c, books: books(in: c), cards: cards, arrows: arrows, stories: stories, takes: takes,
+                           tests: tests, triedForceField: looks.contains { $0.mirrorId == "force" },
                            onBack: { courseId = "" }, onEdit: { editing = CourseEdit(course: c) },
-                           onAddPDF: { importing = true }, onOpenBook: { openBookPage = $0.id }, onStudy: openInWorkshop)
+                           onAddPDF: { importing = true }, onOpenBook: { openBookPage = $0.id }, onStudy: openInWorkshop, go: go)
                     .id(c.id)
             } else {
                 shelves
@@ -76,103 +83,132 @@ struct LibraryView: View {
             GeometryReader { geo in
                 HStack(alignment: .top, spacing: 18) {
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 20) {
+                        VStack(alignment: .leading, spacing: 18) {
                             if shelf == .everything { pickUp }
                             ForEach(shelfNames, id: \.self) { name in courseShelf(name) }
+                            if shelf == .everything && courses.isEmpty { firstCourseShelf }
                             if shelf == .everything || shelf == .pdfs { pdfShelf }
                             if shelf != .everything && shelf != .pdfs && shelfNames.isEmpty { emptyShelf }
                         }
-                        .padding(.bottom, 20)
+                        .padding(.bottom, 18)
                     }
-                    if shelf == .everything && geo.size.width > 960 && !domainNames.isEmpty {
+                    if geo.size.width > 960 {
                         DomainPanel(map: map) { shared in
                             if let b = books.first(where: { $0.id == shared.bookId }) { openInWorkshop(b, nil) }
                         }
-                        .frame(width: 360)
+                        .frame(width: 404)
+                        .padding(.bottom, 18)
                     }
                 }
             }
         }
-        .padding(.horizontal, 32).padding(.top, 16)
+        .padding(.horizontal, 28).padding(.top, 18)
     }
 
     private var header: some View {
-        HStack(alignment: .bottom, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                SmallCaps("Library \u{00B7} \(AppVersion.label)")
-                Text("Your shelves").font(Theme.serif(30)).foregroundStyle(Theme.ink)
-            }
-            Spacer()
-            HStack(spacing: 4) {
-                ForEach(LibraryShelf.allCases) { s in
-                    Button { shelf = s } label: {
-                        Text(s.title)
-                            .font(.system(size: 13, weight: .bold))
-                            .padding(.horizontal, 12).padding(.vertical, 7)
-                            .foregroundStyle(shelf == s ? Color.white : Theme.ink)
-                            .background(Capsule().fill(shelf == s ? Theme.ink : Color.clear))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(3)
-            .background(Capsule().fill(Theme.segment))
-            Menu {
-                Button { showBuyerTest = true } label: { Label("Buyer test", systemImage: "phone.fill") }
-                Button { showSelfTest = true } label: { Label("AI self-test", systemImage: "stethoscope") }
-            } label: {
-                Label("Tests", systemImage: "stethoscope").modifier(MenuPill(color: Theme.violet))
-            }
-            .fixedSize()
-            .sheet(isPresented: $showBuyerTest) { BuyerTestView() }
+        RoomHeader(room: .library, title: "Your shelves") {
+            testsMenu
+            PillTabs(options: LibraryShelf.allCases, selection: $shelf, label: { $0.title }, color: Theme.ink)
             Menu {
                 Button { editing = CourseEdit(course: nil) } label: { Label("New course\u{2026}", systemImage: "books.vertical") }
                 Button { importing = true } label: { Label("Import a PDF\u{2026}", systemImage: "doc.badge.plus") }
-                Button { addSample() } label: { Label("Add the sample (5-E paper)", systemImage: "book") }
+                Button { addSample() } label: { Label("Add the sample PDF (5-E paper)", systemImage: "book") }
+                Button { addSampleCourse() } label: { Label("Try the sample course", systemImage: "sparkles") }
             } label: {
-                Label("Add a course or PDF", systemImage: "plus").modifier(MenuPill(color: Theme.teal))
+                Text("+ Add a course or PDF").font(.ui(13.5, weight: .bold)).foregroundStyle(.white).lineLimit(1)
+                    .padding(.horizontal, 15).padding(.vertical, 9)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Theme.teal))
             }
             .fixedSize()
             .sheet(isPresented: $showSelfTest) { SelfTestView() }
         }
     }
 
+    /// Kole's test tools and the build number. Not in the mock-ups, so kept small.
+    private var testsMenu: some View {
+        Menu {
+            Button { showBuyerTest = true } label: { Label("Buyer test", systemImage: "phone.fill") }
+            Button { showSelfTest = true } label: { Label("AI self-test", systemImage: "stethoscope") }
+            Toggle("Full-size text", isOn: $fullSize)
+            Text("Version \(AppVersion.label)")
+        } label: {
+            Text("Tests").font(.ui(13.5, weight: .bold)).foregroundStyle(Theme.quietInk)
+                .padding(.vertical, 9).contentShape(Rectangle())
+        }
+        .fixedSize()
+        .sheet(isPresented: $showBuyerTest) { BuyerTestView() }
+    }
+
     // MARK: Pick up where you left off
 
-    @ViewBuilder private var pickUp: some View {
-        let recent = cards.last.flatMap { c in books.first { $0.id == c.bookId } }
-        let mirror = selfCards.first { $0.statusRaw != "dismissed" }
-        let story = stories.first
-        if recent != nil || mirror != nil || story != nil {
-            VStack(alignment: .leading, spacing: 10) {
-                SmallCaps("Pick up where you left off")
-                HStack(alignment: .top, spacing: 14) {
-                    if let b = recent {
-                        let mine = cards.filter { $0.bookId == b.id }
-                        Snapshot(room: "Workshop", color: Theme.teal, title: b.title,
-                                 line: "\(mine.count) thought\(mine.count == 1 ? "" : "s")", tag: courseTitle(b.id)) {
-                            GraphPreview(cards: mine, arrows: arrows.filter { $0.bookId == b.id }, dark: true).background(Theme.stage)
-                        } action: { openInWorkshop(b, nil) }
-                    }
-                    if let m = mirror {
-                        Snapshot(room: "Mirror", color: Theme.violet, title: m.text,
-                                 line: m.statusRaw == "pending" ? "Waiting for you to place it" : "Your latest reflection",
-                                 tag: courseTitle(m.bookId)) {
-                            Image(systemName: Room.mirror.icon).font(.system(size: 40)).foregroundStyle(Theme.violet)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.violetPale)
-                        } action: { go(.mirror) }
-                    }
-                    if let s = story {
-                        let n = takes.filter { $0.storyId == s.id }.count
-                        Snapshot(room: "Studio", color: Theme.coral, title: s.title.isEmpty ? "Untitled story" : s.title,
-                                 line: n == 0 ? "No takes yet" : "\(n) take\(n == 1 ? "" : "s")", tag: courseTitle(s.bookId)) {
-                            Image(systemName: Room.studio.icon).font(.system(size: 40)).foregroundStyle(Theme.coral)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.coral.opacity(0.14))
-                        } action: { go(.studio) }
-                    }
-                }
+    /// Always three pictures, as drawn: the last thing you did in the Workshop, the Mirror and the Studio.
+    private var pickUp: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SmallCaps("Pick up where you left off")
+            HStack(alignment: .top, spacing: 14) {
+                workshopSnapshot
+                mirrorSnapshot
+                studioSnapshot
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private var workshopSnapshot: some View {
+        let book = cards.last.flatMap { c in books.first { $0.id == c.bookId } } ?? books.first
+        let mine = cards.filter { $0.bookId == book?.id }
+        let hunches = mine.filter { $0.page == 0 }.count
+        let gap = hunches == 0 ? "" : (hunches == 1 ? " One has no page yet." : " \(hunches) have no page yet.")
+        return Snapshot(room: .workshop, title: book?.title ?? "Your first graph",
+                        line: book == nil ? "Add a PDF to start one." : count(mine.count, "thought") + "." + gap,
+                        tag: tag(book?.id ?? "")) {
+            GraphPreview(cards: mine, arrows: arrows.filter { $0.bookId == book?.id }, dark: true).background(Theme.stage)
+        } action: {
+            if let book { openInWorkshop(book, nil) } else { go(.workshop) }
+        }
+    }
+
+    private var mirrorSnapshot: some View {
+        let models = MirrorModel.builtIn + myMirrors.map(\.model)
+        let look = looks.first
+        let thought = selfCards.first { $0.statusRaw != "dismissed" }
+        let model = models.first { $0.id == look?.mirrorId } ?? models.first { $0.id == MirrorModel.lotusId }
+        var title = thought?.text ?? "Pick a mirror and look again"
+        var line = thought == nil ? "Nothing in the Mirror yet." : (thought?.statusRaw == "pending" ? "Waiting for you to place it." : "Your latest reflection.")
+        if let look, let model {
+            title = look.title.isEmpty ? model.name : look.title
+            line = "\(model.name), " + count(placements.filter { $0.lookId == look.id }.count, "thought") + "."
+        }
+        return Snapshot(room: .mirror, title: title, line: line, tag: look == nil ? tag(thought?.bookId ?? "") : nil) {
+            Group {
+                if let model { MirrorIcon(model: model).padding(.vertical, 8) }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.violetPale)
+        } action: { go(.mirror) }
+    }
+
+    private var studioSnapshot: some View {
+        let story = stories.first
+        let mine = takes.filter { $0.storyId == story?.id }
+        var line = story == nil ? "Tell what you learned as your own story." : "No takes yet."
+        if let last = mine.first {
+            let s = Int(last.duration.rounded())
+            line = "Take \(mine.count) of this story, \(s / 60):\(s % 60 < 10 ? "0" : "")\(s % 60)."
+        }
+        let title = story.map { $0.title.isEmpty ? "Untitled story" : $0.title } ?? "Your first story"
+        return Snapshot(room: .studio, title: title, line: line, tag: tag(story?.bookId ?? "")) {
+            TakePicture(cue: "What got in the way?")
+        } action: { go(.studio) }
+    }
+
+    private func count(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
+
+    /// The course a PDF belongs to, in its kind's color; "Mine" for a PDF without one.
+    private func tag(_ bookId: String) -> (text: String, kind: ChipKind)? {
+        guard let b = books.first(where: { $0.id == bookId }) else { return nil }
+        guard let c = courses.first(where: { $0.id == b.courseId }) else { return ("Mine", .mine) }
+        return (c.title, c.kind.chip)
     }
 
     // MARK: Shelves of courses and PDFs
@@ -199,9 +235,12 @@ struct LibraryView: View {
     private func courseShelf(_ name: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             ShelfTitle(name.isEmpty ? "Other courses" : name)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 14)], alignment: .leading, spacing: 14) {
+            LazyVGrid(columns: twoColumns, alignment: .leading, spacing: 14) {
                 ForEach(shelfCourses.filter { $0.mainDomain.lowercased() == name.lowercased() }) { c in
-                    CourseCard(course: c, thoughts: thoughtCount(c)) { courseId = c.id }
+                    let sections = c.sections
+                    ShelfCard(title: c.title, blurb: c.blurb, chip: (c.kind.title, c.kind.chip), color: BookCover.color(c.colorIndex),
+                              progress: sections.isEmpty ? nil : CourseText.progress(sections),
+                              status: status(sections, thoughts: thoughtCount(c))) { courseId = c.id }
                 }
             }
         }
@@ -212,33 +251,29 @@ struct LibraryView: View {
         return books.filter { !ids.contains($0.courseId) }
     }
 
+    private var twoColumns: [GridItem] { [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)] }
+
     private var pdfShelf: some View {
         VStack(alignment: .leading, spacing: 10) {
             ShelfTitle("My PDFs")
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 18) {
-                    ForEach(loosePDFs) { book in
-                        Button { openBookPage = book.id } label: { BookCover(book: book, selected: false) }
-                            .buttonStyle(.plain)
-                    }
-                    addTile
+            LazyVGrid(columns: twoColumns, alignment: .leading, spacing: 14) {
+                ForEach(loosePDFs) { b in
+                    let n = cards.filter { $0.bookId == b.id }.count
+                    ShelfCard(title: b.title, blurb: count(b.pageCount, "page"), chip: ("Mine", .mine), color: BookCover.slate,
+                              progress: nil, status: count(n, "thought")) { openBookPage = b.id }
                 }
-                .padding(.vertical, 6)
+                DashedCard(title: "+ Add a PDF", line: "Any PDF: a class reading, a paper, a chapter.") { importing = true }
             }
         }
     }
 
-    private var addTile: some View {
-        Menu {
-            Button { importing = true } label: { Label("Import a PDF\u{2026}", systemImage: "doc.badge.plus") }
-            Button { addSample() } label: { Label("Add the sample (5-E paper)", systemImage: "book") }
-        } label: {
-            VStack(spacing: 6) {
-                RoundedRectangle(cornerRadius: 18)
-                    .strokeBorder(Color(hex: 0xCFC7B8), style: StrokeStyle(lineWidth: 2.5, dash: [7, 6]))
-                    .frame(width: 160, height: 160)
-                    .overlay(Image(systemName: "plus").font(.system(size: 34)).foregroundStyle(Color(hex: 0x9A9387)))
-                Text("Add a PDF").font(.system(size: 14)).foregroundStyle(Theme.muted)
+    /// Shown until there is a course, so the shelves aren't bare.
+    private var firstCourseShelf: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ShelfTitle("Courses")
+            LazyVGrid(columns: twoColumns, alignment: .leading, spacing: 14) {
+                DashedCard(title: "Try the sample course", line: "Seven sections around the 5-E paper. Delete it whenever you like.") { addSampleCourse() }
+                DashedCard(title: "+ New course", line: "Name it, list its sections and add its PDF.") { editing = CourseEdit(course: nil) }
             }
         }
     }
@@ -247,9 +282,9 @@ struct LibraryView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Nothing on this shelf yet").font(Theme.serif(24)).foregroundStyle(Theme.ink)
             Text("Make a course around any PDF: name it, list its sections, and add the PDF.")
-                .font(.system(size: 15)).foregroundStyle(Theme.muted)
+                .font(.ui(15)).foregroundStyle(Theme.muted)
             Button("New course\u{2026}") { editing = CourseEdit(course: nil, kind: shelf.kind) }
-                .buttonStyle(ChipStyle(selected: true, dark: false))
+                .buttonStyle(FillButton(color: Theme.teal))
         }
         .padding(.top, 20)
     }
@@ -263,10 +298,14 @@ struct LibraryView: View {
         return cards.filter { ids.contains($0.bookId) }.count
     }
 
-    private func courseTitle(_ bookId: String) -> String {
-        guard let b = books.first(where: { $0.id == bookId }) else { return "" }
-        return courses.first { $0.id == b.courseId }?.title ?? "Mine"
+    /// "Section 0.3 of 8", as on the mock-ups' cards.
+    private func status(_ sections: [CourseSection], thoughts: Int) -> String {
+        if sections.isEmpty { return count(thoughts, "thought") }
+        guard let i = sections.firstIndex(where: { !$0.done }) else { return "All \(sections.count) sections done" }
+        return "Section \(sections[i].number.isEmpty ? "\(i + 1)" : sections[i].number) of \(sections.count)"
     }
+
+    private func tests(_ bookId: String) -> Int { sessions.filter { $0.bookId == bookId }.reduce(0) { $0 + $1.tests } }
 
     private var map: KnowledgeMap {
         let mainDomain = Dictionary(uniqueKeysWithValues: courses.map { ($0.id, $0.mainDomain) })
@@ -280,6 +319,31 @@ struct LibraryView: View {
             thoughts: cards.map { KnowledgeMap.Thought(id: $0.id, text: $0.text, bookId: $0.bookId) },
             bridges: bridges.map { KnowledgeMap.Bridge(bookId: $0.bookId, beliefId: $0.selfCardId) },
             beliefs: Dictionary(uniqueKeysWithValues: kept.map { ($0.id, $0.text) }))
+    }
+
+    /// A small course around the bundled 5-E paper, to see how a course looks. Uses your copy of the paper if you have one,
+    /// with the thoughts you already made from it.
+    private func addSampleCourse() {
+        do {
+            let paper = try loosePDFs.first { $0.title.hasPrefix(PDFStore.sampleName) || $0.title.hasPrefix(PDFStore.sampleTitle) }
+                ?? PDFStore.addSample(context: context)
+            let c = CourseRecord(title: "The 5-E conversation", kind: .college)
+            c.blurb = "A sample course: a class paper on asking for what you need in a tense meeting."
+            c.colorIndex = 2
+            c.domainsRaw = "Hard conversations\nLeadership"
+            c.goalsRaw = "Open a tense talk without starting a fight.\nSee the other person's pressures before your own.\nLeave with something useful for both of you."
+            c.sections = [("1", "The 5-E approach", 3), ("2", "Enclose and envelop", 4), ("3", "Empathize the externalities", 5),
+                          ("4", "Empower the expert", 6), ("5", "Beneficial exits", 8), ("6", "Expanding the positive energy", 9),
+                          ("7", "The conversation, before and after", 10)]
+                .map { CourseSection(number: $0.0, title: $0.1, page: $0.2) }
+            context.insert(c)
+            paper.courseId = c.id
+            try? context.save()
+            EventLog.append("course_created", detail: c.title, bookId: "", in: context)
+            courseId = c.id
+        } catch {
+            errorText = error.localizedDescription
+        }
     }
 
     private func addSample() { add { try PDFStore.addSample(context: context) } }
@@ -328,17 +392,6 @@ enum LibraryShelf: String, CaseIterable, Identifiable {
     }
 }
 
-private struct MenuPill: ViewModifier {
-    let color: Color
-    func body(content: Content) -> some View {
-        content
-            .font(.system(size: 14, weight: .bold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 14).padding(.vertical, 8)
-            .background(Capsule().fill(color))
-    }
-}
-
 private struct ShelfTitle: View {
     let text: String
     init(_ text: String) { self.text = text }
@@ -352,11 +405,10 @@ private struct ShelfTitle: View {
 
 /// A picture of the last thing you did in one room. Click it to go back there.
 private struct Snapshot<Picture: View>: View {
-    let room: String
-    let color: Color
+    let room: Room
     let title: String
     let line: String
-    let tag: String
+    let tag: (text: String, kind: ChipKind)?
     @ViewBuilder let picture: () -> Picture
     let action: () -> Void
 
@@ -366,17 +418,18 @@ private struct Snapshot<Picture: View>: View {
                 picture().frame(height: 104).frame(maxWidth: .infinity).clipped()
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        SmallCaps(room, color: color)
+                        SmallCaps(room.title, color: room.color)
                         Spacer(minLength: 4)
-                        if !tag.isEmpty { Chip(text: tag, color: color) }
+                        if let tag { Chip(tag.text, tag.kind) }
                     }
-                    Text(title).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.ink)
-                        .lineLimit(2).multilineTextAlignment(.leading)
-                    Text(line).font(.system(size: 12.5)).foregroundStyle(Theme.muted)
+                    .frame(height: 20)
+                    Text(title).font(.ui(15, weight: .bold)).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(line).font(.ui(13)).foregroundStyle(Theme.muted).lineLimit(1)
                 }
-                .padding(12)
+                .padding(.horizontal, 14).padding(.top, 11).padding(.bottom, 13)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            // The three share the height of the tallest one.
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(Color.white)
             .clipShape(RoundedRectangle(cornerRadius: 16))
         }
@@ -384,59 +437,67 @@ private struct Snapshot<Picture: View>: View {
     }
 }
 
-struct Chip: View {
-    let text: String
+/// A course or a PDF on a shelf: its cover, what it is, and how far you are.
+private struct ShelfCard: View {
+    let title: String
+    let blurb: String
+    let chip: (text: String, kind: ChipKind)
     let color: Color
-    var body: some View {
-        Text(text).font(Theme.label(11)).lineLimit(1).foregroundStyle(color)
-            .padding(.horizontal, 9).padding(.vertical, 3)
-            .background(Capsule().fill(color.opacity(0.14)))
-    }
-}
-
-private struct CourseCard: View {
-    let course: CourseRecord
-    let thoughts: Int
+    let progress: Double?
+    let status: String
     let open: () -> Void
 
     var body: some View {
-        let color = BookCover.color(course.colorIndex)
-        let sections = course.sections
         Button(action: open) {
             HStack(alignment: .top, spacing: 13) {
-                Text(course.title).font(Theme.serif(14)).foregroundStyle(.white).lineLimit(4)
-                    .multilineTextAlignment(.leading).minimumScaleFactor(0.8)
-                    .padding(10)
-                    .frame(width: 92, height: 92, alignment: .bottomLeading)
+                Text(BookCover.breakable(title)).font(Theme.serif(BookCover.size(title, fits: 66, largest: 14)))
+                    .foregroundStyle(.white).lineLimit(4).multilineTextAlignment(.leading)
+                    .padding(11)
+                    .frame(width: 88, height: 88, alignment: .bottomLeading)
                     .background(RoundedRectangle(cornerRadius: 13).fill(color))
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .top) {
-                        Text(course.title).font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.ink).lineLimit(1)
+                        Text(title).font(.ui(16, weight: .bold)).foregroundStyle(Theme.ink).lineLimit(1)
                         Spacer(minLength: 4)
-                        Chip(text: course.kind.title, color: color)
+                        Chip(chip.text, chip.kind)
                     }
-                    Text(course.blurb).font(.system(size: 13)).foregroundStyle(Theme.muted)
+                    Text(blurb).font(.ui(13)).foregroundStyle(Color(hex: 0x4B5563))
                         .lineLimit(2).multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                     HStack(spacing: 9) {
-                        if !sections.isEmpty {
-                            ProgressBar(value: CourseText.progress(sections), color: color).frame(width: 80)
-                        }
-                        Text(status(sections)).font(.system(size: 12.5)).foregroundStyle(Theme.muted).lineLimit(1)
+                        if let progress { ProgressBar(value: progress, color: color).frame(width: 80) }
+                        Text(status).font(.ui(13)).foregroundStyle(Theme.muted).lineLimit(1)
                     }
                 }
+                .frame(height: 88)
             }
-            .padding(12)
-            .frame(maxWidth: .infinity, minHeight: 116, alignment: .leading)
+            .padding(11)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 16).fill(Color.white))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
+}
 
-    private func status(_ sections: [CourseSection]) -> String {
-        if sections.isEmpty { return "\(thoughts) thought\(thoughts == 1 ? "" : "s")" }
-        guard let i = sections.firstIndex(where: { !$0.done }) else { return "All \(sections.count) sections done" }
-        return "Section \(sections[i].number.isEmpty ? "\(i + 1)" : sections[i].number), \(i + 1) of \(sections.count)"
+/// An empty place on a shelf, with what could go there.
+private struct DashedCard: View {
+    let title: String
+    let line: String
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.ui(15, weight: .bold)).foregroundStyle(Theme.ink)
+                Text(line).font(.ui(13)).foregroundStyle(Theme.muted).multilineTextAlignment(.leading)
+            }
+            .padding(.horizontal, 18)
+            .frame(maxWidth: .infinity, minHeight: 110, alignment: .leading)
+            .overlay(RoundedRectangle(cornerRadius: 16)
+                .strokeBorder(Color(hex: 0xCFC7B8), style: StrokeStyle(lineWidth: 2, dash: [7, 6])))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -446,7 +507,7 @@ struct ProgressBar: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(Theme.segment)
+                Capsule().fill(Theme.track)
                 Capsule().fill(color).frame(width: geo.size.width * min(1, max(0, value)))
             }
         }
@@ -462,43 +523,44 @@ private struct DomainPanel: View {
     /// Six circles fit; the panel says how many more there are.
     private var shown: [KnowledgeMap.Domain] { Array(map.domains.prefix(6)) }
 
+    private var heading: String {
+        let n = map.domains.count
+        if n == 0 { return "No domains yet" }
+        let words = ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"]
+        let number = n <= words.count ? words[n - 1] : "\(n)"
+        return "\(number) domain\(n == 1 ? "" : "s")" + (map.shared.isEmpty ? "" : ", joined by your own ideas")
+    }
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
                 SmallCaps("Your knowledge domains")
-                Text(map.shared.isEmpty ? "What you're learning about" : "Joined by your own ideas")
-                    .font(Theme.serif(20)).foregroundStyle(Theme.ink)
-                bubbles.frame(height: 320)
-                if map.domains.count > shown.count {
-                    Text("and \(map.domains.count - shown.count) more").font(.system(size: 13)).foregroundStyle(Theme.muted)
-                }
-                Divider()
-                if map.shared.isEmpty {
-                    Text("When the same thought turns up in two domains, or two domains lead to one belief in your Mirror, a dashed line joins them here.")
-                        .font(.system(size: 13)).foregroundStyle(Theme.muted)
-                } else {
-                    Text("Dashed line: one of your ideas sits in both domains.")
-                        .font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.ink)
-                    ForEach(map.shared.prefix(4)) { s in
-                        Button { openShared(s) } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("\u{201C}\(s.text)\u{201D}").font(.system(size: 14)).foregroundStyle(Theme.ink)
-                                Text((s.isBelief ? "Mirror belief: " : "") + s.domains.joined(separator: " and "))
-                                    .font(.system(size: 12)).foregroundStyle(Theme.muted)
-                            }
-                            .multilineTextAlignment(.leading)
-                            .padding(10)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(RoundedRectangle(cornerRadius: 10).fill(Theme.paper))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
+                Text(heading).font(Theme.serif(19)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
             }
-            .padding(18)
+            bubbles.frame(minHeight: 160, maxHeight: .infinity)
+            if map.domains.count > shown.count {
+                Text("and \(map.domains.count - shown.count) more").font(.ui(13)).foregroundStyle(Theme.muted)
+            }
+            Rectangle().fill(Theme.rule).frame(height: 1)
+            if let s = map.shared.first {
+                HStack(spacing: 0) {
+                    Text("Dashed line").font(.ui(13, weight: .bold)).foregroundStyle(Theme.gold)
+                    Text(": one of your thoughts sits in both domains.").font(.ui(13)).foregroundStyle(Theme.ink)
+                }
+                Text("\u{201C}\(s.text)\u{201D} sits in \(s.domains.joined(separator: " and "))."
+                     + (map.shared.count > 1 ? " So do \(map.shared.count - 1) more of your ideas." : ""))
+                    .font(.ui(13)).foregroundStyle(Theme.muted).lineLimit(4)
+                Button("Open the shared thought") { openShared(s) }.buttonStyle(FillButton.quiet)
+            } else {
+                Text(map.domains.isEmpty
+                     ? "Make a course and give it a knowledge domain. It appears here as a circle that grows with your thoughts."
+                     : "When the same thought turns up in two domains, or two domains lead to one belief in your Mirror, a dashed line joins them here.")
+                    .font(.ui(13)).foregroundStyle(Theme.muted)
+            }
         }
-        .background(RoundedRectangle(cornerRadius: 18).fill(Color.white))
-        .padding(.bottom, 20)
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 16).fill(Color.white))
     }
 
     private var bubbles: some View {
@@ -513,7 +575,7 @@ private struct DomainPanel: View {
                 }
                 .stroke(Theme.gold, style: StrokeStyle(lineWidth: 3, dash: [7, 6]))
                 ForEach(Array(shown.enumerated()), id: \.element.id) { i, d in
-                    bubble(d, color: BookCover.color(i), radius: spots[i].radius).position(spots[i].center)
+                    bubble(d, color: BookCover.domain(i), radius: spots[i].radius).position(spots[i].center)
                 }
             }
         }
@@ -521,9 +583,9 @@ private struct DomainPanel: View {
 
     private func bubble(_ d: KnowledgeMap.Domain, color: Color, radius: CGFloat) -> some View {
         VStack(spacing: 2) {
-            Text(d.name).font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.ink)
+            Text(d.name).font(.ui(14, weight: .bold)).foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.7)
-            Text("\(d.thoughts) thought\(d.thoughts == 1 ? "" : "s")").font(.system(size: 11)).foregroundStyle(Theme.muted)
+            Text("\(d.thoughts) thought\(d.thoughts == 1 ? "" : "s")").font(.ui(11)).foregroundStyle(Theme.muted)
         }
         .padding(8)
         .frame(width: radius * 2, height: radius * 2)
@@ -580,6 +642,8 @@ private struct BookPage: View {
     let courses: [CourseRecord]
     let cards: [CardRecord]
     let arrows: [ArrowRecord]
+    let tests: Int
+    let takes: Int
     let onBack: () -> Void
     let onOpen: () -> Void
     let onRemove: () -> Void
@@ -591,28 +655,23 @@ private struct BookPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .bottom, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    SmallCaps("Library")
-                    Text(book.title).font(Theme.serif(30)).foregroundStyle(Theme.ink).lineLimit(2)
-                }
-                Spacer()
-                Button(action: onBack) { Label("Back", systemImage: "chevron.left") }
-                    .buttonStyle(ChipStyle(selected: false, dark: false))
+            RoomHeader(room: .library, title: book.title) {
+                BackLink(text: "Back", action: onBack)
                 Menu {
                     Button("My PDFs") { move(to: "") }
                     ForEach(courses) { c in Button(c.title) { move(to: c.id) } }
                 } label: {
-                    Label("On: \(courseName)", systemImage: "books.vertical")
-                        .font(Theme.label(13)).foregroundStyle(Theme.ink)
-                        .padding(.horizontal, 14).padding(.vertical, 8)
-                        .background(Capsule().fill(Theme.segment))
+                    Text("Shelf: \(courseName)").font(.ui(13.5, weight: .bold)).foregroundStyle(Theme.ink).lineLimit(1)
+                        .padding(.horizontal, 15).padding(.vertical, 9)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.quiet))
                 }
                 .fixedSize()
                 Button { confirmRemove = true } label: { Image(systemName: "trash") }
-                    .buttonStyle(ChipStyle(selected: false, dark: false))
+                    .buttonStyle(FillButton.quiet)
                     .accessibilityLabel("Remove from Library")
             }
+            PathCapsule(progress: StepProgress(thoughts: cards.count, connections: arrows.count, tests: tests, takes: takes),
+                        subject: book.title)
             turntable
             HStack(spacing: 12) {
                 Button {
@@ -620,17 +679,17 @@ private struct BookPage: View {
                 } label: {
                     Label(player.isPlaying ? "Stop" : "Play the graph", systemImage: player.isPlaying ? "stop.fill" : "play.fill")
                 }
-                .buttonStyle(BigButtonStyle(color: Theme.teal))
+                .buttonStyle(FillButton(color: Theme.teal, wide: true))
                 Button {
                     player.stop()
                     onOpen()
                 } label: {
                     Label("Open in the Workshop", systemImage: Room.workshop.icon)
                 }
-                .buttonStyle(BigButtonStyle(color: Theme.ink))
+                .buttonStyle(FillButton(color: Theme.ink, wide: true))
             }
         }
-        .padding(.horizontal, 32).padding(.top, 16).padding(.bottom, 20)
+        .padding(.horizontal, 28).padding(.vertical, 18)
         .onDisappear { player.stop() }
         .alert("Remove this PDF?", isPresented: $confirmRemove) {
             Button("Remove", role: .destructive) {
@@ -657,7 +716,7 @@ private struct BookPage: View {
                 HStack(alignment: .top, spacing: 10) {
                     NovaFace(size: 30, speaking: true)
                     Text(player.line)
-                        .font(.system(size: 17))
+                        .font(.ui(17))
                         .foregroundStyle(Theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -665,12 +724,12 @@ private struct BookPage: View {
                 .transition(.opacity)
             } else {
                 Text("\(book.pageCount) pages \u{00B7} \(cards.count) thought\(cards.count == 1 ? "" : "s")")
-                    .font(.system(size: 16)).foregroundStyle(Theme.muted)
+                    .font(.ui(16)).foregroundStyle(Theme.muted)
             }
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(RoundedRectangle(cornerRadius: 28).fill(Color.white))
+        .background(RoundedRectangle(cornerRadius: 16).fill(Color.white))
     }
 
     private func move(to id: String) {
@@ -679,35 +738,33 @@ private struct BookPage: View {
     }
 }
 
-/// A book shown as a cover in the crate.
-struct BookCover: View {
-    let book: BookRecord
-    let selected: Bool
-
+/// The cover colors, for courses, PDFs and domains.
+enum BookCover {
     static let palette: [Color] = [Color(hex: 0x5B4BC4), Color(hex: 0xC2410C), Theme.teal, Color(hex: 0x9D174D), Color(hex: 0x1D4ED8)]
+    /// PDFs that aren't part of a course.
+    static let slate = Color(hex: 0x5A6680)
 
     static func color(_ index: Int) -> Color { palette[((index % palette.count) + palette.count) % palette.count] }
 
-    private var color: Color {
-        let n = book.id.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) % 997 }
-        return Self.palette[n % Self.palette.count]
+    /// A file name like "5EMethodConversation" may break between its words, never inside one.
+    static func breakable(_ title: String) -> String {
+        var out = ""
+        for ch in title {
+            if ch.isUppercase, let last = out.last, last.isLowercase { out += "\u{200B}" }
+            out.append(ch)
+        }
+        return out
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(book.title)
-                .font(Theme.serif(19))
-                .foregroundStyle(.white)
-                .lineLimit(4)
-                .padding(14)
-                .frame(width: 160, height: 160, alignment: .bottomLeading)
-                .background(RoundedRectangle(cornerRadius: 18).fill(color))
-                .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Theme.ink, lineWidth: selected ? 4 : 0))
-                .shadow(color: .black.opacity(selected ? 0.25 : 0.08), radius: selected ? 10 : 4, y: 4)
-                .scaleEffect(selected ? 1.04 : 1)
-            Text("PDF · \(book.pageCount) p").font(.system(size: 14)).foregroundStyle(Theme.muted)
-        }
+    /// The type size at which the longest word still fits the cover's width.
+    static func size(_ title: String, fits width: CGFloat, largest: CGFloat) -> CGFloat {
+        let words = breakable(title).split { $0 == " " || $0 == "\u{200B}" }
+        let longest = CGFloat(words.map(\.count).max() ?? 1)
+        return max(9, min(largest, width / (longest * 0.6)))
     }
+
+    /// The domain circles, in the mock-ups' order: orange, violet, teal, then the rest.
+    static func domain(_ index: Int) -> Color { color([1, 0, 2, 4, 3][index % 5]) }
 }
 
 /// The record on the turntable, with the book's name on the label and a tone arm.
@@ -722,7 +779,7 @@ struct Turntable: View {
                 Ellipse().fill(Color(hex: 0x2A3344)).frame(width: w * 0.86, height: h * 0.5)
                 Ellipse().stroke(Color(hex: 0x3A4558), lineWidth: 1).frame(width: w * 0.64, height: h * 0.36)
                 Text(label.uppercased())
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.ui(13, weight: .bold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .padding(.horizontal, 14).padding(.vertical, 6)
@@ -768,22 +825,46 @@ struct GraphPreview: View {
             let ox: CGFloat = (size.width - (maxX - minX) * s) / 2
             let oy: CGFloat = (size.height - (maxY - minY) * s) / 2
             func pt(_ c: CardRecord) -> CGPoint { CGPoint(x: ox + (CGFloat(c.x) - minX) * s, y: oy + (CGFloat(c.y) - minY) * s) }
+            // On the dark stage the newest thought, and what leads to it, are coral.
+            let newest = dark && cards.count > 1 ? cards.last?.id : nil
             for a in arrows {
                 guard let f = cards.first(where: { $0.id == a.fromCardId }), let t = cards.first(where: { $0.id == a.toCardId }) else { continue }
                 var p = Path(); p.move(to: pt(f)); p.addLine(to: pt(t))
-                gc.stroke(p, with: .color(dark ? Color(hex: 0x4A7F7B) : Color(hex: 0x9EC9C5)), lineWidth: 1.5)
+                let line = a.toCardId == newest ? Theme.coral : (dark ? Color(hex: 0xAEB8C6) : Color(hex: 0x9EC9C5))
+                gc.stroke(p, with: .color(line), lineWidth: dark ? 2 : 1.5)
+                if dark { arrowhead(&gc, from: pt(f), to: pt(t), color: line) }
             }
             for c in cards {
                 let p = pt(c)
                 if c.id == activeId {
                     gc.fill(Path(ellipseIn: CGRect(x: p.x - 16, y: p.y - 16, width: 32, height: 32)), with: .color(Theme.coral.opacity(0.25)))
                     gc.fill(Path(ellipseIn: CGRect(x: p.x - 11, y: p.y - 11, width: 22, height: 22)), with: .color(Theme.coral))
-                    let label = gc.resolve(Text(c.text).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink))
+                    let label = gc.resolve(Text(c.text).font(.ui(13, weight: .semibold)).foregroundStyle(Theme.ink))
                     gc.draw(label, at: CGPoint(x: p.x, y: p.y + 24), anchor: .top)
                 } else {
-                    gc.fill(Path(ellipseIn: CGRect(x: p.x - 9, y: p.y - 9, width: 18, height: 18)), with: .color(dark ? Theme.tealBright : Theme.teal))
+                    let color = c.id == newest ? Theme.coral : (dark ? Theme.tealBright : Theme.teal)
+                    if dark {
+                        gc.fill(Path(ellipseIn: CGRect(x: p.x - 14, y: p.y - 14, width: 28, height: 28)), with: .color(color.opacity(0.22)))
+                    }
+                    gc.fill(Path(ellipseIn: CGRect(x: p.x - 9, y: p.y - 9, width: 18, height: 18)), with: .color(color))
                 }
             }
         }
+    }
+
+    /// A small triangle that stops at the edge of the thought it points to.
+    private func arrowhead(_ gc: inout GraphicsContext, from a: CGPoint, to b: CGPoint, color: Color) {
+        let dx: CGFloat = b.x - a.x, dy: CGFloat = b.y - a.y
+        let length: CGFloat = (dx * dx + dy * dy).squareRoot()
+        guard length > 34 else { return }
+        let ux: CGFloat = dx / length, uy: CGFloat = dy / length
+        let tip = CGPoint(x: b.x - ux * 15, y: b.y - uy * 15)
+        let back = CGPoint(x: tip.x - ux * 11, y: tip.y - uy * 11)
+        var p = Path()
+        p.move(to: tip)
+        p.addLine(to: CGPoint(x: back.x - uy * 5.5, y: back.y + ux * 5.5))
+        p.addLine(to: CGPoint(x: back.x + uy * 5.5, y: back.y - ux * 5.5))
+        p.closeSubpath()
+        gc.fill(p, with: .color(color))
     }
 }

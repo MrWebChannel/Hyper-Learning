@@ -25,8 +25,13 @@ enum Theme {
     static let rule = Color(hex: 0xD9D2C5)
     static let card = Color.white
 
-    static func serif(_ size: CGFloat) -> Font { .system(size: size, weight: .semibold, design: .serif) }
-    static func label(_ size: CGFloat = 11) -> Font { .system(size: size, weight: .bold) }
+    static let quiet = Color(hex: 0xF1EDE5)        // second-choice buttons
+    static let track = Color(hex: 0xECE6DA)        // behind tabs and progress bars
+    static let quietInk = Color(hex: 0x6B6458)     // tabs and links that aren't chosen
+    static let tealPaper = Color(hex: 0xE2F3F1)
+
+    static func serif(_ size: CGFloat) -> Font { .custom("Fraunces-SemiBold", fixedSize: size) }
+    static func label(_ size: CGFloat = 11) -> Font { .ui(size, weight: .bold) }
 }
 
 extension Color {
@@ -63,6 +68,14 @@ enum Room: String, CaseIterable, Identifiable {
         case .office: return "Office"
         }
     }
+    var color: Color {
+        switch self {
+        case .library, .office: return Theme.ink
+        case .workshop: return Theme.teal
+        case .mirror: return Theme.violet
+        case .studio: return Theme.coral
+        }
+    }
     var icon: String {
         switch self {
         case .library: return "books.vertical.fill"
@@ -74,38 +87,39 @@ enum Room: String, CaseIterable, Identifiable {
     }
 }
 
-/// The rooms in the bottom bar.
+/// The rooms in the bottom bar: names only, as in the mock-ups.
 struct RoomBar: View {
     @Binding var room: Room
-    var dark = false
+    @AppStorage("ui.fullSize") private var fullSize = true
+    @State private var width: CGFloat = 1440
 
     var body: some View {
-        HStack {
+        // The same enlargement as the rooms above it.
+        let k: CGFloat = fullSize ? MockupScale.factor(width: width) : 1
+        HStack(spacing: 44 * k) {
             ForEach(Room.allCases) { r in
                 Button { room = r } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: r.icon).font(.system(size: 22))
-                        Text(r.title).font(Theme.label(12))
-                    }
-                    .frame(maxWidth: .infinity)
-                    .foregroundStyle(r == room ? (dark ? Theme.tealBright : Theme.teal)
-                                               : (dark ? Color(hex: 0x5B6475) : Color(hex: 0x9A9387)))
+                    Text(r.title).font(.ui(13 * k, weight: .bold))
+                        .foregroundStyle(r == room ? r.color : Color(hex: 0x9A9387))
+                        // Wider than the word, so it's easy to hit.
+                        .padding(.horizontal, 14 * k).padding(.vertical, 18 * k)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(.top, 10)
-        // Kole (v0.1.34): the Mac window's rounded bottom corners cut off the labels, so leave room below them.
-        .padding(.bottom, 14)
+        .frame(maxWidth: .infinity)
         .fixedSize(horizontal: false, vertical: true)
-        .background(dark ? Color(hex: 0x0B111C) : Color.white)
-        .overlay(alignment: .top) {
-            Rectangle().fill(dark ? Color(hex: 0x1E2738) : Color(hex: 0xECE6DB)).frame(height: 1)
+        .background {
+            GeometryReader { geo in
+                Color.white.onChange(of: geo.size.width, initial: true) { _, w in width = w }
+            }
         }
+        .overlay(alignment: .top) { Rectangle().fill(Theme.segment).frame(height: 1) }
     }
 }
 
-/// Zu-zu's face: a coral circle with a smile.
+/// Zu-zu's face: a coral circle with a Z, as in the mock-ups.
 struct NovaFace: View {
     var size: CGFloat = 44
     var speaking = false
@@ -114,15 +128,7 @@ struct NovaFace: View {
     var body: some View {
         ZStack {
             Circle().fill(Theme.coral)
-            Canvas { gc, sz in
-                let s = sz.width
-                gc.fill(Path(ellipseIn: CGRect(x: s * 0.28, y: s * 0.34, width: s * 0.11, height: s * 0.11)), with: .color(.white))
-                gc.fill(Path(ellipseIn: CGRect(x: s * 0.61, y: s * 0.34, width: s * 0.11, height: s * 0.11)), with: .color(.white))
-                var smile = Path()
-                smile.move(to: CGPoint(x: s * 0.31, y: s * 0.6))
-                smile.addQuadCurve(to: CGPoint(x: s * 0.69, y: s * 0.6), control: CGPoint(x: s * 0.5, y: s * 0.75))
-                gc.stroke(smile, with: .color(.white), style: StrokeStyle(lineWidth: max(2, s * 0.06), lineCap: .round))
-            }
+            Text("Z").font(Theme.serif(size * 0.42)).foregroundStyle(.white)
             Circle()
                 .stroke(Theme.coral.opacity(speaking ? 0.6 : 0), lineWidth: 4)
                 .scaleEffect(pulse ? 1.35 : 1)
@@ -144,7 +150,7 @@ struct BigButtonStyle: ButtonStyle {
     var color: Color = Theme.ink
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 18, weight: .bold))
+            .font(.ui(18, weight: .bold))
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 15)
@@ -161,8 +167,8 @@ struct ChipStyle: ButtonStyle {
             .font(Theme.label(13))
             .padding(.horizontal, 14).padding(.vertical, 8)
             .foregroundStyle(selected ? (dark ? Theme.stage : .white) : (dark ? .white : Theme.ink))
-            .background(Capsule().fill(selected ? (dark ? Theme.tealBright : Theme.teal)
-                                                : (dark ? Color.white.opacity(0.1) : Theme.segment)))
+            .background(RoundedRectangle(cornerRadius: dark ? 18 : 12).fill(selected ? (dark ? Theme.tealBright : Theme.teal)
+                                                : (dark ? Color.white.opacity(0.1) : Theme.quiet)))
             .opacity(configuration.isPressed ? 0.75 : 1)
     }
 }
@@ -179,7 +185,7 @@ struct Segmented<T: Hashable>: View {
             ForEach(options, id: \.self) { o in
                 Button { selection = o } label: {
                     Text(label(o))
-                        .font(.system(size: 15, weight: .bold))
+                        .font(.ui(15, weight: .bold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 9)
                         .foregroundStyle(o == selection ? Color.white : Theme.muted)
@@ -198,6 +204,6 @@ struct SmallCaps: View {
     var color: Color = Theme.muted
     init(_ text: String, color: Color = Theme.muted) { self.text = text; self.color = color }
     var body: some View {
-        Text(text.uppercased()).font(Theme.label(11)).tracking(1.4).foregroundStyle(color)
+        Text(text.uppercased()).font(Theme.label(11)).tracking(1.3).foregroundStyle(color)
     }
 }

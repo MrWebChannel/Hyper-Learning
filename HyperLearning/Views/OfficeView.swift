@@ -64,13 +64,13 @@ struct OfficeView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         if courseBooks != nil {
                             Text("Arguments and stories are from this course only. Values are from your whole Mirror.")
-                                .font(.system(size: 13)).foregroundStyle(Theme.ink)
+                                .font(.ui(13)).foregroundStyle(Theme.ink)
                         }
                         columnHeads
                         ForEach(rows) { r in row(r) }
                         if framework == .haidt { consilienceRow(score, rows) }
                         Text("Values: a card in My core counts 3, any other kept card 1. Arguments: tagged links, weighted by strength. Stories: tagged stories. Only tags you confirmed count. No AI in the score.")
-                            .font(.system(size: 11.5)).foregroundStyle(Theme.muted).padding(.top, 4)
+                            .font(.ui(11.5)).foregroundStyle(Theme.muted).padding(.top, 4)
                     }
                 }
                 sidePanel(target).frame(width: 380)
@@ -106,11 +106,12 @@ struct OfficeView: View {
                 }
             }
             Spacer()
+            CourseSwitcher()
             if tab == "dash" {
             VStack(alignment: .trailing, spacing: 2) {
                 Text("\(score.aligned) of \(score.counted)").font(Theme.serif(34)).foregroundStyle(Theme.violetDeep)
                 Text(framework == .schwartz ? "values line up" : (framework == .haidt ? "foundations line up" : "interests line up"))
-                    .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                    .font(.ui(12)).foregroundStyle(Theme.muted)
             }
             }
         }
@@ -132,7 +133,7 @@ struct OfficeView: View {
     private func head(_ title: String, _ sub: String?, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             SmallCaps(title, color: color)
-            if let sub { Text(sub).font(.system(size: 11)).foregroundStyle(color) }
+            if let sub { Text(sub).font(.ui(11)).foregroundStyle(color) }
         }
     }
 
@@ -145,7 +146,7 @@ struct OfficeView: View {
             SignedBar(value: r.arguments, scale: 0.9, color: Theme.teal).frame(width: 150)
             SignedBar(value: r.stories, scale: 1, color: Color(hex: 0xE58A3A)).frame(width: 150)
             VerdictChip(verdict: r.verdict).frame(width: 140, alignment: .leading)
-            Text(why(r)).font(.system(size: 11.5)).foregroundStyle(Theme.muted).lineLimit(3)
+            Text(why(r)).font(.ui(11.5)).foregroundStyle(Theme.muted).lineLimit(3)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
@@ -178,7 +179,7 @@ struct OfficeView: View {
         return HStack(spacing: 10) {
             Text("+1 Consilience").font(Theme.serif(16)).foregroundStyle(Theme.violetDeep).frame(width: 130, alignment: .leading)
             Text("Do the six agree across all three strands? \(summary.isEmpty ? "Nothing tagged yet." : summary)")
-                .font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.violetDeep)
+                .font(.ui(12.5, weight: .semibold)).foregroundStyle(Theme.violetDeep)
             Spacer()
             Text("\(score.aligned) of \(score.counted)").font(Theme.label(12)).foregroundStyle(.white)
                 .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(Theme.violet))
@@ -195,20 +196,20 @@ struct OfficeView: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
                     NovaFace(size: 34)
-                    Text("\(Agent.name): the biggest mismatch").font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
+                    Text("\(Agent.name): the biggest mismatch").font(.ui(15, weight: .bold)).foregroundStyle(.white)
                 }
                 if let r = target {
                     let q = Consilience.question(for: r)
-                    Text(q.context).font(.system(size: 13)).foregroundStyle(Theme.mutedOnDark)
+                    Text(q.context).font(.ui(13)).foregroundStyle(Theme.mutedOnDark)
                     Text(wording ?? q.question).font(Theme.serif(20)).foregroundStyle(.white)
                     answerArea(r, question: wording ?? q.question)
                 } else if let b = brokenPredictions.first {
                     Text("In your story \u{201C}\(b.story.title.isEmpty ? "untitled" : b.story.title)\u{201D}, it didn't happen the way your graph says: \(cardName(b.arrow.fromCardId)) \(b.arrow.effect.label.lowercased()) \(cardName(b.arrow.toCardId)).")
-                        .font(.system(size: 13)).foregroundStyle(Theme.mutedOnDark)
+                        .font(.ui(13)).foregroundStyle(Theme.mutedOnDark)
                     Text("Is that link wrong, or was something else going on in your story?").font(Theme.serif(20)).foregroundStyle(.white)
                 } else {
                     Text("Nothing to ask yet. Tag values on your Mirror cards, your links in the Workshop and your stories in the Studio, and I'll look for where they disagree.")
-                        .font(.system(size: 13)).foregroundStyle(Theme.mutedOnDark)
+                        .font(.ui(13)).foregroundStyle(Theme.mutedOnDark)
                 }
             }
             .padding(20)
@@ -219,12 +220,12 @@ struct OfficeView: View {
                 ForEach([Consilience.Verdict.aligned, .clash, .hollow, .unclaimed], id: \.self) { v in
                     HStack(alignment: .top, spacing: 6) {
                         VerdictChip(verdict: v)
-                        Text(v.meaning).font(.system(size: 12)).foregroundStyle(Theme.ink)
+                        Text(v.meaning).font(.ui(12)).foregroundStyle(Theme.ink)
                     }
                 }
                 if !brokenPredictions.isEmpty {
                     Text("\(brokenPredictions.count) stor\(brokenPredictions.count == 1 ? "y" : "ies") didn't turn out the way your graph predicts.")
-                        .font(.system(size: 12)).foregroundStyle(Theme.coral).padding(.top, 4)
+                        .font(.ui(12)).foregroundStyle(Theme.coral).padding(.top, 4)
                 }
             }
             .padding(16)

@@ -32,7 +32,7 @@ struct FoundationTagsEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 6 : 10) {
             if !compact {
-                Text("Which values does it touch?").font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.ink)
+                Text("Which values does it touch?").font(.ui(15, weight: .bold)).foregroundStyle(Theme.ink)
             }
             FlowRow(spacing: 6) {
                 ForEach(tags) { t in confirmedChip(t) }
@@ -40,7 +40,7 @@ struct FoundationTagsEditor: View {
                 addMenu
             }
             if asking {
-                Text("\(Agent.name) is looking for values\u{2026}").font(.system(size: 11)).foregroundStyle(Theme.muted)
+                Text("\(Agent.name) is looking for values\u{2026}").font(.ui(11)).foregroundStyle(Theme.muted)
             }
         }
         .task(id: text) { await suggestIfNeeded() }
@@ -50,7 +50,7 @@ struct FoundationTagsEditor: View {
         let c = t.foundation.framework.color
         return HStack(spacing: 4) {
             Image(systemName: t.upholds ? "arrow.up" : "arrow.down").font(.system(size: 9, weight: .bold))
-            Text(t.foundation.title).font(.system(size: compact ? 10 : 12, weight: .bold))
+            Text(t.foundation.title).font(.ui(compact ? 10 : 12, weight: .bold))
             Button { remove(t) } label: { Image(systemName: "xmark").font(.system(size: 8, weight: .bold)) }
                 .buttonStyle(.plain)
         }
@@ -66,7 +66,7 @@ struct FoundationTagsEditor: View {
         let c = t.foundation.framework.color
         return HStack(spacing: 4) {
             Image(systemName: t.upholds ? "arrow.up" : "arrow.down").font(.system(size: 9, weight: .bold))
-            Text(t.foundation.title).font(.system(size: compact ? 10 : 12, weight: .bold))
+            Text(t.foundation.title).font(.ui(compact ? 10 : 12, weight: .bold))
             Button { confirm(t) } label: { Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)) }
                 .buttonStyle(.plain)
             Button { dismiss(t) } label: { Image(systemName: "xmark").font(.system(size: 8, weight: .bold)) }
@@ -92,7 +92,7 @@ struct FoundationTagsEditor: View {
             }
         } label: {
             Label("Value", systemImage: "plus")
-                .font(.system(size: compact ? 10 : 12, weight: .bold))
+                .font(.ui(compact ? 10 : 12, weight: .bold))
                 .foregroundStyle(Theme.ink)
                 .padding(.horizontal, 8).padding(.vertical, 4)
                 .background(Capsule().fill(Theme.segment))

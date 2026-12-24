@@ -22,15 +22,15 @@ struct SplashView: View {
                     .font(Theme.serif(64))
                     .foregroundStyle(Theme.ink)
                 Text("“We perceive, encode, store, retrieve, but to learn is to link.”")
-                    .font(.system(size: 22).italic())
+                    .font(.ui(22).italic())
                     .foregroundStyle(Theme.ink.opacity(0.75))
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 60)
                 VStack(spacing: 4) {
                     Text("Version \(AppVersion.version)")
-                        .font(.system(size: 40, weight: .heavy).monospacedDigit())
+                        .font(.ui(40, weight: .heavy).monospacedDigit())
                     Text("Build \(AppVersion.build)")
-                        .font(.system(size: 28, weight: .bold).monospacedDigit())
+                        .font(.ui(28, weight: .bold).monospacedDigit())
                 }
                 .foregroundStyle(.white)
                 .padding(.horizontal, 36).padding(.vertical, 18)

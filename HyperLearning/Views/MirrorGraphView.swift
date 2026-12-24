@@ -90,10 +90,10 @@ struct MirrorGraphView: View {
             }
             Text(lens.title).font(Theme.serif(20)).foregroundStyle(Theme.ink)
             if let intro = lens.intro {
-                Text(intro).font(.system(size: 13)).foregroundStyle(Theme.muted)
+                Text(intro).font(.ui(13)).foregroundStyle(Theme.muted)
             }
             HStack(alignment: .top) {
-                Text(prompt).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.violetDeep)
+                Text(prompt).font(.ui(16, weight: .semibold)).foregroundStyle(Theme.violetDeep)
                 Spacer(minLength: 4)
                 Button { say(prompt) } label: { Image(systemName: "speaker.wave.2.fill") }
                     .buttonStyle(.plain).foregroundStyle(Theme.violet)
@@ -123,7 +123,7 @@ struct MirrorGraphView: View {
             HStack(alignment: .top, spacing: 10) {
                 Button { if playing { stop() } } label: { NovaFace(size: 38, speaking: playing) }
                     .buttonStyle(.plain)
-                Text(zuzuLine).font(.system(size: 14)).foregroundStyle(.white)
+                Text(zuzuLine).font(.ui(14)).foregroundStyle(.white)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Button { muted.toggle(); if muted { voice.stop() } } label: {
@@ -132,7 +132,7 @@ struct MirrorGraphView: View {
                 .buttonStyle(.plain).foregroundStyle(Theme.tealBright)
             }
             if let q = oneQuestion {
-                Text(questionContext).font(.system(size: 12.5)).foregroundStyle(Theme.mutedOnDark)
+                Text(questionContext).font(.ui(12.5)).foregroundStyle(Theme.mutedOnDark)
                 Text(q).font(Theme.serif(18)).foregroundStyle(.white)
                 HStack(alignment: .top, spacing: 8) {
                     TextField("Say it in your own words", text: $answer, axis: .vertical)
@@ -159,10 +159,10 @@ struct MirrorGraphView: View {
             SmallCaps("Values (Schwartz)", color: Theme.violet)
             Text(valueMeters.isEmpty ? "Press Play on a belief to see which values fill and which drain."
                                      : "Fills right when your beliefs serve a value, drains left when they work against it.")
-                .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                .font(.ui(12)).foregroundStyle(Theme.muted)
             ForEach(MirrorPlay.circle) { v in
                 HStack(spacing: 8) {
-                    Text(v.title).font(.system(size: 12.5, weight: coreValues.contains(v) ? .bold : .regular))
+                    Text(v.title).font(.ui(12.5, weight: coreValues.contains(v) ? .bold : .regular))
                         .foregroundStyle(Theme.ink)
                         .frame(width: 100, alignment: .leading)
                         .help(v.gloss + (coreValues.contains(v) ? " (in My core)" : ""))
@@ -194,7 +194,7 @@ struct MirrorGraphView: View {
                         Image(systemName: "person.crop.circle.badge.questionmark").font(.system(size: 44)).foregroundStyle(Theme.violet)
                         Text("Your meaning graph is empty").font(Theme.serif(24)).foregroundStyle(.white)
                         Text("Answer a Mirror question on the left and add a belief.\nBeliefs you keep from Reflect show up here too.")
-                            .multilineTextAlignment(.center).font(.system(size: 14)).foregroundStyle(Theme.mutedOnDark)
+                            .multilineTextAlignment(.center).font(.ui(14)).foregroundStyle(Theme.mutedOnDark)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .allowsHitTesting(false)
@@ -262,12 +262,12 @@ struct MirrorGraphView: View {
         if let pts = endpoints(l) {
             let a = pts.0, b = pts.1
             HStack(spacing: 4) {
-                Text(l.effect.symbol).font(.system(size: 14, weight: .heavy))
+                Text(l.effect.symbol).font(.ui(14, weight: .heavy))
                     .foregroundStyle(l.effect == .raises ? Theme.tealBright : Theme.coralText)
-                Text(l.strength.short).font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.tealLabel)
+                Text(l.strength.short).font(.ui(12, weight: .bold)).foregroundStyle(Theme.tealLabel)
                 if let v = l.value {
                     Text(v.foundation.title + (v.upholds ? "" : " \u{2212}"))
-                        .font(.system(size: 10.5, weight: .bold)).foregroundStyle(Color(hex: 0xC9BBFF))
+                        .font(.ui(10.5, weight: .bold)).foregroundStyle(Color(hex: 0xC9BBFF))
                 }
                 if let f = l.feeling { Circle().fill(f.wheelColor).frame(width: 9, height: 9) }
             }
@@ -524,7 +524,7 @@ private struct BeliefNode: View {
             }
             .frame(height: 17 * 2 + 8)
             Text(text)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.ui(14, weight: .semibold))
                 .foregroundStyle(Color(hex: 0xE2DAFF))
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
@@ -534,7 +534,7 @@ private struct BeliefNode: View {
                 if bridges > 0 { Label("\(bridges)", systemImage: "arrow.left.arrow.right") }
                 if let m = meter { Text(String(format: "%+.2f", m)).monospacedDigit() }
             }
-            .font(.system(size: 11))
+            .font(.ui(11))
             .foregroundStyle(Theme.mutedOnDark)
         }
         .animation(.easeInOut(duration: 0.4), value: meter)
@@ -579,14 +579,14 @@ private struct BeliefInspector: View {
         VStack(alignment: .leading, spacing: 14) {
             SmallCaps("Belief", color: Theme.violet)
             TextField("Belief", text: $thought.text, axis: .vertical)
-                .textFieldStyle(.plain).font(.system(size: 17, weight: .semibold)).lineLimit(1...4)
+                .textFieldStyle(.plain).font(.ui(17, weight: .semibold)).lineLimit(1...4)
                 .padding(10).background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
             if let step = Framework.mirrorSenseMaking.steps.first(where: { $0.id == thought.lensId }) {
-                Text("From Mirror lens \(step.number), \(step.title)").font(.system(size: 12)).foregroundStyle(Theme.muted)
+                Text("From Mirror lens \(step.number), \(step.title)").font(.ui(12)).foregroundStyle(Theme.muted)
             }
             HStack(spacing: 6) {
                 Text(thought.petal.map { "In the lotus: \($0.name(urde: urdeNames))" } ?? "Not placed in the lotus yet")
-                    .font(.system(size: 13)).foregroundStyle(Theme.ink)
+                    .font(.ui(13)).foregroundStyle(Theme.ink)
                 Spacer()
                 Menu {
                     ForEach(Petal.ring) { p in
@@ -599,7 +599,7 @@ private struct BeliefInspector: View {
                 .fixedSize()
             }
             if thought.petal == nil, let s = thought.suggested {
-                Text("\(Agent.name) suggests \(s.name(urde: urdeNames)).").font(.system(size: 12)).foregroundStyle(Theme.muted)
+                Text("\(Agent.name) suggests \(s.name(urde: urdeNames)).").font(.ui(12)).foregroundStyle(Theme.muted)
             }
             Button(thought.isCore ? "Take out of My core" : "Put in My core") {
                 thought.isCore.toggle()
@@ -616,15 +616,15 @@ private struct BeliefInspector: View {
                 SmallCaps("Bridges to the books", color: Theme.teal)
                 if bridges.isEmpty {
                     Text("None yet. Bridges are made in Reflect, at the end of a Workshop session.")
-                        .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                        .font(.ui(12)).foregroundStyle(Theme.muted)
                 }
                 ForEach(bridges) { b in
                     VStack(alignment: .leading, spacing: 3) {
                         Text("\(b.effect == .raises ? "Backed by" : "Challenged by") \u{201C}\(cardName(b.cardId))\u{201D}")
-                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink)
-                        Text(bookTitle(b.bookId)).font(.system(size: 11)).foregroundStyle(Theme.muted)
+                            .font(.ui(13, weight: .semibold)).foregroundStyle(Theme.ink)
+                        Text(bookTitle(b.bookId)).font(.ui(11)).foregroundStyle(Theme.muted)
                         if !b.whereFelt.isEmpty {
-                            Text("Where you felt it: \(b.whereFelt)").font(.system(size: 12)).foregroundStyle(Theme.violetDeep)
+                            Text("Where you felt it: \(b.whereFelt)").font(.ui(12)).foregroundStyle(Theme.violetDeep)
                         }
                     }
                     .padding(10).frame(maxWidth: .infinity, alignment: .leading)

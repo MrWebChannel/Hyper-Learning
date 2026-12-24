@@ -58,14 +58,14 @@ struct GraphCanvas: View {
     private var emptyHint: some View {
         VStack(spacing: 10) {
             Image(systemName: "point.3.connected.trianglepath.dotted")
-                .font(.system(size: 44))
+                .font(.ui(44))
                 .foregroundStyle(Theme.tealBright)
             Text("Your graph is empty")
                 .font(Theme.serif(26))
                 .foregroundStyle(.white)
             Text("Answer the lens question on the left and tap Add a thought.\nThen select a thought and draw connections between thoughts.")
                 .multilineTextAlignment(.center)
-                .font(.system(size: 15))
+                .font(.ui(15))
                 .foregroundStyle(Theme.mutedOnDark)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -138,9 +138,9 @@ struct GraphCanvas: View {
             let mid = CGPoint(x: (pts.0.x + pts.1.x) / 2, y: (pts.0.y + pts.1.y) / 2)
             let selected = ws.selectedArrowId == a.id
             HStack(spacing: 4) {
-                Text(a.effect.symbol).font(.system(size: 14, weight: .heavy))
+                Text(a.effect.symbol).font(.ui(14, weight: .heavy))
                     .foregroundStyle(a.effect == .raises ? Theme.tealBright : Theme.coralText)
-                Text(a.strength.short).font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.tealLabel)
+                Text(a.strength.short).font(.ui(12, weight: .bold)).foregroundStyle(Theme.tealLabel)
                 if let f = a.feeling {
                     Circle().fill(f.wheelColor).frame(width: 9, height: 9)
                 }
@@ -236,7 +236,7 @@ struct IdeaNode: View {
                     Circle()
                         .strokeBorder(Theme.coral, style: StrokeStyle(lineWidth: 2.5, dash: [5, 4]))
                         .frame(width: r * 2 + 16, height: r * 2 + 16)
-                    Text("?").font(.system(size: 13, weight: .heavy)).foregroundStyle(Theme.coral)
+                    Text("?").font(.ui(13, weight: .heavy)).foregroundStyle(Theme.coral)
                         .offset(x: r + 10, y: -r - 6)
                 }
                 Circle()
@@ -250,13 +250,13 @@ struct IdeaNode: View {
                 }
                 if isEnd {
                     Image(systemName: "flag.checkered")
-                        .font(.system(size: 11))
+                        .font(.ui(11))
                         .foregroundStyle(Theme.stage)
                 }
             }
             .frame(height: GraphCanvas.radius * 2 + 8)
             Text(text)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.ui(14, weight: .semibold))
                 .foregroundStyle(fill == Theme.coral ? Color(hex: 0xFFB4A3) : Theme.tealLabel)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
@@ -265,7 +265,7 @@ struct IdeaNode: View {
                 if page > 0 { Text("p.\(page)") }
                 if let m = meter { Text(String(format: "%+.2f", m)).monospacedDigit() }
             }
-            .font(.system(size: 11))
+            .font(.ui(11))
             .foregroundStyle(Theme.mutedOnDark)
         }
         .animation(.easeInOut(duration: 0.4), value: meter)

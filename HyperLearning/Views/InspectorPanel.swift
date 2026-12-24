@@ -35,7 +35,7 @@ struct Question: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.ink)
+        Text(text).font(.ui(15, weight: .bold)).foregroundStyle(Theme.ink)
     }
 }
 
@@ -43,7 +43,7 @@ struct IdeaPill: View {
     let text: String
     var body: some View {
         Text(text)
-            .font(.system(size: 15, weight: .bold))
+            .font(.ui(15, weight: .bold))
             .foregroundStyle(Theme.ink)
             .lineLimit(2)
             .padding(.horizontal, 12).padding(.vertical, 8)
@@ -60,12 +60,12 @@ struct PageCiteRow: View {
         HStack(spacing: 10) {
             if page > 0 {
                 Button("p. \(page)", action: onShow)
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.ui(15, weight: .bold))
                     .foregroundStyle(Theme.teal)
                 Button { page = 0 } label: { Image(systemName: "xmark.circle.fill") }
                     .foregroundStyle(Theme.muted)
             } else {
-                Text("No page yet").font(.system(size: 15)).foregroundStyle(Theme.muted)
+                Text("No page yet").font(.ui(15)).foregroundStyle(Theme.muted)
             }
             Spacer()
             Button("Use p. \(current)") { page = current }
@@ -88,7 +88,7 @@ struct CardInspector: View {
             SmallCaps("Edit thought")
             HStack {
                 TextField("Idea", text: $card.text)
-                    .font(.system(size: 20, weight: .bold))
+                    .font(.ui(20, weight: .bold))
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 12).fill(Theme.tealPale))
                 MicButton(text: $card.text)
@@ -109,7 +109,7 @@ struct CardInspector: View {
             // Only offer what has something to point at: arrows need a second card, tests need a graph.
             if cards.count < 2 {
                 Text("Add a second thought. Then you can draw a connection between them, and say how one raises or lowers the other.")
-                    .font(.system(size: 14))
+                    .font(.ui(14))
                     .foregroundStyle(Theme.muted)
             } else {
                 Button { ws.connectFromId = card.id } label: {
@@ -125,7 +125,7 @@ struct CardInspector: View {
                     Label("\(Agent.name), play from here", systemImage: "play.fill")
                 }
                 .buttonStyle(BigButtonStyle(color: Theme.coral))
-                Text("What happens if it…").font(.system(size: 14)).foregroundStyle(Theme.muted)
+                Text("What happens if it…").font(.ui(14)).foregroundStyle(Theme.muted)
                 HStack {
                     Button { ws.simulate(from: card.id, push: .raises, in: graph) } label: {
                         Label("Goes up", systemImage: "arrow.up").frame(maxWidth: .infinity)
@@ -136,12 +136,12 @@ struct CardInspector: View {
                 }
                 .buttonStyle(ChipStyle(selected: false, dark: false))
                 Text(ws.simMode == .fluid ? "Fluid: plays every connection, hunches too." : "Crystal: plays only connections backed by a page.")
-                    .font(.system(size: 13))
+                    .font(.ui(13))
                     .foregroundStyle(Theme.muted)
             }
             .disabled(ws.isPlaying)
             } else if cards.count >= 2 {
-                Text(ws.whatsMissing(graph)).font(.system(size: 13)).foregroundStyle(Theme.muted)
+                Text(ws.whatsMissing(graph)).font(.ui(13)).foregroundStyle(Theme.muted)
             }
 
             arrowList("Connections out", arrows.filter { $0.fromCardId == card.id }) { name($0.toCardId) }
@@ -168,11 +168,11 @@ struct CardInspector: View {
                 ForEach(list) { a in
                     Button { ws.selectedArrowId = a.id } label: {
                         HStack {
-                            Text(a.effect.symbol).font(.system(size: 16, weight: .heavy))
+                            Text(a.effect.symbol).font(.ui(16, weight: .heavy))
                                 .foregroundStyle(a.effect == .raises ? Theme.teal : Theme.coral)
                             Text(other(a)).foregroundStyle(Theme.ink)
                             Spacer()
-                            Text(a.page > 0 ? "crystal" : "fluid").font(.system(size: 12)).foregroundStyle(Theme.muted)
+                            Text(a.page > 0 ? "crystal" : "fluid").font(.ui(12)).foregroundStyle(Theme.muted)
                         }
                         .padding(10)
                         .background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
@@ -215,10 +215,10 @@ struct ArrowInspector: View {
                     Image(systemName: "diamond.fill")
                         .foregroundStyle(arrow.page > 0 ? Color(hex: 0x9FD3E6) : Theme.rule)
                     Text(arrow.page > 0 ? "Crystal" : "Fluid")
-                        .font(.system(size: 15, weight: .bold))
+                        .font(.ui(15, weight: .bold))
                         .foregroundStyle(arrow.page > 0 ? Theme.teal : Theme.muted)
                     Text(arrow.page > 0 ? "· backed by PDF p. \(arrow.page)" : "· a hunch, no page yet")
-                        .font(.system(size: 14))
+                        .font(.ui(14))
                         .foregroundStyle(Theme.muted)
                 }
                 PageCiteRow(page: $arrow.page, current: ws.currentPage) { ws.currentPage = arrow.page; ws.showPDF = true }
@@ -282,10 +282,10 @@ struct FeelingRing: View {
             .disabled(feeling == nil)
             VStack(alignment: .leading, spacing: 4) {
                 Text(feeling.map { "\($0.label) · \(intensity.label.lowercased())" } ?? "No feeling yet")
-                    .font(.system(size: 18, weight: .bold))
+                    .font(.ui(18, weight: .bold))
                     .foregroundStyle(Theme.ink)
                 Text("Inner ring = mild, outer = intense. Tap a ring to set it.")
-                    .font(.system(size: 13))
+                    .font(.ui(13))
                     .foregroundStyle(Theme.muted)
             }
         }

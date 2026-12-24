@@ -76,7 +76,7 @@ struct TakeReviewView: View {
                     .buttonStyle(ChipStyle(selected: false, dark: false))
             }
             Text("No retakes. Record again later and the next take is told from a new perspective.")
-                .font(.system(size: 12)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+                .font(.ui(12)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
         }
     }
 
@@ -86,7 +86,7 @@ struct TakeReviewView: View {
                 SmallCaps("Studio \u{00B7} Review", color: Theme.coral)
                 Text("Your take, its transcript and its signed log").font(Theme.serif(28)).foregroundStyle(Theme.ink)
                 Text("\(take.perspective.label) \u{00B7} \(take.createdAt.formatted(date: .abbreviated, time: .shortened))")
-                    .font(.system(size: 14)).foregroundStyle(Theme.muted)
+                    .font(.ui(14)).foregroundStyle(Theme.muted)
             }
             Spacer()
             signedBadge
@@ -101,11 +101,11 @@ struct TakeReviewView: View {
         switch verified {
         case .some(true):
             Label("Signed \u{00B7} " + text, systemImage: "checkmark.seal.fill")
-                .font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.teal)
+                .font(.ui(13, weight: .bold)).foregroundStyle(Theme.teal)
                 .padding(.horizontal, 12).padding(.vertical, 7).background(Capsule().fill(Theme.tealPale))
         case .some(false):
             Label("Signature doesn't match: the video or log changed", systemImage: "exclamationmark.triangle.fill")
-                .font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.coral)
+                .font(.ui(13, weight: .bold)).foregroundStyle(Theme.coral)
                 .padding(.horizontal, 12).padding(.vertical, 7).background(Capsule().fill(Theme.coral.opacity(0.12)))
         case .none:
             ProgressView().controlSize(.small)
@@ -124,13 +124,13 @@ struct TakeReviewView: View {
                 GridRow {
                     Text("Time"); Text("Prompt"); Text("Cue"); Text("Reaction"); Text("")
                 }
-                .font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.muted)
+                .font(.ui(12, weight: .bold)).foregroundStyle(Theme.muted)
                 Divider()
                 ForEach(log.rows) { row in
                     GridRow {
                         Text(Self.stamp(row.t)).font(.system(size: 13, design: .monospaced))
-                        Text(row.role.label).font(.system(size: 13, weight: .bold))
-                        Text(row.cue).font(.system(size: 13)).lineLimit(2)
+                        Text(row.role.label).font(.ui(13, weight: .bold))
+                        Text(row.cue).font(.ui(13)).lineLimit(2)
                         Text(row.reaction.map { String(format: "%.1f s", $0) } ?? "\u{2013}").font(.system(size: 13, design: .monospaced))
                         flags(row)
                     }
@@ -140,7 +140,7 @@ struct TakeReviewView: View {
             Text("Prompt order, the opener, the curveball and the gesture were picked at record time."
                  + (average.map { String(format: " Average reaction %.1f s.", $0) } ?? "")
                  + " \(log.events.count) events, \(take.poseCount) pose samples (no face points).")
-                .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                .font(.ui(12)).foregroundStyle(Theme.muted)
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -157,7 +157,7 @@ struct TakeReviewView: View {
             if row.expanded { Text("expanded").foregroundStyle(Theme.teal) }
             if row.advancedBy == "swipe" { Image(systemName: "hand.wave").foregroundStyle(Theme.muted).help("moved on with a hand swipe") }
         }
-        .font(.system(size: 12, weight: .bold))
+        .font(.ui(12, weight: .bold))
     }
 
     static func stamp(_ t: Double) -> String {
@@ -174,18 +174,18 @@ struct TakeReviewView: View {
             if take.transcriptStatus == "pending" {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Transcribing on this Mac\u{2026}").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                    Text("Transcribing on this Mac\u{2026}").font(.ui(13)).foregroundStyle(Theme.muted)
                 }
             } else if take.transcriptStatus.hasPrefix("failed") {
                 Text(take.transcriptStatus.replacingOccurrences(of: "failed: ", with: ""))
-                    .font(.system(size: 13)).foregroundStyle(Theme.coral)
+                    .font(.ui(13)).foregroundStyle(Theme.coral)
                 Button("Try again") {
                     take.transcriptStatus = "pending"
                     Task { await transcribeIfNeeded() }
                 }
                 .buttonStyle(ChipStyle(selected: false, dark: false))
             } else if take.transcript.isEmpty {
-                Text("No speech was found in this take.").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                Text("No speech was found in this take.").font(.ui(13)).foregroundStyle(Theme.muted)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
@@ -208,7 +208,7 @@ struct TakeReviewView: View {
                     Text(Self.stamp(seg.start)).font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.muted)
                 }
                 .buttonStyle(.plain)
-                Text("\u{201C}\(seg.text)\u{201D}").font(.system(size: 14)).foregroundStyle(Theme.ink)
+                Text("\u{201C}\(seg.text)\u{201D}").font(.ui(14)).foregroundStyle(Theme.ink)
                     .padding(.horizontal, matches.isEmpty ? 0 : 4)
                     .background(matches.isEmpty ? Color.clear : Theme.tealPale)
             }
@@ -216,7 +216,7 @@ struct TakeReviewView: View {
                 HStack(spacing: 6) {
                     ForEach(matches) { c in
                         Text(c.page > 0 ? "p. \(c.page)" : "thought")
-                            .font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                            .font(.ui(11, weight: .bold)).foregroundStyle(.white)
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(Capsule().fill(Theme.teal))
                             .help(c.text)

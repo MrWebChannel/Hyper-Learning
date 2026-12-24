@@ -34,14 +34,14 @@ struct TakeRecorderView: View {
             case .checking:
                 VStack(spacing: 14) {
                     ProgressView()
-                    Text("Looking for a camera\u{2026}").font(.system(size: 16)).foregroundStyle(Theme.muted)
+                    Text("Looking for a camera\u{2026}").font(.ui(16)).foregroundStyle(Theme.muted)
                 }
             case .gate(let gate):
                 CameraGate(gate: gate, retry: { director.check() }, close: close)
             case .failed(let message):
                 VStack(spacing: 14) {
                     Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 40)).foregroundStyle(Theme.coral)
-                    Text(message).font(.system(size: 16)).multilineTextAlignment(.center).foregroundStyle(Theme.ink).frame(maxWidth: 520)
+                    Text(message).font(.ui(16)).multilineTextAlignment(.center).foregroundStyle(Theme.ink).frame(maxWidth: 520)
                     HStack {
                         Button("Try again") { director.check() }.buttonStyle(CoralButton())
                         Button("Close") { close() }.buttonStyle(ChipStyle(selected: false, dark: false))
@@ -136,10 +136,10 @@ struct TakeRecorderView: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     SmallCaps("This take")
-                    Text(plan.perspective.label).font(.system(size: 18, weight: .bold)).foregroundStyle(Theme.ink)
-                    Text(plan.perspective.line).font(.system(size: 14)).foregroundStyle(Theme.muted)
+                    Text(plan.perspective.label).font(.ui(18, weight: .bold)).foregroundStyle(Theme.ink)
+                    Text(plan.perspective.line).font(.ui(14)).foregroundStyle(Theme.muted)
                     if let note = plan.repeatNote {
-                        Text(note).font(.system(size: 13)).foregroundStyle(Theme.coral)
+                        Text(note).font(.ui(13)).foregroundStyle(Theme.coral)
                     }
                 }
                 .padding(14)
@@ -149,7 +149,7 @@ struct TakeRecorderView: View {
                 if let rel = plan.relation {
                     VStack(alignment: .leading, spacing: 6) {
                         SmallCaps("Connection on screen")
-                        Text(rel).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.teal)
+                        Text(rel).font(.ui(14, weight: .semibold)).foregroundStyle(Theme.teal)
                     }
                 }
 
@@ -159,7 +159,7 @@ struct TakeRecorderView: View {
 
                 if director.phase == .ready && storyIsEmpty {
                     Text("Your story's four beats are empty, so the cues come from your graph (or just the four questions if it has no connections yet). Fill in the beats first for cues in your own words.")
-                        .font(.system(size: 13)).foregroundStyle(Theme.coral)
+                        .font(.ui(13)).foregroundStyle(Theme.coral)
                 }
 
                 switch director.phase {
@@ -167,7 +167,7 @@ struct TakeRecorderView: View {
                     Button { director.start(context: context) } label: { Label("Start the take", systemImage: "record.circle") }
                         .buttonStyle(CoralButton())
                     Text("Two minutes, no retakes. Your next take of this story is told from a new perspective.")
-                        .font(.system(size: 13)).foregroundStyle(Theme.muted)
+                        .font(.ui(13)).foregroundStyle(Theme.muted)
                     Button("Close") { close() }.buttonStyle(ChipStyle(selected: false, dark: false))
                 default:
                     EmptyView()
@@ -188,10 +188,10 @@ struct TakeRecorderView: View {
                 .pickerStyle(.menu)
                 .tint(Theme.teal)
             } else {
-                Text(cam.cameraName).font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.ink)
+                Text(cam.cameraName).font(.ui(14, weight: .bold)).foregroundStyle(Theme.ink)
             }
             Toggle("Mirror my view", isOn: $mirror)
-                .font(.system(size: 14)).tint(Theme.teal)
+                .font(.ui(14)).tint(Theme.teal)
                 .onChange(of: mirror) { _, on in cam.mirrorPreview = on }
             if let r = cam.zoomRange {
                 VStack(alignment: .leading, spacing: 2) {
@@ -199,19 +199,19 @@ struct TakeRecorderView: View {
                         .tint(Theme.teal)
                         .onChange(of: zoom) { _, z in cam.setZoom(CGFloat(z)) }
                     HStack {
-                        Text("Wider").font(.system(size: 12)).foregroundStyle(Theme.muted)
+                        Text("Wider").font(.ui(12)).foregroundStyle(Theme.muted)
                         Spacer()
-                        Text("Closer").font(.system(size: 12)).foregroundStyle(Theme.muted)
+                        Text("Closer").font(.ui(12)).foregroundStyle(Theme.muted)
                     }
                 }
             }
             if cam.centerStageSupported {
                 Toggle("Center Stage (keeps you framed)", isOn: $centerStage)
-                    .font(.system(size: 14)).tint(Theme.teal)
+                    .font(.ui(14)).tint(Theme.teal)
                     .onChange(of: centerStage) { _, on in cam.setCenterStage(on) }
             }
             Text("The take is a standard wide picture. Gestures need both hands visible.")
-                .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                .font(.ui(12)).foregroundStyle(Theme.muted)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -233,7 +233,7 @@ struct TakeRecorderView: View {
                 HStack(spacing: 8) {
                     Circle().fill(i < at ? Theme.teal : (i == at && director.phase == .recording ? Theme.coral : Theme.rule))
                         .frame(width: 10, height: 10)
-                    Text(role.label).font(.system(size: 14, weight: i == at ? .bold : .regular))
+                    Text(role.label).font(.ui(14, weight: i == at ? .bold : .regular))
                         .foregroundStyle(i <= at ? Theme.ink : Theme.muted)
                 }
             }
@@ -260,7 +260,7 @@ struct TakeRecorderView: View {
                 .keyboardShortcut(.return, modifiers: [])
                 .accessibilityHint("Starts the 2-minute recording")
                 Text("Press Return to start. Esc stops and saves.")
-                    .font(.system(size: 11)).foregroundStyle(Theme.muted)
+                    .font(.ui(11)).foregroundStyle(Theme.muted)
             }
             if director.phase == .recording {
                 Button { director.finish(reason: "finish") } label: {
@@ -278,11 +278,11 @@ struct TakeRecorderView: View {
                 .accessibilityHint("Moves the banner to the next cue")
                 Text(director.lastCueReached ? "That was the last cue. Keep going until the time is up, or stop now."
                                              : "Swipe a hand sideways to move on. The button and the space bar do the same.")
-                    .font(.system(size: 13)).foregroundStyle(director.lastCueReached ? Theme.coral : Theme.muted)
+                    .font(.ui(13)).foregroundStyle(director.lastCueReached ? Theme.coral : Theme.muted)
                 progressChips
             }
             if director.phase == .saving {
-                HStack(spacing: 8) { ProgressView(); Text("Saving and signing your take\u{2026}").font(.system(size: 14)) }
+                HStack(spacing: 8) { ProgressView(); Text("Saving and signing your take\u{2026}").font(.ui(14)) }
             }
 
             VStack(alignment: .leading, spacing: 10) {
@@ -292,11 +292,11 @@ struct TakeRecorderView: View {
                 status("Hands in view", detail: director.handsSeen ? "seen" : "not seen", ok: director.handsSeen)
                 status("Microphone", detail: director.micHearing ? "hearing you" : "quiet", ok: director.micHearing)
                 if !director.setupNote.isEmpty {
-                    Text(director.setupNote).font(.system(size: 11)).foregroundStyle(Theme.muted)
+                    Text(director.setupNote).font(.ui(11)).foregroundStyle(Theme.muted)
                 }
                 if director.phase == .ready {
                     Toggle("Read gestures", isOn: $director.readGestures)
-                        .font(.system(size: 13)).tint(Theme.teal)
+                        .font(.ui(13)).tint(Theme.teal)
                 }
             }
             .padding(16)
@@ -306,11 +306,11 @@ struct TakeRecorderView: View {
             if director.phase == .ready {
                 gestureTest
                 Text("Gestures need your hands inside the picture: sit back until the preview shows your head and elbows.")
-                    .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                    .font(.ui(12)).foregroundStyle(Theme.muted)
             }
 
             Text("\(Agent.name) will drop in one question and one gesture at random moments. Only the points of your wrists, elbows and shoulders are kept, never your face.")
-                .font(.system(size: 13)).foregroundStyle(Theme.muted)
+                .font(.ui(13)).foregroundStyle(Theme.muted)
             Spacer()
         }
     }
@@ -336,8 +336,8 @@ struct TakeRecorderView: View {
         HStack(spacing: 10) {
             Circle().fill(ok ? Theme.teal : Theme.rule).frame(width: 10, height: 10)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.ink)
-                Text(detail).font(.system(size: 12)).foregroundStyle(Theme.muted).lineLimit(1)
+                Text(title).font(.ui(14, weight: .bold)).foregroundStyle(Theme.ink)
+                Text(detail).font(.ui(12)).foregroundStyle(Theme.muted).lineLimit(1)
             }
         }
     }
@@ -380,7 +380,7 @@ struct BurnInOverlay: View {
                         Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
                         Text(rel).lineLimit(2)
                     }
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.ui(20, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16).padding(.vertical, 10)
                     .background(Capsule().fill(Theme.teal.opacity(0.7)))
@@ -399,14 +399,14 @@ struct BurnInOverlay: View {
     private func banner(_ role: TakeRole) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(role.label.uppercased()).font(.system(size: 18, weight: .bold)).tracking(1.6).foregroundStyle(roleColor)
+                Text(role.label.uppercased()).font(.ui(18, weight: .bold)).tracking(1.6).foregroundStyle(roleColor)
                 Spacer()
-                Text(state.expanded ? "touch to close" : "touch to expand").font(.system(size: 16)).foregroundStyle(.white.opacity(0.75))
+                Text(state.expanded ? "touch to close" : "touch to expand").font(.ui(16)).foregroundStyle(.white.opacity(0.75))
             }
-            Text(state.cue).font(.system(size: 42, weight: .semibold, design: .serif)).foregroundStyle(.white)
+            Text(state.cue).font(Theme.serif(42)).foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
             if state.expanded {
-                Text(state.full).font(.system(size: 22)).foregroundStyle(.white.opacity(0.92))
+                Text(state.full).font(.ui(22)).foregroundStyle(.white.opacity(0.92))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -424,7 +424,7 @@ struct BurnInOverlay: View {
 
 private extension View {
     func chip() -> some View {
-        self.font(.system(size: 20, weight: .bold))
+        self.font(.ui(20, weight: .bold))
             .foregroundStyle(.white)
             .padding(.horizontal, 16).padding(.vertical, 9)
             .background(Capsule().fill(Color.black.opacity(0.5)))
@@ -486,18 +486,18 @@ private struct CameraGate: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             Image(systemName: gate == .noCamera ? "web.camera" : "lock.fill")
-                .font(.system(size: 48)).foregroundStyle(Theme.coral)
+                .font(.ui(48)).foregroundStyle(Theme.coral)
             Text(title).font(Theme.serif(32)).foregroundStyle(Theme.ink)
             switch gate {
             case .noCamera:
                 Text("Hyper-Learning can't see any camera. Plug in a webcam, or connect your iPhone as a camera with a cable. This page notices it by itself, or press Check again.")
-                    .font(.system(size: 16)).foregroundStyle(Theme.muted)
+                    .font(.ui(16)).foregroundStyle(Theme.muted)
             case .cameraDenied:
                 Text("Hyper-Learning needs the camera to record your take. Turn it on in System Settings \u{2192} Privacy & Security \u{2192} Camera, then press Check again.")
-                    .font(.system(size: 16)).foregroundStyle(Theme.muted)
+                    .font(.ui(16)).foregroundStyle(Theme.muted)
             case .micDenied:
                 Text("Hyper-Learning needs the microphone to record your voice. Turn it on in System Settings \u{2192} Privacy & Security \u{2192} Microphone, then press Check again.")
-                    .font(.system(size: 16)).foregroundStyle(Theme.muted)
+                    .font(.ui(16)).foregroundStyle(Theme.muted)
             }
             HStack {
                 Button("Check again") { retry() }.buttonStyle(CoralButton())
@@ -519,9 +519,9 @@ private struct CameraGate: View {
 
     private func step(_ n: Int, _ text: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Text("\(n)").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+            Text("\(n)").font(.ui(13, weight: .bold)).foregroundStyle(.white)
                 .frame(width: 24, height: 24).background(Circle().fill(Theme.teal))
-            Text(text).font(.system(size: 15)).foregroundStyle(Theme.ink)
+            Text(text).font(.ui(15)).foregroundStyle(Theme.ink)
         }
     }
 }
