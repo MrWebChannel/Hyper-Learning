@@ -67,7 +67,7 @@ Alongside: one **SelfGraph** per learner; **Frameworks** (how to make sense) and
 | 2. Scripting | Turns a path through the graph into a paragraph, essay or bullets, then into a script with prompts | Path, Script, Prompt | [v2] |
 | 3. Scenarios | "What would you do?": puts Zu-zu in a story problem and judges how it acts | Scenario, ScenarioRun | [v2] (Q-14: MVP?) |
 | 4. Simulations | "What happens if?": presses Play on a card, watches the pulse, compares with the PDF, repairs | SimulationRun | **[MVP]** |
-| 5. Stand & Deliver | Records video answers to the script's prompts on a teleprompter | Take | [v2] |
+| 5. Scoping (was Stand & Deliver, renamed 2026-12-23) | Records video answers to the script's prompts on a teleprompter | Take | [v2] |
 | 6. Scaling | Shares and comments on videos; shares frameworks and scenarios others can use to build and test their own graphs | SharedItem, Comment | [later] |
 
 ## Storage: SwiftData and YAML, each for its own job

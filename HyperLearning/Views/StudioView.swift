@@ -2,13 +2,15 @@ import SwiftUI
 import SwiftData
 
 /// The Studio: build a story from what you learned, link its "if I..., then..." to your graph,
-/// say what happened, and deliver it on camera (Stand & Deliver): a 2-minute vertical take, recorded with the
-/// iPhone as the Mac's camera, prompts burned in, transcribed and signed on this Mac. No retakes.
+/// say what happened, and deliver it on camera (Stand & Deliver): a 2-minute take in standard 16:9, recorded with the
+/// Mac's camera, a webcam or an iPhone, prompts burned in, transcribed and signed on this Mac. No retakes.
 /// The four beats are Kole's; the app shows them as plain questions, never as an acronym.
 struct StudioView: View {
     let bookId: String
+    /// The PDFs of the chosen course, or nil for all courses.
+    let courseBooks: Set<String>?
     @Environment(\.modelContext) private var context
-    @Query(sort: \StoryRecord.createdAt, order: .reverse) private var stories: [StoryRecord]
+    @Query(sort: \StoryRecord.createdAt, order: .reverse) private var allStories: [StoryRecord]
     @Query private var books: [BookRecord]
     @State private var selectedId: String?
     @Query(sort: \TakeRecord.createdAt, order: .reverse) private var takes: [TakeRecord]
@@ -17,6 +19,7 @@ struct StudioView: View {
     @State private var recording: (story: StoryRecord, plan: TakePlan)?
     @State private var reviewingId: String?
 
+    private var stories: [StoryRecord] { allStories.filter { courseBooks?.contains($0.bookId) ?? true } }
     private var selected: StoryRecord? { stories.first { $0.id == selectedId } ?? stories.first }
 
     var body: some View {
@@ -147,7 +150,7 @@ private struct StoryEditor: View {
                     Spacer()
                     Button { onDeliver() } label: { Label("Record a take", systemImage: "video.fill") }
                         .buttonStyle(CoralButton())
-                        .help("Two minutes on camera, with your iPhone as the Mac's camera. No retakes: each new take is a new perspective.")
+                        .help("Two minutes on camera. No retakes: each new take is a new perspective.")
                 }
                 Text("From \(bookTitle). Tell it as something that happened to you, using what the book taught you.")
                     .font(.system(size: 14)).foregroundStyle(Theme.muted)

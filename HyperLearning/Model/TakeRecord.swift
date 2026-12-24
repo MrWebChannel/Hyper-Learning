@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-/// One recorded Stand & Deliver take: a 2-minute vertical video with its prompts burned in,
+/// One recorded Stand & Deliver take: a 2-minute video with its prompts burned in,
 /// plus the timing log, the pose points (never a face), the transcript and a signature.
 /// There are no retakes: a new take is a new perspective, and every take is kept.
 /// Note: never name a SwiftData property `hash` or `description`.

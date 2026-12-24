@@ -41,11 +41,17 @@ final class BuyerTest {
     /// Who is talking, for the faces.
     private(set) var speaking: Who?
     var board: [String] = BuyerCall.goodBoard
-    /// The AI rewords the buyer's line; off, he says the written one.
-    var reword = true
-    var neural = false { didSet { voices.neural = neural } }
+    /// The AI rewords the buyer's line; off, he says the written one. Off since v0.1.49: in Kole's first call it took
+    /// half a second a turn and gave the written line back every time.
+    var reword = false
+    /// The microphone opens by itself on the learner's turn, and a quiet moment sends the line.
+    var handsFree = true
+    let taker = TurnTaker()
+    /// True while the neural voices load before a call.
+    private(set) var gettingReady = false
 
-    @ObservationIgnored private let voices = CallVoices()
+    /// The two voices, and the sound being heard, for the waves.
+    @ObservationIgnored let voices = CallVoices()
     @ObservationIgnored private var job: Task<Void, Never>?
     /// Bumped when a call is stopped or restarted, so an answer still on its way is dropped.
     @ObservationIgnored private var run = 0
@@ -63,7 +69,9 @@ final class BuyerTest {
         job?.cancel()
         job = nil
         voices.stop()
+        taker.stop()
         speaking = nil
+        gettingReady = false
         busy = false
     }
 
@@ -86,7 +94,7 @@ final class BuyerTest {
             }
             guard mine == run else { return }
             if !call.agreed, !call.ended {
-                await speak(call.stuckLine, as: .zuzu, mine)
+                await speak(call.stuckLine, as: .zuzu, tone: .weary, mine)
             }
             guard mine == run else { return }
             turns.append(Turn(who: .app, text: call.agreed
@@ -102,15 +110,18 @@ final class BuyerTest {
         busy = true
         job = Task {
             await open(mine)
-            if mine == run { busy = false }
+            guard mine == run else { return }
+            busy = false
+            yourTurn()
         }
     }
 
     /// The learner's line, spoken or typed, after they've checked the words.
-    func send(_ text: String) {
+    func send(_ text: String, note: String = "") {
         let line = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !line.isEmpty, !busy, !call.ended, !turns.isEmpty else { return }
-        turns.append(Turn(who: .you, text: line))
+        taker.stop()
+        turns.append(Turn(who: .you, text: line, note: note))
         let mine = run
         busy = true
         job = Task {
@@ -120,7 +131,14 @@ final class BuyerTest {
                 turns.append(Turn(who: .app, text: call.agreed ? "\(BuyerCall.name) agreed." : "The call ended without a yes."))
             }
             busy = false
+            yourTurn()
         }
+    }
+
+    /// Opens the microphone for the learner, when hands-free is on and there's a call to answer.
+    func yourTurn() {
+        guard handsFree, !busy, !call.ended, !turns.isEmpty else { return }
+        taker.listen { [weak self] line, how in self?.send(line, note: how) }
     }
 
     func judge(_ id: UUID, right: Bool) {
@@ -128,14 +146,22 @@ final class BuyerTest {
         turns[i].heardRight = right
     }
 
+    private func getReady(_ mine: Int) async {
+        gettingReady = true
+        await voices.getReady()
+        if mine == run { gettingReady = false }
+    }
+
     private func open(_ mine: Int) async {
+        await getReady(mine)
+        guard mine == run else { return }
         await speak(BuyerCall.opening, as: .buyer, mine)
     }
 
-    private func speak(_ text: String, as who: Who, _ mine: Int) async {
+    private func speak(_ text: String, as who: Who, tone: BuyerTone = .plain, _ mine: Int) async {
         turns.append(Turn(who: who, text: text))
         speaking = who
-        await voices.say(text, as: who == .buyer ? .buyer : .zuzu)
+        await voices.say(text, as: who == .buyer ? .buyer : .zuzu, tone: tone)
         if mine == run { speaking = nil }
     }
 
@@ -162,13 +188,14 @@ final class BuyerTest {
         turns.append(Turn(who: .buyer, text: line, note: note, canJudge: judge))
         let id = turns.last?.id
         speaking = .buyer
-        let spoken = await voices.say(line, as: .buyer)
+        let spoken = await voices.say(line, as: .buyer, tone: reply.tone)
         guard mine == run else { return }
         speaking = nil
         guard let i = turns.firstIndex(where: { $0.id == id }) else { return }
         turns[i].note += ", voice \(Self.secs(spoken.wait)). Reply began after \(Self.secs(hearTime + wordTime + spoken.wait))."
+        if !spoken.voice.isEmpty { turns[i].note += "\nSpoken by: \(spoken.voice)" }
         if !wordNote.isEmpty { turns[i].note += "\n" + wordNote }
-        if let p = spoken.problem, p != "stopped" { turns[i].note += "\n\(spoken.voice) used: \(p)" }
+        if let p = spoken.problem, p != "stopped" { turns[i].note += ", because \(p)" }
     }
 
     static func describe(_ m: BuyerMatch) -> String {
@@ -197,6 +224,8 @@ final class BuyerTest {
         checks.append(CheckLine(title: "On-device AI", ok: AITasks.shared.isAvailable, detail: AITasks.shared.statusText))
 
         // The two voices first, while you're listening.
+        await getReady(mine)
+        guard mine == run else { return }
         for (who, line) in [(CallVoices.Speaker.zuzu, "Hello Marcus, this is \(Agent.name)."),
                             (CallVoices.Speaker.buyer, "Hello. I've got about five minutes.")] {
             let spoken = await voices.say(line, as: who)

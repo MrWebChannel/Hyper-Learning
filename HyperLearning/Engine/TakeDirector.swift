@@ -355,7 +355,7 @@ final class TakeDirector {
                 updateRow(role: .gesture) {
                     $0.gestureSeen = true
                     $0.reaction = (t - shown).rounded3
-                    $0.gestureDetail = String(format: "hands %.2f apart", span)
+                    $0.gestureDetail = String(format: "hands %.2f of the picture's height apart", span)
                 }
                 log("gesture_seen", String(format: "span=%.3f", span))
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in

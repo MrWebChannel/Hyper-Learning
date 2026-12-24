@@ -37,7 +37,7 @@ struct WorkspaceView: View {
         HStack(spacing: 0) {
             if ws.showPDF {
                 VStack(alignment: .leading, spacing: 12) {
-                    SixSPath(title: book.title, current: ws.sixS)
+                    Text(book.title).font(.system(size: 13)).foregroundStyle(Theme.muted).lineLimit(1)
                     LensPanel(ws: ws) { newCard = NewCardRequest(text: "", note: "") }
                     PDFPane(ws: ws) { selection in
                         let words = selection.split(separator: " ").prefix(6).joined(separator: " ")

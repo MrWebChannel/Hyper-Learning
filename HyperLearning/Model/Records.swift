@@ -12,6 +12,8 @@ final class BookRecord {
     var pageCount: Int
     var addedAt: Date
     var lastPage: Int
+    /// The course this PDF belongs to (a `CourseRecord` id). Empty means it's one of the learner's own PDFs.
+    var courseId: String = ""
 
     init(id: String = "book." + UUID().uuidString, title: String, fileName: String, pageCount: Int) {
         self.id = id
@@ -20,6 +22,7 @@ final class BookRecord {
         self.pageCount = pageCount
         self.addedAt = Date()
         self.lastPage = 1
+        self.courseId = ""
     }
 }
 

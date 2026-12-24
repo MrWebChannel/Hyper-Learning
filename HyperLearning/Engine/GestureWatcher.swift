@@ -2,7 +2,7 @@ import Foundation
 import CoreGraphics
 
 /// The body points the Studio keeps from Vision: wrists, elbows, shoulders and neck. Never a face point.
-/// Coordinates are Vision's: normalized 0...1 within the recorded (vertical) frame, origin bottom-left, y up.
+/// Coordinates are Vision's: normalized 0...1 within the recorded frame, origin bottom-left, y up.
 /// Left and right are the learner's own left and right.
 struct BodyPose {
     static let kept = ["leftWrist", "rightWrist", "leftElbow", "rightElbow", "leftShoulder", "rightShoulder", "neck"]
@@ -19,6 +19,13 @@ struct BodyPose {
 /// and a sideways hand swipe to move to the next cue. Silence never moves anything.
 final class GestureWatcher {
     enum Swipe: String { case left, right }
+
+    /// Sideways positions are fractions of the width and upright ones of the height. Multiplying by the frame's shape
+    /// puts both in frame heights, so a movement counts the same whatever the frame's shape.
+    private let shape = Double(TakeCamera.outWidth) / Double(TakeCamera.outHeight)
+    /// How far a hand travels for a swipe, in frame heights. The vertical takes needed 0.17; the wide frame lets you
+    /// sit closer, so your hands look bigger and it asks for a little more.
+    private let swipeTravel = 0.22
 
     private var raisedSince: [String: Double] = [:]
     private var bothSince: Double?
@@ -45,7 +52,7 @@ final class GestureWatcher {
         }
     }
 
-    /// The mid-take gesture: both hands visible and above the elbows for 0.5 s. Returns how far apart they are.
+    /// The mid-take gesture: both hands visible and above the elbows for 0.5 s. Returns how far apart they are, in frame heights.
     func bothHandsShown(pose: BodyPose, t: Double) -> Double? {
         guard let l = pose.p("leftWrist"), let r = pose.p("rightWrist") else { bothSince = nil; return nil }
         func aboveElbow(_ side: String, _ w: CGPoint) -> Bool {
@@ -56,10 +63,10 @@ final class GestureWatcher {
         guard up else { bothSince = nil; return nil }
         bothSince = bothSince ?? t
         guard t - (bothSince ?? t) >= 0.5 else { return nil }
-        return Double(hypot(l.x - r.x, l.y - r.y))
+        return hypot(Double(l.x - r.x) * shape, Double(l.y - r.y))
     }
 
-    /// A sideways swipe: one hand, held up above its elbow, travels across at least 30% of the frame
+    /// A sideways swipe: one hand, held up above its elbow, travels sideways at least `swipeTravel`
     /// within 0.6 s without moving much up or down. Then a 1.2 s pause before the next one counts.
     func swipe(pose: BodyPose, t: Double) -> Swipe? {
         for side in ["left", "right"] {
@@ -72,9 +79,9 @@ final class GestureWatcher {
         for side in ["left", "right"] {
             let pts = track.filter { $0.side == side }
             guard let first = pts.first, let last = pts.last, pts.count >= 3 else { continue }
-            let dx = last.x - first.x
+            let dx = (last.x - first.x) * shape
             let dy = abs(last.y - first.y)
-            if abs(dx) >= 0.30 && dy < 0.15 {
+            if abs(dx) >= swipeTravel && dy < 0.15 {
                 lastSwipe = t
                 track.removeAll()
                 return dx < 0 ? .left : .right

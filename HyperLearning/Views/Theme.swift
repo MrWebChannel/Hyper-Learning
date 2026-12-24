@@ -27,8 +27,6 @@ enum Theme {
 
     static func serif(_ size: CGFloat) -> Font { .system(size: size, weight: .semibold, design: .serif) }
     static func label(_ size: CGFloat = 11) -> Font { .system(size: size, weight: .bold) }
-
-    static let sixS = ["Sense-Making", "Scripting", "Scenarios", "Simulations", "Stand & Deliver", "Scaling"]
 }
 
 extension Color {
@@ -49,43 +47,6 @@ extension Plutchik {
         case .disgust: return Color(hex: 0x9B6BD6)
         case .anger: return Color(hex: 0xE25555)
         case .anticipation: return Color(hex: 0xF29A3E)
-        }
-    }
-}
-
-/// The six S's as a progress path along the top: "1 OF 6 · SENSE-MAKING".
-struct SixSPath: View {
-    let title: String
-    let current: Int
-    var dark = false
-
-    var body: some View {
-        let on = dark ? Theme.tealBright : Theme.teal
-        let off = dark ? Color.white.opacity(0.2) : Theme.rule
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(title)
-                    .font(.system(size: 13))
-                    .foregroundStyle(dark ? Color.white.opacity(0.6) : Theme.muted)
-                    .lineLimit(1)
-                Spacer()
-                Text("\(current + 1) OF 6 · \(Theme.sixS[current].uppercased())")
-                    .font(Theme.label(12))
-                    .tracking(1.2)
-                    .foregroundStyle(on)
-            }
-            HStack(spacing: 4) {
-                ForEach(0..<6, id: \.self) { i in
-                    if i > 0 {
-                        Rectangle().fill(i <= current ? on : off).frame(height: 2)
-                    }
-                    Circle()
-                        .fill(i <= current ? on : off)
-                        .frame(width: i == current ? 14 : 9, height: i == current ? 14 : 9)
-                        .overlay(Circle().stroke(on.opacity(i == current ? 0.25 : 0), lineWidth: 8))
-                }
-            }
-            .padding(.horizontal, 4)
         }
     }
 }

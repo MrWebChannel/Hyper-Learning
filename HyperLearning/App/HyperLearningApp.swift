@@ -21,14 +21,16 @@ struct HyperLearningApp: App {
     }
 
     /// Opens the store. If an older test build left a store this version can't open,
-    /// it starts a fresh store instead of crashing (fine while there is no real learner data yet).
+    /// it starts a fresh store instead of crashing, and keeps the old one beside it (never deletes a learner's work).
     static func makeContainer() -> ModelContainer {
-        let schema = Schema([BookRecord.self, CardRecord.self, ArrowRecord.self, EventRecord.self, SessionRecord.self, SelfCardRecord.self, StoryRecord.self, MirrorLinkRecord.self, BridgeRecord.self, QuestionnaireRunRecord.self, TakeRecord.self])
+        let schema = Schema([BookRecord.self, CardRecord.self, ArrowRecord.self, EventRecord.self, SessionRecord.self, SelfCardRecord.self, StoryRecord.self, MirrorLinkRecord.self, BridgeRecord.self, QuestionnaireRunRecord.self, TakeRecord.self, CourseRecord.self])
         let config = ModelConfiguration("HyperLearning", schema: schema)
         if let c = try? ModelContainer(for: schema, configurations: [config]) { return c }
         let base = config.url
+        let stamp = Int(Date().timeIntervalSince1970)
         for suffix in ["", "-shm", "-wal"] {
-            try? FileManager.default.removeItem(at: URL(fileURLWithPath: base.path + suffix))
+            try? FileManager.default.moveItem(at: URL(fileURLWithPath: base.path + suffix),
+                                              to: URL(fileURLWithPath: base.path + ".old-\(stamp)" + suffix))
         }
         do {
             return try ModelContainer(for: schema, configurations: [config])
