@@ -26,7 +26,7 @@ struct NovaPanel: View {
         VStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 10) {
                 if let t = endingTitle {
-                    SmallCaps(t, color: Theme.coralText)
+                    SmallCaps(t, color: Theme.coralInk)
                 }
                 HStack(alignment: .top, spacing: 14) {
                     // Kole: tapping Zu-zu's face starts Zu-zu speaking: "I understand so far…" along every connection.
@@ -42,18 +42,18 @@ struct NovaPanel: View {
                             HStack {
                                 Text(ws.meters.isEmpty ? "\(Agent.name) is playing your graph" : "\(Agent.name) is running “what happens if”")
                                     .font(.ui(14))
-                                    .foregroundStyle(Color.white.opacity(0.6))
+                                    .foregroundStyle(Theme.muted)
                                 Spacer()
                                 Text("\(ws.progressIndex) of \(ws.progressTotal)")
                                     .font(.ui(14).monospacedDigit())
-                                    .foregroundStyle(Color.white.opacity(0.6))
+                                    .foregroundStyle(Theme.muted)
                             }
                             ProgressView(value: Double(ws.progressIndex), total: Double(max(1, ws.progressTotal)))
                                 .tint(Theme.coral)
                         }
                         Text(ws.novaLine)
                             .font(.ui(18))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.ink)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .fixedSize(horizontal: false, vertical: true)
                             .animation(.default, value: ws.novaLine)
@@ -64,17 +64,17 @@ struct NovaPanel: View {
                             if ws.muted { ws.voice.stop() }
                         } label: {
                             Image(systemName: ws.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                                .foregroundStyle(Theme.tealBright)
+                                .foregroundStyle(Theme.teal)
                         }
                         VoiceMenu(ws: ws)
                         Text(AITasks.shared.isAvailable ? "On-device AI" : "Templates")
                             .font(.ui(11))
-                            .foregroundStyle(Theme.mutedOnDark)
+                            .foregroundStyle(Theme.muted)
                     }
                 }
             }
             .padding(16)
-            .background(RoundedRectangle(cornerRadius: 20).fill((asking || endingTitle != nil) ? Theme.coralDeep : Color.white.opacity(0.08)))
+            .background(RoundedRectangle(cornerRadius: 20).fill((asking || endingTitle != nil) ? Theme.coralPale : Color.white))
             .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Theme.coral.opacity((asking || endingTitle != nil) ? 0.6 : 0), lineWidth: 1))
 
             controls
@@ -87,7 +87,7 @@ struct NovaPanel: View {
     private var controls: some View {
         if ws.isPlaying {
             Button { ws.stopRun() } label: { Label("Stop", systemImage: "stop.fill") }
-                .buttonStyle(BigButtonStyle(color: Color.white.opacity(0.12)))
+                .buttonStyle(BigButtonStyle(color: Theme.quietInk))
         } else if ws.pageCheck != nil {
             HStack(spacing: 10) {
                 Button("The book agrees") { Task { await ws.verdict(.agrees, in: graph) } }
@@ -95,20 +95,20 @@ struct NovaPanel: View {
                 Button("The book disagrees") { Task { await ws.verdict(.disagrees, in: graph) } }
                     .buttonStyle(BigButtonStyle(color: Theme.coral))
                 Button("Not covered") { Task { await ws.verdict(.notCovered, in: graph) } }
-                    .buttonStyle(BigButtonStyle(color: Color.white.opacity(0.12)))
+                    .buttonStyle(BigButtonStyle(color: Theme.quietInk))
             }
         } else if ws.step == .ask && ws.currentBreak == nil {
             HStack(spacing: 10) {
                 ProgressView().tint(Theme.coral)
                 Text("\(Agent.name) is thinking of one question…")
                     .font(.ui(15))
-                    .foregroundStyle(Theme.mutedOnDark)
+                    .foregroundStyle(Theme.muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } else if asking, let b = ws.currentBreak {
             VStack(spacing: 10) {
                 HStack(spacing: 10) {
-                    DarkField(placeholder: "Your answer, in your own words", text: $ws.answerDraft) { ws.answer() }
+                    StageField(placeholder: "Your answer, in your own words", text: $ws.answerDraft) { ws.answer() }
                     MicButton(text: $ws.answerDraft)
                 }
                 HStack(spacing: 10) {
@@ -138,7 +138,7 @@ struct NovaPanel: View {
                     ConfidenceRow(title: "Before you test \(Agent.name): how sure are you that you understand this?") { ws.setConfidenceBefore($0) }
                 }
                 HStack(spacing: 10) {
-                    DarkField(placeholder: "Ask \(Agent.name) something about your graph", text: $question, onSubmit: send)
+                    StageField(placeholder: "Ask \(Agent.name) something about your graph", text: $question, onSubmit: send)
                     MicButton(text: $question)
                     Button("Ask", action: send)
                         .buttonStyle(ChipStyle(selected: true))
@@ -146,7 +146,7 @@ struct NovaPanel: View {
                 }
                 Text(ws.canTest(graph) ? "Tap \(Agent.name)'s face to hear what it understands, or select a thought and play from there." : buildHint)
                     .font(.ui(13))
-                    .foregroundStyle(Theme.mutedOnDark)
+                    .foregroundStyle(Theme.muted)
             }
         }
     }
@@ -168,18 +168,19 @@ struct NovaPanel: View {
     }
 }
 
-/// A text field styled for the dark stage.
-struct DarkField: View {
+/// The text field under the graph.
+struct StageField: View {
     let placeholder: String
     @Binding var text: String
     var onSubmit: () -> Void
 
     var body: some View {
-        TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(Theme.mutedOnDark))
+        TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(Theme.muted))
             .font(.ui(16))
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.ink)
             .padding(.horizontal, 14).padding(.vertical, 11)
-            .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.08)))
+            .background(RoundedRectangle(cornerRadius: 12).fill(Color.white))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.rule, lineWidth: 1))
             .onSubmit(onSubmit)
     }
 }
@@ -194,7 +195,7 @@ struct ConfidenceRow: View {
         HStack(spacing: 8) {
             Text(title)
                 .font(.ui(14))
-                .foregroundStyle(Theme.mutedOnDark)
+                .foregroundStyle(Theme.muted)
             ForEach(1...5, id: \.self) { n in
                 Button("\(n)") { onPick(n) }
                     .buttonStyle(ChipStyle(selected: n == selected))
@@ -217,18 +218,18 @@ struct ReflectControls: View {
             if left > 0 {
                 HStack(spacing: 12) {
                     ZStack {
-                        Circle().stroke(Color.white.opacity(0.15), lineWidth: 4)
+                        Circle().stroke(Theme.track, lineWidth: 4)
                         Circle()
                             .trim(from: 0, to: CGFloat(left) / CGFloat(Rulebook.reflectPause))
-                            .stroke(Theme.tealBright, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                            .stroke(Theme.teal, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                             .animation(.linear(duration: 1), value: left)
-                        Text("\(left)").font(.ui(15).monospacedDigit()).foregroundStyle(.white)
+                        Text("\(left)").font(.ui(15).monospacedDigit()).foregroundStyle(Theme.ink)
                     }
                     .frame(width: 40, height: 40)
                     Text("Pause. Look away from the screen and breathe.")
                         .font(.ui(15))
-                        .foregroundStyle(Theme.mutedOnDark)
+                        .foregroundStyle(Theme.muted)
                     Spacer()
                     Button("Skip the pause") { ws.skipReflectPause() }
                         .buttonStyle(ChipStyle(selected: false))
@@ -237,11 +238,11 @@ struct ReflectControls: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(summary)
                         .font(.ui(14))
-                        .foregroundStyle(Theme.mutedOnDark)
+                        .foregroundStyle(Theme.muted)
                     // Reflect is where bridges are made between what the book says and what it means to you.
                     BridgeMaker(ws: ws, cards: cards)
                     HStack(spacing: 10) {
-                        DarkField(placeholder: "Anything else you noticed about yourself? It waits in your Mirror.", text: $reflection) {}
+                        StageField(placeholder: "Anything else you noticed about yourself? It waits in your Mirror.", text: $reflection) {}
                         MicButton(text: $reflection)
                     }
                     HStack(spacing: 10) {
@@ -311,7 +312,7 @@ struct VoiceMenu: View {
             Label(chosenId == NovaVoice.kokoroId && kokoro.state == .loading ? "Kokoro (downloading…)" : NovaVoice.currentName,
                   systemImage: "person.wave.2")
                 .font(.ui(12))
-                .foregroundStyle(Theme.tealBright)
+                .foregroundStyle(Theme.teal)
         }
         .fixedSize()
         .id(chosenId)            // redraw the label when the pick changes

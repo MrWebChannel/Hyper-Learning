@@ -7,7 +7,7 @@ struct NewCardRequest: Identifiable {
     let note: String
 }
 
-/// One book. Paper on the left (the lens question and the PDF), the dark stage on the right
+/// One book. Paper on the left (the lens question and the PDF), the graph on the right
 /// (the learner's graph, with Zu-zu playing it), and the editor on the far right when something is selected.
 struct WorkspaceView: View {
     let book: BookRecord
@@ -62,12 +62,12 @@ struct WorkspaceView: View {
                     if ws.step == .reflect {
                         // Reflect happens in Zu-zu's panel below the graph; say so on the stage so it's never missed.
                         HStack(spacing: 10) {
-                            Image(systemName: "leaf.fill").foregroundStyle(Color(hex: 0xC9BBFF))
+                            Image(systemName: "leaf.fill").foregroundStyle(.white)
                             Text("Reflecting. After the pause, bridge a thought from the book to what it means to you, in the panel below.")
                                 .font(.ui(14, weight: .semibold)).foregroundStyle(.white)
                         }
                         .padding(.horizontal, 16).padding(.vertical, 10)
-                        .background(Capsule().fill(Theme.violet.opacity(0.85)))
+                        .background(Capsule().fill(Theme.violet))
                         .padding(.top, 12)
                     }
                     if ws.step == .ask, let b = ws.currentBreak {
@@ -86,7 +86,7 @@ struct WorkspaceView: View {
                 }
                 NovaPanel(ws: ws, graph: graph, cards: cards)
             }
-            .background(Theme.stage)
+            .background(Theme.paper)
             if ws.selectedCardId != nil || ws.selectedArrowId != nil {
                 InspectorPanel(ws: ws, cards: cards, arrows: arrows, graph: graph)
                     .frame(width: 330)
@@ -157,7 +157,7 @@ struct WorkspaceView: View {
     }
 }
 
-// MARK: - Stage bar (top of the dark graph area)
+// MARK: - Stage bar (above the graph)
 
 struct StageBar: View {
     @Bindable var ws: Workspace
@@ -173,7 +173,7 @@ struct StageBar: View {
             }
             .buttonStyle(ChipStyle(selected: false))
             if !ws.showPDF {
-                Text(title).font(Theme.label(14)).foregroundStyle(Theme.tealBright).lineLimit(1)
+                Text(title).font(Theme.label(14)).foregroundStyle(Theme.teal).lineLimit(1)
             }
             Spacer(minLength: 8)
             Button("Fluid: what if I flip it?") { ws.simMode = .fluid }
@@ -210,9 +210,9 @@ struct LensPanel: View {
                         HStack(spacing: 6) {
                             Text("\(lens.number)")
                                 .font(Theme.label(13))
-                                .foregroundStyle(Color(hex: 0x0F3B3A))
+                                .foregroundStyle(on ? Color.white : Color(hex: 0x0F3B3A))
                                 .frame(width: 26, height: 26)
-                                .background(Circle().fill(on ? Theme.tealBright : Theme.tealPale))
+                                .background(Circle().fill(on ? Theme.teal : Theme.tealPale))
                             if on {
                                 Text(lens.title).font(Theme.label(13)).foregroundStyle(.white).lineLimit(1)
                             }
@@ -264,10 +264,10 @@ struct LensPanel: View {
                 slotNote
                 HStack {
                     Button("Next question") { ws.nextPrompt() }
-                        .buttonStyle(ChipStyle(selected: false, dark: false))
+                        .buttonStyle(ChipStyle(selected: false))
                     Spacer()
                     Button(action: onAddCard) { Label("Add a thought", systemImage: "plus") }
-                        .buttonStyle(ChipStyle(selected: true, dark: false))
+                        .buttonStyle(ChipStyle(selected: true))
                 }
             }
             .padding(16)
@@ -421,23 +421,23 @@ struct SkipCallout: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let lens = Framework.empathicSenseMaking.steps.first(where: { $0.id == brk.lensId }) {
-                SmallCaps("Lens \(lens.number) · \(lens.title)", color: Theme.coralText.opacity(0.8))
+                SmallCaps("Lens \(lens.number) · \(lens.title)", color: Theme.coralInk)
             }
             Text("Skip: \(brk.question)")
                 .font(.ui(16, weight: .bold))
-                .foregroundStyle(Theme.coralText)
+                .foregroundStyle(Theme.coralInk)
             HStack {
-                Text(detail).font(.ui(14)).foregroundStyle(.white.opacity(0.75))
+                Text(detail).font(.ui(14)).foregroundStyle(Theme.muted)
                 if brk.page > 0 {
                     Button("Show p. \(brk.page)", action: onShowPage)
                         .font(.ui(14, weight: .bold))
-                        .foregroundStyle(Theme.coralText)
+                        .foregroundStyle(Theme.coralInk)
                 }
             }
         }
         .padding(14)
         .frame(maxWidth: 620, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Theme.coralDeep))
+        .background(RoundedRectangle(cornerRadius: 16).fill(Theme.coralPale))
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.coral.opacity(0.6), lineWidth: 1))
     }
 }
@@ -457,7 +457,7 @@ struct SimSummary: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("\(graph.name(focusId)) level")
                 .font(.ui(13))
-                .foregroundStyle(Theme.mutedOnDark)
+                .foregroundStyle(Theme.muted)
             Canvas { gc, size in
                 guard values.count > 1 else { return }
                 var p = Path()
@@ -475,7 +475,7 @@ struct SimSummary: View {
                 Text("loop \(max(1, values.count - 1))")
             }
             .font(.ui(12))
-            .foregroundStyle(Theme.mutedOnDark)
+            .foregroundStyle(Theme.muted)
             HStack {
                 legend("Settles", on: { if case .settles = result.ending { return true }; return false }())
                 Spacer()
@@ -486,13 +486,14 @@ struct SimSummary: View {
         }
         .padding(14)
         .frame(maxWidth: 520)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.05)))
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.rule, lineWidth: 1))
     }
 
     private func legend(_ s: String, on: Bool) -> some View {
         Text("● \(s)")
             .font(.ui(13, weight: on ? .bold : .regular))
-            .foregroundStyle(on ? Theme.coralText : Color.white.opacity(0.5))
+            .foregroundStyle(on ? Theme.coralInk : Theme.muted)
     }
 }
 

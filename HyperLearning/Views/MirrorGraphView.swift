@@ -123,22 +123,22 @@ struct MirrorGraphView: View {
             HStack(alignment: .top, spacing: 10) {
                 Button { if playing { stop() } } label: { NovaFace(size: 38, speaking: playing) }
                     .buttonStyle(.plain)
-                Text(zuzuLine).font(.ui(14)).foregroundStyle(.white)
+                Text(zuzuLine).font(.ui(14)).foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Button { muted.toggle(); if muted { voice.stop() } } label: {
                     Image(systemName: muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                 }
-                .buttonStyle(.plain).foregroundStyle(Theme.tealBright)
+                .buttonStyle(.plain).foregroundStyle(Theme.teal)
             }
             if let q = oneQuestion {
-                Text(questionContext).font(.ui(12.5)).foregroundStyle(Theme.mutedOnDark)
-                Text(q).font(Theme.serif(18)).foregroundStyle(.white)
+                Text(questionContext).font(.ui(12.5)).foregroundStyle(Theme.muted)
+                Text(q).font(Theme.serif(18)).foregroundStyle(Theme.ink)
                 HStack(alignment: .top, spacing: 8) {
                     TextField("Say it in your own words", text: $answer, axis: .vertical)
                         .textFieldStyle(.plain).lineLimit(2...5).padding(10)
-                        .foregroundStyle(.white)
-                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.08)))
+                        .foregroundStyle(Theme.ink)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
                     MicButton(text: $answer)
                 }
                 HStack(spacing: 8) {
@@ -151,7 +151,7 @@ struct MirrorGraphView: View {
             }
         }
         .padding(16)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Theme.stage))
+        .background(RoundedRectangle(cornerRadius: 16).fill(Theme.coralPale))
     }
 
     private var valuePanel: some View {
@@ -180,7 +180,7 @@ struct MirrorGraphView: View {
     private var canvas: some View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
-                Theme.stage
+                Theme.canvas
                     .contentShape(Rectangle())
                     .onTapGesture { selectedId = nil; selectedLinkId = nil; connectFromId = nil }
                 Canvas { gc, _ in
@@ -192,9 +192,9 @@ struct MirrorGraphView: View {
                 if thoughts.isEmpty {
                     VStack(spacing: 10) {
                         Image(systemName: "person.crop.circle.badge.questionmark").font(.system(size: 44)).foregroundStyle(Theme.violet)
-                        Text("Your meaning graph is empty").font(Theme.serif(24)).foregroundStyle(.white)
+                        Text("Your meaning graph is empty").font(Theme.serif(24)).foregroundStyle(Theme.ink)
                         Text("Answer a Mirror question on the left and add a belief.\nBeliefs you keep from Reflect show up here too.")
-                            .multilineTextAlignment(.center).font(.ui(14)).foregroundStyle(Theme.mutedOnDark)
+                            .multilineTextAlignment(.center).font(.ui(14)).foregroundStyle(Theme.muted)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .allowsHitTesting(false)
@@ -215,25 +215,32 @@ struct MirrorGraphView: View {
         }
     }
 
-    private static let hit = CGSize(width: 170, height: 96)
-    private static let radius: CGFloat = 17
+    private static let hit = GraphLayout.hit
+    private static let radius = GraphLayout.radius
 
     private func center(_ t: SelfCardRecord) -> CGPoint {
         let d = drag[t.id] ?? .zero
-        return CGPoint(x: CGFloat(t.x) + d.width, y: CGFloat(t.y) + d.height)
+        let p = placed(t)
+        return CGPoint(x: p.x + d.width, y: p.y + d.height)
+    }
+
+    /// Where a belief is drawn before any drag: its saved spot, drawn in when the canvas is smaller than the graph.
+    private func placed(_ t: SelfCardRecord) -> CGPoint {
+        let f = GraphLayout.fit(thoughts.map { CGPoint(x: $0.x, y: $0.y) }, in: canvasSize)
+        return GraphLayout.inside(CGPoint(x: CGFloat(t.x) * f.width, y: CGFloat(t.y) * f.height), canvasSize)
+    }
+
+    private func labelSize(_ t: SelfCardRecord) -> CGSize {
+        GraphLayout.labelSize(t.text, footer: t.isCore || meters[t.id] != nil || bridges.contains { $0.selfCardId == t.id })
+    }
+
+    private func bothWays(_ l: MirrorLinkRecord) -> Bool {
+        links.contains { $0.fromId == l.toId && $0.toId == l.fromId }
     }
 
     private func endpoints(_ l: MirrorLinkRecord) -> (CGPoint, CGPoint)? {
         guard let f = thoughts.first(where: { $0.id == l.fromId }), let t = thoughts.first(where: { $0.id == l.toId }) else { return nil }
-        var p1 = center(f), p2 = center(t)
-        let dx = p2.x - p1.x, dy = p2.y - p1.y
-        let len = max(1, hypot(dx, dy))
-        if links.contains(where: { $0.fromId == l.toId && $0.toId == l.fromId }) {
-            let nx = -dy / len * 7, ny = dx / len * 7
-            p1.x += nx; p1.y += ny; p2.x += nx; p2.y += ny
-        }
-        let s = min((Self.radius + 6) / len, 0.45)
-        return (CGPoint(x: p1.x + dx * s, y: p1.y + dy * s), CGPoint(x: p2.x - dx * s, y: p2.y - dy * s))
+        return GraphLayout.ends(from: center(f), label: labelSize(f), to: center(t), label: labelSize(t), apart: bothWays(l))
     }
 
     private func drawLink(_ l: MirrorLinkRecord, in gc: inout GraphicsContext) {
@@ -243,8 +250,8 @@ struct MirrorGraphView: View {
         line.move(to: start)
         line.addLine(to: end)
         let width = CGFloat(1 + l.strength.weight * 2.5)
-        let color: Color = selectedLinkId == l.id ? .white : (l.value == nil ? Theme.violet.opacity(0.55) : Theme.violet)
-        gc.stroke(line, with: .color(Theme.violet.opacity(0.18)), style: StrokeStyle(lineWidth: width + 7, lineCap: .round))
+        let color: Color = selectedLinkId == l.id ? Theme.violetDeep : (l.value == nil ? Theme.violet.opacity(0.55) : Theme.violet)
+        gc.stroke(line, with: .color(Theme.violet.opacity(0.1)), style: StrokeStyle(lineWidth: width + 7, lineCap: .round))
         gc.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: width + 1, lineCap: .round,
                                                                  dash: l.value == nil ? [7, 6] : []))
         let angle = atan2(end.y - start.y, end.x - start.x)
@@ -260,32 +267,31 @@ struct MirrorGraphView: View {
     @ViewBuilder
     private func linkLabel(_ l: MirrorLinkRecord) -> some View {
         if let pts = endpoints(l) {
-            let a = pts.0, b = pts.1
+            let mid = GraphLayout.labelSpot(pts, apart: bothWays(l))
             HStack(spacing: 4) {
                 Text(l.effect.symbol).font(.ui(14, weight: .heavy))
-                    .foregroundStyle(l.effect == .raises ? Theme.tealBright : Theme.coralText)
-                Text(l.strength.short).font(.ui(12, weight: .bold)).foregroundStyle(Theme.tealLabel)
+                    .foregroundStyle(l.effect == .raises ? Theme.teal : Theme.coralInk)
+                Text(l.strength.short).font(.ui(12, weight: .bold)).foregroundStyle(Theme.ink)
                 if let v = l.value {
                     Text(v.foundation.title + (v.upholds ? "" : " \u{2212}"))
-                        .font(.ui(10.5, weight: .bold)).foregroundStyle(Color(hex: 0xC9BBFF))
+                        .font(.ui(10.5, weight: .bold)).foregroundStyle(Theme.violetDeep)
                 }
-                if let f = l.feeling { Circle().fill(f.wheelColor).frame(width: 9, height: 9) }
+                if let f = l.feeling { Circle().fill(f.wheelColor).overlay(Circle().strokeBorder(Theme.ink.opacity(0.25), lineWidth: 1)).frame(width: 10, height: 10) }
             }
             .padding(.horizontal, 8).padding(.vertical, 3)
-            .background(Capsule().fill(Theme.stageRaised))
-            .overlay(Capsule().strokeBorder(selectedLinkId == l.id ? Color.white : Color.white.opacity(0.15),
+            .background(Capsule().fill(Color.white))
+            .overlay(Capsule().strokeBorder(selectedLinkId == l.id ? Theme.ink : Theme.rule,
                                             lineWidth: selectedLinkId == l.id ? 2 : 1))
             .contentShape(Capsule())
             .onTapGesture { selectedLinkId = l.id; selectedId = nil; connectFromId = nil }
-            .position(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
+            .position(mid)
         }
     }
 
     private func clamped(_ t: SelfCardRecord, _ d: CGSize, in size: CGSize) -> CGSize {
-        let hw = Self.hit.width / 2, hh = Self.hit.height / 2
-        let x = min(max(hw, CGFloat(t.x) + d.width), max(hw, size.width - hw))
-        let y = min(max(Self.radius + 6, CGFloat(t.y) + d.height), max(hh, size.height - hh))
-        return CGSize(width: x - CGFloat(t.x), height: y - CGFloat(t.y))
+        let p = placed(t)
+        let to = GraphLayout.inside(CGPoint(x: p.x + d.width, y: p.y + d.height), size)
+        return CGSize(width: to.x - p.x, height: to.y - p.y)
     }
 
     private func node(_ t: SelfCardRecord, in size: CGSize) -> some View {
@@ -305,6 +311,9 @@ struct MirrorGraphView: View {
                         let d = clamped(t, v.translation, in: size)
                         var tr = Transaction(); tr.disablesAnimations = true
                         withTransaction(tr) {
+                            // Save every belief where it is drawn, so nothing else jumps when this one lands.
+                            let spots = thoughts.map { ($0, placed($0)) }
+                            for (belief, p) in spots { belief.x = Double(p.x); belief.y = Double(p.y) }
                             t.x += Double(d.width)
                             t.y += Double(d.height)
                             drag[t.id] = nil
@@ -349,8 +358,9 @@ struct MirrorGraphView: View {
         t.kindRaw = "belief"
         t.statusRaw = "kept"           // the learner wrote it: it's theirs; only its lotus square is a suggestion
         t.lensId = lens.id
-        t.x = Double.random(in: 100...max(101, Double(canvasSize.width) - 100))
-        t.y = Double.random(in: 60...max(61, Double(canvasSize.height) - 60))
+        let spot = GraphLayout.openSpot(in: canvasSize, avoiding: thoughts.map { CGPoint(x: $0.x, y: $0.y) })
+        t.x = Double(spot.x)
+        t.y = Double(spot.y)
         context.insert(t)
         try? context.save()
         EventLog.append("mirror_thought_added", detail: "\(lens.id): \(text)", bookId: "", in: context)
@@ -512,30 +522,32 @@ private struct BeliefNode: View {
                         .frame(width: r * 5.2, height: r * 5.2)
                 }
                 Circle().fill(fill).frame(width: r * 2, height: r * 2)
-                    .shadow(color: fill.opacity(0.6), radius: active ? 12 : 5)
+                    .shadow(color: fill.opacity(active ? 0.6 : 0.25), radius: active ? 12 : 4, y: active ? 0 : 1)
                 if isCore {
                     Circle().strokeBorder(Color.white.opacity(0.9), style: StrokeStyle(lineWidth: 2, dash: [3, 3]))
                         .frame(width: r * 2 - 6, height: r * 2 - 6)
                 }
                 if selected || isSource {
-                    Circle().strokeBorder(isSource ? Theme.gold : Color.white, lineWidth: 3)
+                    Circle().strokeBorder(isSource ? Theme.gold : Theme.ink, lineWidth: 3)
                         .frame(width: r * 2 + 8, height: r * 2 + 8)
                 }
             }
             .frame(height: 17 * 2 + 8)
             Text(text)
                 .font(.ui(14, weight: .semibold))
-                .foregroundStyle(Color(hex: 0xE2DAFF))
+                .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .minimumScaleFactor(0.75)
+                .padding(.horizontal, 5)
+                .background(RoundedRectangle(cornerRadius: 6).fill(Theme.canvas.opacity(0.9)))
             HStack(spacing: 6) {
                 if isCore { Text("core") }
                 if bridges > 0 { Label("\(bridges)", systemImage: "arrow.left.arrow.right") }
                 if let m = meter { Text(String(format: "%+.2f", m)).monospacedDigit() }
             }
             .font(.ui(11))
-            .foregroundStyle(Theme.mutedOnDark)
+            .foregroundStyle(Theme.muted)
         }
         .animation(.easeInOut(duration: 0.4), value: meter)
     }

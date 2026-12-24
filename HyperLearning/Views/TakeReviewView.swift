@@ -73,7 +73,7 @@ struct TakeReviewView: View {
                 } label: { Label("Replay", systemImage: "play.fill") }
                     .buttonStyle(CoralButton())
                 ShareLink(item: take.videoURL) { Label("Share video", systemImage: "square.and.arrow.up") }
-                    .buttonStyle(ChipStyle(selected: false, dark: false))
+                    .buttonStyle(ChipStyle(selected: false))
             }
             Text("No retakes. Record again later and the next take is told from a new perspective.")
                 .font(.ui(12)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
@@ -183,7 +183,7 @@ struct TakeReviewView: View {
                     take.transcriptStatus = "pending"
                     Task { await transcribeIfNeeded() }
                 }
-                .buttonStyle(ChipStyle(selected: false, dark: false))
+                .buttonStyle(ChipStyle(selected: false))
             } else if take.transcript.isEmpty {
                 Text("No speech was found in this take.").font(.ui(13)).foregroundStyle(Theme.muted)
             }

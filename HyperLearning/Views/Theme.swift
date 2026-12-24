@@ -1,24 +1,24 @@
 import SwiftUI
 
 /// The approved v3/v4 mock-up look: warm paper, teal for the learner's and the book's ideas,
-/// coral for Zu-zu, violet for the self, gold dashes for bridges, a dark stage for the graph.
+/// coral for Zu-zu, violet for the self, gold dashes for bridges, white behind the graphs.
 enum Theme {
     static let paper = Color(hex: 0xF6F2EA)
     static let ink = Color(hex: 0x1B2230)
-    static let stage = Color(hex: 0x0E1522)        // the dark graph background
-    static let stageRaised = Color(hex: 0x1A2333)
+    static let stage = Color(hex: 0x0E1522)        // behind video only; graphs are light (Kole, 2026-12-24)
+    static let canvas = Color.white                // behind every graph
     static let teal = Color(hex: 0x0E7C7B)
-    static let tealBright = Color(hex: 0x5EC4BE)   // teal on the dark stage
+    static let tealBright = Color(hex: 0x5EC4BE)   // teal over video
     static let tealPale = Color(hex: 0xD5ECE9)
-    static let tealLabel = Color(hex: 0xCFE9E6)
     static let coral = Color(hex: 0xF26B4F)
-    static let coralText = Color(hex: 0xFF9B84)
-    static let coralDeep = Color(hex: 0x2A1A17)
+    static let coralText = Color(hex: 0xFF9B84)    // coral words over video
+    static let coralInk = Color(hex: 0xB83A22)     // coral words on paper and white
+    static let coralPale = Color(hex: 0xFDE8E2)
     static let violet = Color(hex: 0x7A5AF8)
     static let violetPale = Color(hex: 0xECE6FF)
     static let violetDeep = Color(hex: 0x5B3FD6)
     static let gold = Color(hex: 0xE0A100)
-    static let crystal = Color(hex: 0xBFE3F0)
+    static let crystal = Color(hex: 0x3B87A6)
     static let muted = Color(hex: 0x6B7280)
     static let mutedOnDark = Color(hex: 0x8893A6)
     static let segment = Color(hex: 0xECE6DB)
@@ -158,17 +158,17 @@ struct BigButtonStyle: ButtonStyle {
     }
 }
 
-/// Small pill buttons (chips), used on the dark stage and on paper.
+/// Small rounded buttons (chips).
 struct ChipStyle: ButtonStyle {
     var selected = false
-    var dark = true
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Theme.label(13))
             .padding(.horizontal, 14).padding(.vertical, 8)
-            .foregroundStyle(selected ? (dark ? Theme.stage : .white) : (dark ? .white : Theme.ink))
-            .background(RoundedRectangle(cornerRadius: dark ? 18 : 12).fill(selected ? (dark ? Theme.tealBright : Theme.teal)
-                                                : (dark ? Color.white.opacity(0.1) : Theme.quiet)))
+            .foregroundStyle(selected ? Color.white : Theme.ink)
+            .background(RoundedRectangle(cornerRadius: 12).fill(selected ? Theme.teal : Theme.quiet))
+            // Keeps an unchosen button visible on paper, not only on white.
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(selected ? Color.clear : Theme.rule, lineWidth: 1))
             .opacity(configuration.isPressed ? 0.75 : 1)
     }
 }

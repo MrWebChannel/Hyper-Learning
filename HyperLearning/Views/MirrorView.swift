@@ -426,7 +426,7 @@ private struct BlossomDetail: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Button { onBack() } label: { Label("Whole lotus", systemImage: "chevron.left") }
-                .buttonStyle(ChipStyle(selected: false, dark: false))
+                .buttonStyle(ChipStyle(selected: false))
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
                     ForEach(Array(cells.enumerated()), id: \.offset) { _, cell in

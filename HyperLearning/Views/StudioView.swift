@@ -413,7 +413,7 @@ private struct StoryEditor: View {
             HStack {
                 Text("This link isn't in your graph yet.").font(.ui(13)).foregroundStyle(Theme.muted)
                 Button("Add it to my graph as a hunch") { addArrow() }
-                    .buttonStyle(ChipStyle(selected: false, dark: false))
+                    .buttonStyle(ChipStyle(selected: false))
             }
         }
     }
@@ -438,7 +438,7 @@ private struct StoryEditor: View {
                         story.matchedRaw = story.matchedRaw == value ? "" : value
                         EventLog.append("story_outcome", detail: value, bookId: story.bookId, in: context)
                     }
-                    .buttonStyle(ChipStyle(selected: story.matchedRaw == value, dark: false))
+                    .buttonStyle(ChipStyle(selected: story.matchedRaw == value))
                 }
             }
             if story.matchedRaw == "no", graphArrow != nil {

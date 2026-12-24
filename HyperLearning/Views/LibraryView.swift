@@ -162,7 +162,7 @@ struct LibraryView: View {
         return Snapshot(room: .workshop, title: book?.title ?? "Your first graph",
                         line: book == nil ? "Add a PDF to start one." : count(mine.count, "thought") + "." + gap,
                         tag: tag(book?.id ?? "")) {
-            GraphPreview(cards: mine, arrows: arrows.filter { $0.bookId == book?.id }, dark: true).background(Theme.stage)
+            GraphPreview(cards: mine, arrows: arrows.filter { $0.bookId == book?.id }, detailed: true).background(Theme.paper)
         } action: {
             if let book { openInWorkshop(book, nil) } else { go(.workshop) }
         }
@@ -181,7 +181,7 @@ struct LibraryView: View {
         }
         return Snapshot(room: .mirror, title: title, line: line, tag: look == nil ? tag(thought?.bookId ?? "") : nil) {
             Group {
-                if let model { MirrorIcon(model: model).padding(.vertical, 8) }
+                if let model { MirrorIcon(model: model, onViolet: true).padding(.vertical, 8) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.violetPale)
@@ -780,7 +780,7 @@ struct Turntable: View {
                 Ellipse().stroke(Color(hex: 0x3A4558), lineWidth: 1).frame(width: w * 0.64, height: h * 0.36)
                 Text(label.uppercased())
                     .font(.ui(13, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                     .padding(.horizontal, 14).padding(.vertical, 6)
                     .frame(maxWidth: w * 0.42)
@@ -800,8 +800,8 @@ struct GraphPreview: View {
     let cards: [CardRecord]
     let arrows: [ArrowRecord]
     var activeId: String? = nil
-    /// Drawn on the dark stage (the Library's snapshots) instead of on white.
-    var dark = false
+    /// With arrowheads and the newest thought in coral (the Library's snapshots).
+    var detailed = false
 
     var body: some View {
         Canvas { gc, size in
@@ -825,14 +825,14 @@ struct GraphPreview: View {
             let ox: CGFloat = (size.width - (maxX - minX) * s) / 2
             let oy: CGFloat = (size.height - (maxY - minY) * s) / 2
             func pt(_ c: CardRecord) -> CGPoint { CGPoint(x: ox + (CGFloat(c.x) - minX) * s, y: oy + (CGFloat(c.y) - minY) * s) }
-            // On the dark stage the newest thought, and what leads to it, are coral.
-            let newest = dark && cards.count > 1 ? cards.last?.id : nil
+            // In a snapshot the newest thought, and what leads to it, are coral.
+            let newest = detailed && cards.count > 1 ? cards.last?.id : nil
             for a in arrows {
                 guard let f = cards.first(where: { $0.id == a.fromCardId }), let t = cards.first(where: { $0.id == a.toCardId }) else { continue }
                 var p = Path(); p.move(to: pt(f)); p.addLine(to: pt(t))
-                let line = a.toCardId == newest ? Theme.coral : (dark ? Color(hex: 0xAEB8C6) : Color(hex: 0x9EC9C5))
-                gc.stroke(p, with: .color(line), lineWidth: dark ? 2 : 1.5)
-                if dark { arrowhead(&gc, from: pt(f), to: pt(t), color: line) }
+                let line = a.toCardId == newest ? Theme.coral : Color(hex: 0x9EC9C5)
+                gc.stroke(p, with: .color(line), lineWidth: detailed ? 2 : 1.5)
+                if detailed { arrowhead(&gc, from: pt(f), to: pt(t), color: line) }
             }
             for c in cards {
                 let p = pt(c)
@@ -842,8 +842,8 @@ struct GraphPreview: View {
                     let label = gc.resolve(Text(c.text).font(.ui(13, weight: .semibold)).foregroundStyle(Theme.ink))
                     gc.draw(label, at: CGPoint(x: p.x, y: p.y + 24), anchor: .top)
                 } else {
-                    let color = c.id == newest ? Theme.coral : (dark ? Theme.tealBright : Theme.teal)
-                    if dark {
+                    let color = c.id == newest ? Theme.coral : Theme.teal
+                    if detailed {
                         gc.fill(Path(ellipseIn: CGRect(x: p.x - 14, y: p.y - 14, width: 28, height: 28)), with: .color(color.opacity(0.22)))
                     }
                     gc.fill(Path(ellipseIn: CGRect(x: p.x - 9, y: p.y - 9, width: 18, height: 18)), with: .color(color))

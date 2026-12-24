@@ -69,7 +69,7 @@ struct PageCiteRow: View {
             }
             Spacer()
             Button("Use p. \(current)") { page = current }
-                .buttonStyle(ChipStyle(selected: false, dark: false))
+                .buttonStyle(ChipStyle(selected: false))
         }
     }
 }
@@ -134,7 +134,7 @@ struct CardInspector: View {
                         Label("Goes down", systemImage: "arrow.down").frame(maxWidth: .infinity)
                     }
                 }
-                .buttonStyle(ChipStyle(selected: false, dark: false))
+                .buttonStyle(ChipStyle(selected: false))
                 Text(ws.simMode == .fluid ? "Fluid: plays every connection, hunches too." : "Crystal: plays only connections backed by a page.")
                     .font(.ui(13))
                     .foregroundStyle(Theme.muted)

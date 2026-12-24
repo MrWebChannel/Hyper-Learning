@@ -40,7 +40,7 @@ struct BuyerTestView: View {
                 }
                 if test.speaking == .guide {
                     Button("Skip the instruction") { test.skipGuide() }
-                        .buttonStyle(ChipStyle(dark: false))
+                        .buttonStyle(ChipStyle())
                 }
                 controls
             }
@@ -208,8 +208,8 @@ struct BuyerTestView: View {
             HStack {
                 SmallCaps("\(Agent.name)'s board", color: Theme.coral)
                 Spacer()
-                Button("Full board") { test.board = BuyerCall.goodBoard }.buttonStyle(ChipStyle(dark: false))
-                Button("Board with a gap") { test.board = BuyerCall.gapBoard }.buttonStyle(ChipStyle(dark: false))
+                Button("Full board") { test.board = BuyerCall.goodBoard }.buttonStyle(ChipStyle())
+                Button("Board with a gap") { test.board = BuyerCall.gapBoard }.buttonStyle(ChipStyle())
             }
             Text("\(Agent.name) says only what is here, from top to bottom.")
                 .font(.ui(14))
@@ -254,9 +254,9 @@ struct BuyerTestView: View {
                     HStack(spacing: 8) {
                         Text("Did he hear you right?").font(.ui(14)).foregroundStyle(Theme.ink)
                         Button("Yes") { test.judge(turn.id, right: true) }
-                            .buttonStyle(ChipStyle(selected: turn.heardRight == true, dark: false))
+                            .buttonStyle(ChipStyle(selected: turn.heardRight == true))
                         Button("No") { test.judge(turn.id, right: false) }
-                            .buttonStyle(ChipStyle(selected: turn.heardRight == false, dark: false))
+                            .buttonStyle(ChipStyle(selected: turn.heardRight == false))
                     }
                 }
             }
@@ -330,12 +330,12 @@ struct BuyerTestView: View {
                 .font(.ui(13)).foregroundStyle(Theme.muted)
             HStack(spacing: 10) {
                 Button("Let me think") { taker.think() }
-                    .buttonStyle(ChipStyle(selected: taker.holding, dark: false))
+                    .buttonStyle(ChipStyle(selected: taker.holding))
                 Button("Fix the words") { fixWords() }
-                    .buttonStyle(ChipStyle(dark: false))
+                    .buttonStyle(ChipStyle())
                 Spacer()
                 Button("Done") { taker.done() }
-                    .buttonStyle(ChipStyle(selected: true, dark: false))
+                    .buttonStyle(ChipStyle(selected: true))
                     .keyboardShortcut(.return, modifiers: [])
                     .disabled(!ready)
             }
@@ -367,7 +367,7 @@ struct BuyerTestView: View {
                     test.send(draft)
                     draft = ""
                 }
-                .buttonStyle(ChipStyle(selected: true, dark: false))
+                .buttonStyle(ChipStyle(selected: true))
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(test.busy || listening || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }

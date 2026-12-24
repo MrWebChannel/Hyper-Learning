@@ -60,7 +60,7 @@ struct ConsiliencePlayView: View {
                     lanes
                 }
             }
-            zuzuPanel.frame(width: 380)
+            zuzuPanel.frame(width: 330)
         }
         .onDisappear { stop() }
         .onAppear { if startId.isEmpty { startId = starts.first?.id ?? "" } }
@@ -162,36 +162,36 @@ struct ConsiliencePlayView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 NovaFace(size: 34, speaking: playing)
-                Text("\(Agent.name): consilience").font(.ui(15, weight: .bold)).foregroundStyle(.white)
+                Text("\(Agent.name): consilience").font(.ui(15, weight: .bold)).foregroundStyle(Theme.ink)
                 Spacer()
                 Button { muted.toggle(); if muted { voice.stop() } } label: {
                     Image(systemName: muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                 }
-                .buttonStyle(.plain).foregroundStyle(Theme.tealBright)
+                .buttonStyle(.plain).foregroundStyle(Theme.teal)
             }
-            Text(zuzuLine).font(.ui(13)).foregroundStyle(Theme.mutedOnDark)
+            Text(zuzuLine).font(.ui(13)).foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
             if let q = oneQuestion {
-                Text(questionContext).font(.ui(13)).foregroundStyle(Theme.mutedOnDark)
-                Text(q).font(Theme.serif(20)).foregroundStyle(.white)
+                Text(questionContext).font(.ui(13)).foregroundStyle(Theme.muted)
+                Text(q).font(Theme.serif(20)).foregroundStyle(Theme.ink)
                 HStack(alignment: .top, spacing: 8) {
                     TextField("Say it in your own words", text: $answer, axis: .vertical)
                         .textFieldStyle(.plain).lineLimit(2...6).padding(10)
-                        .foregroundStyle(.white)
-                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.08)))
+                        .foregroundStyle(Theme.ink)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
                     MicButton(text: $answer)
                 }
                 HStack(spacing: 8) {
                     Button("Save to my Mirror") { save(q) }
-                        .buttonStyle(ChipStyle(selected: true, dark: true))
+                        .buttonStyle(ChipStyle(selected: true))
                         .disabled(answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     Button("I don't know yet") { oneQuestion = nil; answer = "" }
-                        .buttonStyle(ChipStyle(selected: false, dark: true))
+                        .buttonStyle(ChipStyle(selected: false))
                 }
             }
         }
         .padding(20)
-        .background(RoundedRectangle(cornerRadius: 18).fill(Theme.stage))
+        .background(RoundedRectangle(cornerRadius: 18).fill(Theme.coralPale))
     }
 
     // MARK: Play

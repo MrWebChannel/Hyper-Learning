@@ -1,33 +1,29 @@
 import SwiftUI
 
-/// The learner's graph on the dark stage. Ideas are glowing teal nodes; drag to move, tap to select,
+/// The learner's graph on a white canvas. Ideas are teal nodes; drag to move, tap to select,
 /// tap an arrow's label to edit it. Crystal (page-backed) arrows are solid double lines; fluid hunches
-/// are glowing dashes. While Zu-zu plays, the current idea glows coral; during Play, nodes fill or drain.
+/// are dashes. While Zu-zu plays, the current idea glows coral; during Play, nodes fill or drain.
 struct GraphCanvas: View {
     @Bindable var ws: Workspace
     let cards: [CardRecord]
     let arrows: [ArrowRecord]
     @State private var drag: [String: CGSize] = [:]
 
-    static let hit = CGSize(width: 170, height: 96)    // a node's touch area, label included
-    static let radius: CGFloat = 17
+    @State private var size = CGSize(width: 600, height: 480)
+
+    private static let hit = GraphLayout.hit
+    static let radius = GraphLayout.radius
 
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
-                Theme.stage
+                Theme.canvas
                     .contentShape(Rectangle())
                     .onTapGesture {
                         ws.selectedCardId = nil
                         ws.selectedArrowId = nil
                         ws.connectFromId = nil
                     }
-
-                Ellipse()
-                    .fill(Theme.tealBright.opacity(0.06))
-                    .frame(width: geo.size.width * 0.8, height: 70)
-                    .position(x: geo.size.width / 2, y: geo.size.height - 50)
-                    .allowsHitTesting(false)
 
                 Canvas { gc, _ in
                     for a in arrows { drawArrow(a, in: &gc) }
@@ -49,8 +45,8 @@ struct GraphCanvas: View {
                 }
             }
             .coordinateSpace(name: "graph")
-            .onAppear { ws.canvasSize = geo.size }
-            .onChange(of: geo.size) { _, size in ws.canvasSize = size }
+            .onAppear { ws.canvasSize = geo.size; size = geo.size }
+            .onChange(of: geo.size) { _, s in ws.canvasSize = s; size = s }
         }
         .clipped()
     }
@@ -59,14 +55,14 @@ struct GraphCanvas: View {
         VStack(spacing: 10) {
             Image(systemName: "point.3.connected.trianglepath.dotted")
                 .font(.ui(44))
-                .foregroundStyle(Theme.tealBright)
+                .foregroundStyle(Theme.teal)
             Text("Your graph is empty")
                 .font(Theme.serif(26))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.ink)
             Text("Answer the lens question on the left and tap Add a thought.\nThen select a thought and draw connections between thoughts.")
                 .multilineTextAlignment(.center)
                 .font(.ui(15))
-                .foregroundStyle(Theme.mutedOnDark)
+                .foregroundStyle(Theme.muted)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .allowsHitTesting(false)
@@ -76,23 +72,29 @@ struct GraphCanvas: View {
 
     private func center(_ c: CardRecord) -> CGPoint {
         let d = drag[c.id] ?? .zero
-        return CGPoint(x: CGFloat(c.x) + d.width, y: CGFloat(c.y) + d.height)
+        let p = placed(c)
+        return CGPoint(x: p.x + d.width, y: p.y + d.height)
+    }
+
+    /// Where a thought is drawn before any drag: its saved spot, drawn in when the canvas is smaller than the graph.
+    private func placed(_ c: CardRecord) -> CGPoint {
+        let f = GraphLayout.fit(cards.map { CGPoint(x: $0.x, y: $0.y) }, in: size)
+        return GraphLayout.inside(CGPoint(x: CGFloat(c.x) * f.width, y: CGFloat(c.y) * f.height), size)
+    }
+
+    private func labelSize(_ c: CardRecord) -> CGSize {
+        GraphLayout.labelSize(c.text, footer: c.page > 0 || ws.meters[c.id] != nil)
+    }
+
+    private func bothWays(_ a: ArrowRecord) -> Bool {
+        arrows.contains { $0.fromCardId == a.toCardId && $0.toCardId == a.fromCardId }
     }
 
     private func card(_ id: String) -> CardRecord? { cards.first { $0.id == id } }
 
     private func endpoints(_ a: ArrowRecord) -> (CGPoint, CGPoint)? {
         guard let f = card(a.fromCardId), let t = card(a.toCardId) else { return nil }
-        var p1 = center(f)
-        var p2 = center(t)
-        let dx = p2.x - p1.x, dy = p2.y - p1.y
-        let len = max(1, hypot(dx, dy))
-        if arrows.contains(where: { $0.fromCardId == a.toCardId && $0.toCardId == a.fromCardId }) {
-            let nx = -dy / len * 7, ny = dx / len * 7
-            p1.x += nx; p1.y += ny; p2.x += nx; p2.y += ny
-        }
-        let s = min((Self.radius + 6) / len, 0.45)
-        return (CGPoint(x: p1.x + dx * s, y: p1.y + dy * s), CGPoint(x: p2.x - dx * s, y: p2.y - dy * s))
+        return GraphLayout.ends(from: center(f), label: labelSize(f), to: center(t), label: labelSize(t), apart: bothWays(a))
     }
 
     private func drawArrow(_ a: ArrowRecord, in gc: inout GraphicsContext) {
@@ -112,14 +114,14 @@ struct GraphCanvas: View {
         } else if a.page > 0 {
             // Crystal: a solid double line.
             gc.stroke(line, with: .color(Theme.crystal.opacity(selected ? 1 : 0.85)), style: StrokeStyle(lineWidth: width + 3))
-            gc.stroke(line, with: .color(Theme.stage), style: StrokeStyle(lineWidth: max(1, width - 0.5)))
+            gc.stroke(line, with: .color(Theme.canvas), style: StrokeStyle(lineWidth: max(1, width - 0.5)))
             headColor = Theme.crystal
         } else {
-            // Fluid: a glowing dash.
-            gc.stroke(line, with: .color(Theme.tealBright.opacity(0.18)), style: StrokeStyle(lineWidth: width + 7, lineCap: .round))
-            gc.stroke(line, with: .color(Theme.tealBright.opacity(selected ? 1 : 0.85)),
+            // Fluid: a dash with a soft edge.
+            gc.stroke(line, with: .color(Theme.teal.opacity(0.1)), style: StrokeStyle(lineWidth: width + 7, lineCap: .round))
+            gc.stroke(line, with: .color(Theme.teal.opacity(selected ? 1 : 0.85)),
                       style: StrokeStyle(lineWidth: width + 1, lineCap: .round, dash: [7, 6]))
-            headColor = Theme.tealBright
+            headColor = Theme.teal
         }
 
         let angle = atan2(end.y - start.y, end.x - start.x)
@@ -135,19 +137,19 @@ struct GraphCanvas: View {
     @ViewBuilder
     private func arrowLabel(_ a: ArrowRecord) -> some View {
         if let pts = endpoints(a) {
-            let mid = CGPoint(x: (pts.0.x + pts.1.x) / 2, y: (pts.0.y + pts.1.y) / 2)
+            let mid = GraphLayout.labelSpot(pts, apart: bothWays(a))
             let selected = ws.selectedArrowId == a.id
             HStack(spacing: 4) {
                 Text(a.effect.symbol).font(.ui(14, weight: .heavy))
-                    .foregroundStyle(a.effect == .raises ? Theme.tealBright : Theme.coralText)
-                Text(a.strength.short).font(.ui(12, weight: .bold)).foregroundStyle(Theme.tealLabel)
+                    .foregroundStyle(a.effect == .raises ? Theme.teal : Theme.coralInk)
+                Text(a.strength.short).font(.ui(12, weight: .bold)).foregroundStyle(Theme.ink)
                 if let f = a.feeling {
-                    Circle().fill(f.wheelColor).frame(width: 9, height: 9)
+                    Circle().fill(f.wheelColor).overlay(Circle().strokeBorder(Theme.ink.opacity(0.25), lineWidth: 1)).frame(width: 10, height: 10)
                 }
             }
             .padding(.horizontal, 8).padding(.vertical, 3)
-            .background(Capsule().fill(Theme.stageRaised))
-            .overlay(Capsule().strokeBorder(selected ? Color.white : Color.white.opacity(0.15), lineWidth: selected ? 2 : 1))
+            .background(Capsule().fill(Color.white))
+            .overlay(Capsule().strokeBorder(selected ? Theme.ink : Theme.rule, lineWidth: selected ? 2 : 1))
             .contentShape(Capsule())
             .onTapGesture {
                 ws.selectedArrowId = a.id
@@ -160,10 +162,9 @@ struct GraphCanvas: View {
 
     /// The drag offset, limited so the node stays inside the canvas.
     private func clamped(_ c: CardRecord, _ t: CGSize, in size: CGSize) -> CGSize {
-        let hw = Self.hit.width / 2, hh = Self.hit.height / 2
-        let x = min(max(hw, CGFloat(c.x) + t.width), max(hw, size.width - hw))
-        let y = min(max(Self.radius + 6, CGFloat(c.y) + t.height), max(hh, size.height - hh))
-        return CGSize(width: x - CGFloat(c.x), height: y - CGFloat(c.y))
+        let p = placed(c)
+        let to = GraphLayout.inside(CGPoint(x: p.x + t.width, y: p.y + t.height), size)
+        return CGSize(width: to.x - p.x, height: to.y - p.y)
     }
 
     private func node(_ c: CardRecord, in size: CGSize) -> some View {
@@ -193,6 +194,9 @@ struct GraphCanvas: View {
                         var t = Transaction()
                         t.disablesAnimations = true
                         withTransaction(t) {
+                            // Save every thought where it is drawn, so nothing else jumps when this one lands.
+                            let spots = cards.map { ($0, placed($0)) }
+                            for (card, p) in spots { card.x = Double(p.x); card.y = Double(p.y) }
                             c.x += Double(d.width)
                             c.y += Double(d.height)
                             drag[c.id] = nil
@@ -204,7 +208,7 @@ struct GraphCanvas: View {
     }
 }
 
-/// One idea: a glowing node with its label underneath.
+/// One idea: a node with its label underneath.
 struct IdeaNode: View {
     let text: String
     let page: Int
@@ -216,10 +220,10 @@ struct IdeaNode: View {
     let isGap: Bool
 
     private var fill: Color {
-        guard let m = meter else { return Theme.tealBright }
+        guard let m = meter else { return Theme.teal }
         if m > 0.05 { return Theme.coral }
         if m < -0.05 { return Color(hex: 0x4F7BD9) }
-        return Theme.tealBright
+        return Theme.teal
     }
 
     var body: some View {
@@ -242,31 +246,33 @@ struct IdeaNode: View {
                 Circle()
                     .fill(fill)
                     .frame(width: r * 2, height: r * 2)
-                    .shadow(color: fill.opacity(0.6), radius: active ? 12 : 5)
+                    .shadow(color: fill.opacity(active ? 0.6 : 0.25), radius: active ? 12 : 4, y: active ? 0 : 1)
                 if selected || isSource {
                     Circle()
-                        .strokeBorder(isSource ? Theme.gold : Color.white, lineWidth: 3)
+                        .strokeBorder(isSource ? Theme.gold : Theme.ink, lineWidth: 3)
                         .frame(width: r * 2 + 8, height: r * 2 + 8)
                 }
                 if isEnd {
                     Image(systemName: "flag.checkered")
                         .font(.ui(11))
-                        .foregroundStyle(Theme.stage)
+                        .foregroundStyle(.white)
                 }
             }
             .frame(height: GraphCanvas.radius * 2 + 8)
             Text(text)
                 .font(.ui(14, weight: .semibold))
-                .foregroundStyle(fill == Theme.coral ? Color(hex: 0xFFB4A3) : Theme.tealLabel)
+                .foregroundStyle(fill == Theme.coral ? Theme.coralInk : Theme.ink)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .minimumScaleFactor(0.75)
+                .padding(.horizontal, 5)
+                .background(RoundedRectangle(cornerRadius: 6).fill(Theme.canvas.opacity(0.9)))
             HStack(spacing: 6) {
                 if page > 0 { Text("p.\(page)") }
                 if let m = meter { Text(String(format: "%+.2f", m)).monospacedDigit() }
             }
             .font(.ui(11))
-            .foregroundStyle(Theme.mutedOnDark)
+            .foregroundStyle(Theme.muted)
         }
         .animation(.easeInOut(duration: 0.4), value: meter)
         .animation(.spring(duration: 0.3), value: active)
