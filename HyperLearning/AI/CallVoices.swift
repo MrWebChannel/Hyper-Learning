@@ -2,14 +2,14 @@ import Foundation
 import AVFoundation
 import Observation
 
-/// Two voices for the buyer test: Zu-zu and the buyer. Each line is spoken to the end before the next one starts.
+/// The voices of the buyer test: Zu-zu, the buyer, and a guide who gives the instructions. Each line is spoken to the end before the next one starts.
 /// Neural voices are Kokoro. If one isn't ready or fails, that line uses a Mac voice, and `used` says so on screen.
 /// Both kinds are made into sound first and then played, so the wave on screen can follow the real sound.
 /// Everything runs on this Mac.
 @MainActor
 @Observable
 final class CallVoices {
-    enum Speaker { case zuzu, buyer }
+    enum Speaker: CaseIterable { case zuzu, buyer, guide }
 
     struct Choice: Identifiable, Hashable {
         let id: String
@@ -17,7 +17,7 @@ final class CallVoices {
     }
 
     struct Spoken {
-        /// Seconds from asking for the line to the first sound.
+        /// Seconds from asking for the line to the first sound, with the hesitation before it.
         var wait: Double
         var voice: String
         /// Why the neural voice wasn't used, when it was asked for.
@@ -27,9 +27,13 @@ final class CallVoices {
     static let zuzuChoices = [Choice(id: "af_heart", name: "Heart"), Choice(id: "af_bella", name: "Bella"), Choice(id: "af_nicole", name: "Nicole")]
     static let buyerChoices = [Choice(id: "am_michael", name: "Michael"), Choice(id: "am_fenrir", name: "Fenrir"), Choice(id: "am_puck", name: "Puck")]
 
+    /// British voices, so instructions don't sound like either side of the call.
+    static let guideChoices = [Choice(id: "bf_emma", name: "Emma"), Choice(id: "bm_george", name: "George")]
+
     var neural = true
     var zuzuVoice = "af_heart"
     var buyerVoice = "am_michael"
+    var guideVoice = "bf_emma"
 
     /// Who can be heard right now.
     private(set) var sounding: Speaker?
@@ -44,6 +48,14 @@ final class CallVoices {
     @ObservationIgnored private var generation = 0
     /// Neural voices that already made a line, so only the first call waits for them.
     @ObservationIgnored private var warmed: Set<String> = []
+
+    private func neuralVoice(_ speaker: Speaker) -> String {
+        switch speaker {
+        case .zuzu: return zuzuVoice
+        case .buyer: return buyerVoice
+        case .guide: return guideVoice
+        }
+    }
 
     func stop() {
         generation += 1
@@ -61,14 +73,14 @@ final class CallVoices {
         return clip.window(at: player.currentTime)
     }
 
-    /// Loads both neural voices before a call, so the first line isn't late and doesn't fall back to a Mac voice.
+    /// Loads the neural voices before a call, so the first line isn't late and doesn't fall back to a Mac voice.
     /// Returns when they're ready or can't be used.
-    func getReady() async {
+    func getReady(_ speakers: [Speaker]) async {
         guard neural else { return }
         KokoroVoice.shared.prepare()
         while KokoroVoice.shared.state == .loading, !Task.isCancelled { await pause(0.2) }
         guard KokoroVoice.shared.state == .ready else { return }
-        for id in [zuzuVoice, buyerVoice] where !warmed.contains(id) && !Task.isCancelled {
+        for id in speakers.map(neuralVoice) where !warmed.contains(id) && !Task.isCancelled {
             if (try? await KokoroVoice.shared.wav("Hello.", voice: id)) != nil { warmed.insert(id) }
         }
     }
@@ -84,15 +96,15 @@ final class CallVoices {
         var problem: String?
 
         if neural {
-            let id = speaker == .buyer ? buyerVoice : zuzuVoice
-            let choice = (Self.zuzuChoices + Self.buyerChoices).first { $0.id == id }?.name ?? id
+            let id = neuralVoice(speaker)
+            let choice = (Self.zuzuChoices + Self.buyerChoices + Self.guideChoices).first { $0.id == id }?.name ?? id
             if KokoroVoice.shared.state == .ready {
                 do {
                     let wav = try await KokoroVoice.shared.wav(line, voice: id)
                     guard generation == mine else { return Self.stopped }
                     let wait = Date().timeIntervalSince(start)
                     if await play(wav, clip: SoundClip(wav: wav), as: speaker, tone: tone, voice: "Neural · \(choice)", mine) {
-                        return Spoken(wait: wait, voice: "Neural · \(choice)", problem: nil)
+                        return Spoken(wait: wait + tone.pause, voice: "Neural · \(choice)", problem: nil)
                     }
                     problem = "the neural sound didn't play"
                 } catch {
@@ -110,7 +122,7 @@ final class CallVoices {
             guard generation == mine else { return Self.stopped }
             let wait = Date().timeIntervalSince(start)
             if await play(made.wav, clip: made, as: speaker, tone: tone, voice: name, mine) {
-                return Spoken(wait: wait, voice: name, problem: problem)
+                return Spoken(wait: wait + tone.pause, voice: name, problem: problem)
             }
         }
         guard generation == mine else { return Self.stopped }
@@ -184,10 +196,17 @@ final class CallVoices {
         return catcher.clip
     }
 
-    /// Zu-zu keeps the learner's Mac voice. The buyer gets a different one, of another gender when there is one.
+    /// Zu-zu keeps the learner's Mac voice. The buyer gets a different one, of another gender when there is one,
+    /// and the guide a third, with another accent when there is one.
     static func macVoice(for speaker: Speaker) -> AVSpeechSynthesisVoice? {
         let zuzu = NovaVoice.systemVoice
-        guard speaker == .buyer else { return zuzu }
+        if speaker == .zuzu { return zuzu }
+        if speaker == .guide {
+            let buyer = macVoice(for: .buyer)
+            let left = NovaVoice.macVoices.filter { ![zuzu?.name, buyer?.name].contains($0.name) }
+            let natural = left.filter { !NovaVoice.isMechanical($0) }
+            return natural.first { $0.language != zuzu?.language } ?? natural.first ?? left.first ?? zuzu
+        }
         let others = NovaVoice.macVoices.filter { $0.identifier != zuzu?.identifier && $0.name != zuzu?.name }
         let natural = others.filter { !NovaVoice.isMechanical($0) }
         func contrast(_ v: AVSpeechSynthesisVoice) -> Bool { v.gender != .unspecified && v.gender != zuzu?.gender }

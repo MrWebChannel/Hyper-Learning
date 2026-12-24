@@ -14,7 +14,7 @@ final class BuyerTest {
             }
         }
     }
-    enum Who { case zuzu, you, buyer, app }
+    enum Who { case zuzu, you, buyer, app, guide }
 
     struct Turn: Identifiable {
         let id = UUID()
@@ -47,6 +47,12 @@ final class BuyerTest {
     /// The microphone opens by itself on the learner's turn, and a quiet moment sends the line.
     var handsFree = true
     let taker = TurnTaker()
+    /// A third voice reads the instructions aloud, always between lines and never while the microphone is open.
+    var guideOn = true {
+        didSet { if !guideOn, speaking == .guide { skipGuide() } }
+    }
+    /// The last instruction read aloud, so the same one isn't repeated every turn.
+    @ObservationIgnored private var lastPrompt = ""
     /// True while the neural voices load before a call.
     private(set) var gettingReady = false
 
@@ -62,6 +68,7 @@ final class BuyerTest {
         stop()
         call = BuyerCall()
         turns = []
+        lastPrompt = ""
     }
 
     func stop() {
@@ -85,6 +92,8 @@ final class BuyerTest {
         let mine = run
         busy = true
         job = Task {
+            await getReady(mine)
+            await guide("Listen to \(Agent.name) call \(BuyerCall.name). \(Agent.name) can only say what is on its board.", mine)
             await open(mine)
             for line in lines {
                 guard mine == run, !call.ended else { break }
@@ -97,10 +106,10 @@ final class BuyerTest {
                 await speak(call.stuckLine, as: .zuzu, tone: .weary, mine)
             }
             guard mine == run else { return }
-            turns.append(Turn(who: .app, text: call.agreed
+            await result(call.agreed
                 ? "\(BuyerCall.name) agreed. Take a line off the board and call again to see where it breaks."
-                : "\(BuyerCall.name) did not agree. Change the board and call again."))
-            busy = false
+                : "\(BuyerCall.name) did not agree. Change the board and call again.", mine)
+            if mine == run { busy = false }
         }
     }
 
@@ -109,7 +118,10 @@ final class BuyerTest {
         let mine = run
         busy = true
         job = Task {
+            await getReady(mine)
+            await guide("You are calling \(BuyerCall.name). He answers first. Then it's your turn.", mine)
             await open(mine)
+            await readPrompt(mine)
             guard mine == run else { return }
             busy = false
             yourTurn()
@@ -128,8 +140,11 @@ final class BuyerTest {
             await answer(line, judge: true, mine)
             guard mine == run else { return }
             if call.ended {
-                turns.append(Turn(who: .app, text: call.agreed ? "\(BuyerCall.name) agreed." : "The call ended without a yes."))
+                await result(call.agreed ? "\(BuyerCall.name) agreed." : "The call ended without a yes.", mine)
+            } else {
+                await readPrompt(mine)
             }
+            guard mine == run else { return }
             busy = false
             yourTurn()
         }
@@ -148,12 +163,44 @@ final class BuyerTest {
 
     private func getReady(_ mine: Int) async {
         gettingReady = true
-        await voices.getReady()
+        await voices.getReady(guideOn ? [.zuzu, .buyer, .guide] : [.zuzu, .buyer])
         if mine == run { gettingReady = false }
     }
 
+    // MARK: The guide
+
+    /// Cuts the instruction short. The call goes on from there.
+    func skipGuide() {
+        guard speaking == .guide else { return }
+        voices.stop()
+    }
+
+    /// An instruction, shown in the list and read aloud.
+    private func guide(_ text: String, _ mine: Int) async {
+        guard mine == run, guideOn else { return }
+        await speak(text, as: .guide, mine)
+    }
+
+    /// The prompt for the learner's next line. It's already on screen, so it's only read aloud, and only when it changes.
+    private func readPrompt(_ mine: Int) async {
+        guard mine == run, guideOn, call.prompt != lastPrompt else { return }
+        lastPrompt = call.prompt
+        speaking = .guide
+        await voices.say(call.prompt, as: .guide)
+        if mine == run { speaking = nil }
+    }
+
+    /// How the call ended: always shown, read aloud when the guide is on.
+    private func result(_ text: String, _ mine: Int) async {
+        guard mine == run else { return }
+        turns.append(Turn(who: .app, text: text))
+        guard guideOn else { return }
+        speaking = .guide
+        await voices.say(text, as: .guide)
+        if mine == run { speaking = nil }
+    }
+
     private func open(_ mine: Int) async {
-        await getReady(mine)
         guard mine == run else { return }
         await speak(BuyerCall.opening, as: .buyer, mine)
     }
@@ -161,7 +208,7 @@ final class BuyerTest {
     private func speak(_ text: String, as who: Who, tone: BuyerTone = .plain, _ mine: Int) async {
         turns.append(Turn(who: who, text: text))
         speaking = who
-        await voices.say(text, as: who == .buyer ? .buyer : .zuzu, tone: tone)
+        await voices.say(text, as: who == .buyer ? .buyer : who == .guide ? .guide : .zuzu, tone: tone)
         if mine == run { speaking = nil }
     }
 
@@ -223,14 +270,15 @@ final class BuyerTest {
     private func check(_ mine: Int) async {
         checks.append(CheckLine(title: "On-device AI", ok: AITasks.shared.isAvailable, detail: AITasks.shared.statusText))
 
-        // The two voices first, while you're listening.
+        // The voices first, while you're listening.
         await getReady(mine)
         guard mine == run else { return }
         for (who, line) in [(CallVoices.Speaker.zuzu, "Hello Marcus, this is \(Agent.name)."),
-                            (CallVoices.Speaker.buyer, "Hello. I've got about five minutes.")] {
+                            (CallVoices.Speaker.buyer, "Hello. I've got about five minutes."),
+                            (CallVoices.Speaker.guide, "I'm your guide. I read the instructions.")] where who != .guide || guideOn {
             let spoken = await voices.say(line, as: who)
             guard mine == run else { return }
-            checks.append(CheckLine(title: who == .zuzu ? "\(Agent.name)'s voice" : "\(BuyerCall.name)'s voice",
+            checks.append(CheckLine(title: who == .zuzu ? "\(Agent.name)'s voice" : who == .buyer ? "\(BuyerCall.name)'s voice" : "Guide's voice",
                                     ok: spoken.problem == nil,
                                     detail: "\(spoken.voice), first sound after \(Self.secs(spoken.wait))" + (spoken.problem.map { "\n\($0)" } ?? "")))
         }
@@ -290,6 +338,7 @@ final class BuyerTest {
             case .you: who = "You"
             case .buyer: who = BuyerCall.name
             case .app: who = "Result"
+            case .guide: who = "Guide"
             }
             var part = "\(who): \(t.text)"
             if !t.note.isEmpty { part += "\n\(t.note)" }
