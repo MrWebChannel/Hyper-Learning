@@ -8,6 +8,7 @@ struct AppShell: View {
     @AppStorage("openBookId") private var openBookId = ""
     @Query private var runs: [QuestionnaireRunRecord]
     @AppStorage("starter.dismissed") private var starterDismissed = false
+    @AppStorage("office.desk") private var officeDesk = OfficeDesk.work.rawValue
     @AppStorage("office.view") private var officeTab = OfficeTab.everything.rawValue
 
     /// The course picked in a room's course switcher. Empty means all courses.
@@ -74,7 +75,7 @@ struct AppShell: View {
                     Text("Start with your starter sheets: interests, then values. About 15 minutes, and you can retake them in each course.")
                         .font(.ui(14)).foregroundStyle(Theme.ink)
                     Spacer()
-                    Button("Take them") { officeTab = "sheets"; room = .office }
+                    Button("Take them") { officeDesk = OfficeDesk.work.rawValue; officeTab = "sheets"; room = .office }
                         .buttonStyle(VioletButton(filled: true))
                     Button("Later") { starterDismissed = true }
                         .buttonStyle(VioletButton(filled: false))

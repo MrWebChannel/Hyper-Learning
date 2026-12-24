@@ -11,6 +11,8 @@ struct MirrorRoom: View {
     @Query(sort: \MyMirrorRecord.createdAt) private var myMirrors: [MyMirrorRecord]
     @Query private var books: [BookRecord]
     @AppStorage("mirror.tab") private var tabRaw = MirrorTab.mirrors.rawValue
+    /// A mirror another room asked for. Opened once.
+    @AppStorage("mirror.goto") private var goto = ""
     /// The mirror that is open, if any.
     @State private var openId: String?
     /// The thought being looked at.
@@ -57,6 +59,7 @@ struct MirrorRoom: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.paper)
+        .onAppear { if !goto.isEmpty { openId = goto; goto = "" } }
         .sheet(isPresented: $making) { MirrorMaker() }
         .alert("Delete this mirror?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
             Button("Delete", role: .destructive) { deleteMirror() }

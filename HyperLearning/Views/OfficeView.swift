@@ -16,12 +16,15 @@ struct OfficeView: View {
     @AppStorage("office.framework") private var frameworkRaw = FoundationFramework.haidt.rawValue
     /// Kole (2026-12-17): Consilience Play lives in the Office, beside the three dashboards.
     @AppStorage("office.view") private var tabRaw = OfficeTab.everything.rawValue
+    @AppStorage("office.desk") private var deskRaw = OfficeDesk.work.rawValue
+    @AppStorage("courseId") private var courseId = ""
     @State private var answerMode: String?
     @State private var answer = ""
     @State private var wording: String?
 
     private var arrows: [ArrowRecord] { allArrows.filter { courseBooks?.contains($0.bookId) ?? true } }
     private var stories: [StoryRecord] { allStories.filter { courseBooks?.contains($0.bookId) ?? true } }
+    private var desk: OfficeDesk { OfficeDesk(rawValue: deskRaw) ?? .work }
     private var tab: OfficeTab { OfficeTab(rawValue: tabRaw) ?? .everything }
     private var framework: FoundationFramework { FoundationFramework(rawValue: frameworkRaw) ?? .haidt }
 
@@ -55,6 +58,11 @@ struct OfficeView: View {
         let target = Consilience.biggestMismatch(rows)
         VStack(alignment: .leading, spacing: 12) {
             header
+            switch desk {
+            case .coaching: CoachingDesk()
+            case .teaching: TeachingDesk(onTry: { courseId = $0.id; go(.library) })
+            case .work:
+            workTabs
             switch tab {
             case .everything:
                 OfficeShelves(onDashboard: { frameworkRaw = $0.rawValue; tabRaw = OfficeTab.dashboards.rawValue; answerMode = nil },
@@ -88,6 +96,7 @@ struct OfficeView: View {
                 sidePanel(target).frame(width: 330)
             }
             }
+            }
         }
         .padding(.horizontal, 28).padding(.top, 18)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -98,11 +107,16 @@ struct OfficeView: View {
     // MARK: Header and table
 
     private var header: some View {
-        RoomHeader(room: .office, title: tab.heading) {
-            PillTabs(options: OfficeTab.shown,
-                     selection: Binding(get: { tab == .play ? .dashboards : tab }, set: { tabRaw = $0.rawValue; answerMode = nil }),
+        RoomHeader(room: .office, title: desk == .work ? tab.heading : (desk == .coaching ? "Coaching" : "Put a class around any PDF")) {
+            PillTabs(options: OfficeDesk.allCases, selection: Binding(get: { desk }, set: { deskRaw = $0.rawValue }),
                      label: { $0.title }, color: Theme.ink)
         }
+    }
+
+    private var workTabs: some View {
+        PillTabs(options: OfficeTab.shown,
+                 selection: Binding(get: { tab == .play ? .dashboards : tab }, set: { tabRaw = $0.rawValue; answerMode = nil }),
+                 label: { $0.title }, color: Theme.teal)
     }
 
     /// The three dashboards and Play, with how many line up. Play has no score of its own.

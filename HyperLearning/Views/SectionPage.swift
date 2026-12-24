@@ -12,6 +12,10 @@ struct SectionPage: View {
     let onStudy: (() -> Void)?
     let go: (Room) -> Void
     let onToggleDone: () -> Void
+    /// The section's own pages, and what to do with a class's list.
+    let pages: Range<Int>?
+    let onActivity: (ClassActivity) -> Void
+    let onTick: (ClassActivity) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -21,9 +25,13 @@ struct SectionPage: View {
             }
             PathCapsule(progress: work, subject: section.label)
             HStack(alignment: .top, spacing: 16) {
+                if let list = section.activities?.filter(\.on), !list.isEmpty {
+                    WeekList(activities: list, pages: pages, onStart: onActivity, onTick: onTick)
+                } else {
                 VStack(spacing: 14) {
                     row([.senseMaking, .scripting, .scenarios])
                     row([.simulations, .scoping, .scaling])
+                }
                 }
                 VStack(spacing: 14) {
                     zuzu

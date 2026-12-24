@@ -29,7 +29,10 @@ struct StudioView: View {
     @AppStorage(Room.office.boardKey) private var officeBoard = ""
     @AppStorage("workshop.board") private var workshopShowsBoard = false
     @AppStorage("mirror.tab") private var mirrorTab = "mirrors"
+    @AppStorage("office.desk") private var officeDesk = OfficeDesk.work.rawValue
     @AppStorage("office.view") private var officeTab = OfficeTab.everything.rawValue
+    /// A script another room asked for. Opened once.
+    @AppStorage("studio.goto") private var goto = ""
     /// A board page over the Media tab: trying one out, or seeing it in all three rooms.
     @State private var boardPage: BoardPage?
     @State private var selectedId: String?
@@ -80,6 +83,7 @@ struct StudioView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .modifier(MockupScale())
         .background(Theme.paper)
+        .onAppear { if !goto.isEmpty { scriptId = goto; goto = "" } }
         .overlay {
             if let r = recording {
                 TakeRecorderView(story: r.story, plan: r.plan, scriptId: r.scriptId, onClose: { recording = nil },
@@ -161,7 +165,7 @@ struct StudioView: View {
         switch room {
         case .workshop: workshopBoard = b.id; workshopShowsBoard = true
         case .mirror: mirrorBoard = b.id; mirrorTab = "boards"
-        case .office: officeBoard = b.id; officeTab = OfficeTab.boards.rawValue
+        case .office: officeBoard = b.id; officeDesk = OfficeDesk.work.rawValue; officeTab = OfficeTab.boards.rawValue
         default: return
         }
         go(room)

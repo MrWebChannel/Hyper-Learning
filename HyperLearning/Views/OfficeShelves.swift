@@ -1,7 +1,20 @@
 import SwiftUI
 import SwiftData
 
-/// The Office's tabs. The raw values are saved.
+/// The Office's three desks (v9 mock-ups, screens 11 and 12). The raw values are saved.
+enum OfficeDesk: String, CaseIterable, Identifiable {
+    case work, coaching, teaching
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .work: return "My work"
+        case .coaching: return "Coaching"
+        case .teaching: return "Teaching"
+        }
+    }
+}
+
+/// The tabs of "My work" in the Office. The raw values are saved.
 enum OfficeTab: String, CaseIterable, Identifiable {
     case everything = "all", dashboards = "dash", mastery, sheets, play, boards
     var id: String { rawValue }

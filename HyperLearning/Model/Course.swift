@@ -23,7 +23,11 @@ struct CourseSection: Codable, Equatable, Identifiable {
     var page = 0
     /// Which of the course's PDFs it is in; empty means the first one.
     var bookId = ""
+    /// The title of that PDF, in a class that came from a teacher: book ids differ from Mac to Mac.
+    var pdf: String?
     var done = false
+    /// What learners do in this section of a class, in order. Nil until a teacher sets it, and in sections saved before v0.1.57.
+    var activities: [ClassActivity]?
 
     var label: String { [number, title].filter { !$0.isEmpty }.joined(separator: " ") }
 }
@@ -46,6 +50,10 @@ final class CourseRecord {
     /// JSON of `[CourseSection]`, in order.
     var sectionsJSON: String
     var createdAt: Date
+    /// Who sent this class. Empty for courses made on this Mac.
+    var teacher: String = ""
+    /// The PDFs a class needs, one per line, as its teacher named them.
+    var pdfNames: String = ""
 
     init(title: String, kind: CourseKind) {
         self.id = "course." + UUID().uuidString
@@ -89,6 +97,16 @@ enum CourseText {
         func book(_ s: CourseSection) -> String { s.bookId.isEmpty ? firstBook : s.bookId }
         let next = sections.filter { book($0) == book(section) && $0.page > section.page }.map(\.page).min()
         return section.page..<(next ?? Int.max)
+    }
+
+    /// Points a teacher's sections at the learner's own copies of the PDFs, by title.
+    static func link(_ sections: [CourseSection], to books: [(id: String, title: String)]) -> [CourseSection] {
+        sections.map { s in
+            guard s.bookId.isEmpty, let pdf = s.pdf, let b = books.first(where: { $0.title.localizedCaseInsensitiveCompare(pdf) == .orderedSame }) else { return s }
+            var out = s
+            out.bookId = b.id
+            return out
+        }
     }
 
     static func progress(_ sections: [CourseSection]) -> Double {

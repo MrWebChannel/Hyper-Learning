@@ -23,13 +23,19 @@ struct LibraryView: View {
     @Query(sort: \MirrorLookRecord.createdAt, order: .reverse) private var looks: [MirrorLookRecord]
     @Query private var placements: [MirrorPlacementRecord]
     @Query private var myMirrors: [MyMirrorRecord]
+    @Query(sort: \ParcelRecord.sentAt, order: .reverse) private var parcels: [ParcelRecord]
     @AppStorage("ui.fullSize") private var fullSize = true
+
+    @AppStorage("office.desk") private var officeDesk = OfficeDesk.work.rawValue
+    @AppStorage("coaching.client") private var coachingClient = ""
 
     @State private var shelf: LibraryShelf = .everything
     /// The PDF whose turntable is open, if any.
     @State private var openBookPage: String?
     @State private var editing: CourseEdit?
     @State private var importing = false
+    /// Asking for a file from a coach or a teacher.
+    @State private var opening = false
     @State private var errorText: String?
     @State private var showSelfTest = false
     @State private var showBuyerTest = false
@@ -57,6 +63,7 @@ struct LibraryView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.paper)
         .onAppear { EventLog.prime(context) }
+        .modifier(ParcelOpener(isPresented: $opening) { arrived($0) })
         .onChange(of: courseId) { _, _ in openBookPage = nil }
         .sheet(item: $editing) { e in
             CourseEditor(course: e.course, kind: e.kind, books: books) { courseId = $0 }
@@ -80,6 +87,10 @@ struct LibraryView: View {
     private var shelves: some View {
         VStack(alignment: .leading, spacing: 14) {
             header
+            if shelf == .coaching, let f = focuses.first, let letter = f.letter(FocusLetter.self) {
+                CoachingWeek(focus: f, letter: letter, start: focuses.filter { $0.about == f.about }.map(\.sentAt).min() ?? f.sentAt,
+                             books: books, cards: cards, openInWorkshop: openInWorkshop, go: go).id(f.id)
+            } else {
             GeometryReader { geo in
                 HStack(alignment: .top, spacing: 18) {
                     ScrollView {
@@ -101,15 +112,30 @@ struct LibraryView: View {
                     }
                 }
             }
+            }
         }
         .padding(.horizontal, 28).padding(.top, 18)
     }
 
+    /// Weeks from a coach, newest first.
+    private var focuses: [ParcelRecord] { parcels.filter { $0.incoming && $0.kind == .focus } }
+
+    /// Shows what a file brought. Replies and class work belong in the Office.
+    private func arrived(_ a: ParcelInbox.Arrival) {
+        switch a {
+        case .focus: courseId = ""; openBookPage = nil; shelf = .coaching
+        case .classPlan(let id): courseId = id
+        case .reply(let id): coachingClient = id; officeDesk = OfficeDesk.coaching.rawValue; go(.office)
+        case .classWork(let id): courseId = id; officeDesk = OfficeDesk.teaching.rawValue; go(.office)
+        }
+    }
+
     private var header: some View {
-        RoomHeader(room: .library, title: "Your shelves") {
+        RoomHeader(room: .library, title: shelf == .coaching && !focuses.isEmpty ? "This week with your coach" : "Your shelves") {
             testsMenu
-            PillTabs(options: LibraryShelf.allCases, selection: $shelf, label: { $0.title }, color: Theme.ink)
+            PillTabs(options: LibraryShelf.allCases, selection: $shelf, label: { $0.title }, color: shelf == .coaching ? Theme.blue : Theme.ink)
             Menu {
+                Button { opening = true } label: { Label("Open a file from a coach or teacher\u{2026}", systemImage: "envelope.open") }
                 Button { editing = CourseEdit(course: nil) } label: { Label("New course\u{2026}", systemImage: "books.vertical") }
                 Button { importing = true } label: { Label("Import a PDF\u{2026}", systemImage: "doc.badge.plus") }
                 Button { addSample() } label: { Label("Add the sample PDF (5-E paper)", systemImage: "book") }
@@ -285,6 +311,12 @@ struct LibraryView: View {
                 .font(.ui(15)).foregroundStyle(Theme.muted)
             Button("New course\u{2026}") { editing = CourseEdit(course: nil, kind: shelf.kind) }
                 .buttonStyle(FillButton(color: Theme.teal))
+            if shelf == .coaching || shelf == .college {
+                Text(shelf == .coaching ? "Working with a coach? Open the file they sent you, and your week appears here."
+                                        : "Taking a class? Open the file your teacher sent you.")
+                    .font(.ui(15)).foregroundStyle(Theme.muted).padding(.top, 8)
+                Button("Open a file\u{2026}") { opening = true }.buttonStyle(FillButton(color: Theme.blue))
+            }
         }
         .padding(.top, 20)
     }

@@ -139,12 +139,16 @@ enum TakeSigner {
     /// Checks the signature, and that the video file still matches its recorded SHA-256.
     /// Takes plain values (not the record), so it can run off the main thread.
     static func verify(manifest: String, signature: String, publicKey: String, videoURL: URL, videoSHA: String) -> Bool {
+        verify(manifest, signature: signature, publicKey: publicKey) && sha256(of: videoURL) == videoSHA
+    }
+
+    /// Checks a signature over a text.
+    static func verify(_ text: String, signature: String, publicKey: String) -> Bool {
         guard let pubData = Data(base64Encoded: publicKey),
               let sigData = Data(base64Encoded: signature),
               let pub = try? P256.Signing.PublicKey(rawRepresentation: pubData),
               let sig = try? P256.Signing.ECDSASignature(derRepresentation: sigData) else { return false }
-        guard pub.isValidSignature(sig, for: Data(manifest.utf8)) else { return false }
-        return sha256(of: videoURL) == videoSHA
+        return pub.isValidSignature(sig, for: Data(text.utf8))
     }
 
     /// SHA-256 of a file, read in 1 MB pieces.

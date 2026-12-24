@@ -19,6 +19,9 @@ struct CoursePage: View {
     let onStudy: (BookRecord, Int?) -> Void
     let go: (Room) -> Void
     @State private var openSection: String?
+    @State private var sending = false
+    @AppStorage("workshop.board") private var showBoard = false
+    @AppStorage(Room.workshop.boardKey) private var boardId = ""
     @Environment(\.modelContext) private var context
 
     private var color: Color { BookCover.color(course.colorIndex) }
@@ -28,9 +31,13 @@ struct CoursePage: View {
         if let s = sections.first(where: { $0.id == openSection }) {
             SectionPage(section: s, work: work(on: s, in: sections), triedForceField: triedForceField,
                         onBack: { openSection = nil }, onStudy: book(of: s) == nil ? nil : { study(s) }, go: go,
-                        onToggleDone: { toggleDone(s) })
+                        onToggleDone: { toggleDone(s) },
+                        pages: CourseText.pages(of: s, in: sections, firstBook: books.first?.id ?? ""),
+                        onActivity: { start($0, in: s) }, onTick: { tick($0, in: s) })
         } else {
             page(sections)
+                .onAppear(perform: linkPDFs)
+                .onChange(of: books.count) { linkPDFs() }
         }
     }
 
@@ -38,6 +45,9 @@ struct CoursePage: View {
         VStack(alignment: .leading, spacing: 14) {
             RoomHeader(room: .library, title: course.title) {
                 BackLink(text: "Back to the shelves", action: onBack)
+                if course.kind == .college {
+                    Button("Send my work") { sending = true }.buttonStyle(FillButton(color: Theme.teal))
+                }
                 Button("Edit course", action: onEdit).buttonStyle(FillButton.quiet)
             }
             HStack(alignment: .top, spacing: 16) {
@@ -51,6 +61,7 @@ struct CoursePage: View {
             }
         }
         .padding(.horizontal, 28).padding(.vertical, 18)
+        .sheet(isPresented: $sending) { SendWorkSheet(course: course, work: courseWork) }
     }
 
     // MARK: What it is
@@ -61,6 +72,7 @@ struct CoursePage: View {
                 VStack(alignment: .leading, spacing: 14) {
                     cover
                     if !course.blurb.isEmpty { Text(course.blurb).font(.ui(14.5)).foregroundStyle(Theme.ink) }
+                    if !course.teacher.isEmpty { Text("From \(course.teacher)").font(.ui(14, weight: .bold)).foregroundStyle(Theme.teal) }
                     if !course.domains.isEmpty {
                         VStack(alignment: .leading, spacing: 7) {
                             SmallCaps("Knowledge domains")
@@ -187,7 +199,8 @@ struct CoursePage: View {
                 SmallCaps("Your work in this course")
                 ForEach(books) { b in bookWork(b) }
                 if books.isEmpty {
-                    Text("This course has no PDF yet. Add one to start building its graph.")
+                    Text(course.pdfNames.isEmpty ? "This course has no PDF yet. Add one to start building its graph."
+                         : "This class needs a PDF from \(course.teacher): \(CourseText.lines(course.pdfNames).joined(separator: ", ")). Add it here.")
                         .font(.ui(14)).foregroundStyle(Theme.muted)
                 } else {
                     fact("Studio", storyCount + takeCount == 0 ? "None yet"
@@ -232,6 +245,13 @@ struct CoursePage: View {
 
     private func book(of s: CourseSection) -> BookRecord? { courseWork.book(of: s) }
 
+    private func linkPDFs() {
+        guard !course.teacher.isEmpty else { return }
+        let was = course.sections
+        let now = CourseText.link(was, to: books.map { ($0.id, $0.title) })
+        if now != was { course.sections = now; try? context.save() }
+    }
+
     private func study(_ s: CourseSection) {
         guard let b = book(of: s) else { return }
         onStudy(b, s.page > 0 ? s.page : nil)
@@ -240,6 +260,30 @@ struct CoursePage: View {
     private var courseWork: CourseWork { CourseWork(books: books, cards: cards, arrows: arrows, takes: takes, tests: tests) }
 
     private func work(on s: CourseSection, in sections: [CourseSection]) -> StepProgress { courseWork.progress(on: s, in: sections) }
+
+    private func start(_ a: ClassActivity, in s: CourseSection) {
+        // Back to the course's page, which says which PDF to add.
+        if a.room != .studio && a.room != .mirror && book(of: s) == nil { openSection = nil; return }
+        switch a.kind {
+        case .read, .graph, .teach, .reasons:
+            showBoard = false
+            study(s)
+        case .board:
+            boardId = a.ref
+            showBoard = true
+            study(s)
+        case .video: go(.studio)
+        case .mirror: go(.mirror)
+        }
+    }
+
+    private func tick(_ a: ClassActivity, in s: CourseSection) {
+        var list = course.sections
+        guard let i = list.firstIndex(where: { $0.id == s.id }), let j = list[i].activities?.firstIndex(where: { $0.id == a.id }) else { return }
+        list[i].activities?[j].done.toggle()
+        course.sections = list
+        try? context.save()
+    }
 
     private func toggleDone(_ s: CourseSection) {
         var list = course.sections

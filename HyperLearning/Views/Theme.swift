@@ -19,6 +19,7 @@ enum Theme {
     static let violetDeep = Color(hex: 0x5B3FD6)
     static let gold = Color(hex: 0xE0A100)
     static let crystal = Color(hex: 0x3B87A6)
+    static let blue = Color(hex: 0x1D4ED8)          // coaching
     static let muted = Color(hex: 0x6B7280)
     static let mutedOnDark = Color(hex: 0x8893A6)
     static let segment = Color(hex: 0xECE6DB)
