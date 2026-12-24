@@ -15,6 +15,8 @@ struct MirrorRoom: View {
     @State private var openId: String?
     /// The thought being looked at.
     @State private var focusId: String?
+    /// The page of six mirrors (screen 18). A mirror opened from it goes back to it.
+    @State private var showingSix = false
     @State private var making = false
     @State private var deleting: MyMirrorRecord?
 
@@ -32,8 +34,11 @@ struct MirrorRoom: View {
                 OpenMirror(model: m, thoughts: thoughts, looks: looks.filter { $0.mirrorId == m.id }, focus: focus,
                            sits: { sits($0) },
                            onFocus: { focusId = $0 }, onOpen: { openId = $0 }, onBack: { openId = nil },
-                           onGraph: { openId = nil; tab = .graph })
+                           onGraph: { openId = nil; showingSix = false; tab = .graph })
                     .id(m.id)
+            } else if showingSix {
+                SixMirrors(thoughts: thoughts, looks: looks, placements: placements,
+                           onOpen: { openId = $0 }, onBack: { showingSix = false })
             } else {
                 VStack(alignment: .leading, spacing: 14) {
                     header
@@ -71,6 +76,7 @@ struct MirrorRoom: View {
         HStack(alignment: .top, spacing: 18) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
+                    SixMirrorsDoor { showingSix = true }
                     ForEach(MirrorGroup.allCases) { g in
                         let mirrors = models.filter { $0.group == g }
                         if !mirrors.isEmpty {

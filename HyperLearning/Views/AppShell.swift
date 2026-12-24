@@ -51,7 +51,7 @@ struct AppShell: View {
                         PlaceholderRoom(title: course == nil ? "No graph yet" : "No PDF in this course yet",
                                         text: course == nil ? "Add a PDF in the Library, then open it in the Workshop."
                                                             : "Add its PDF on the course's page in the Library, or choose All courses there.",
-                                        icon: "point.3.connected.trianglepath.dotted", dark: true)
+                                        icon: "point.3.connected.trianglepath.dotted")
                     }
                 case .mirror:
                     MirrorRoom().modifier(MockupScale())
@@ -85,7 +85,7 @@ struct AppShell: View {
             }
             .fixedSize(horizontal: false, vertical: true)
         }
-        .background(room == .workshop ? Theme.stage : Theme.paper)
+        .background(Theme.paper)
         // The drawings are light. Without this, a Mac in Dark Mode turns fields and sheets dark.
         .preferredColorScheme(.light)
     }
@@ -95,23 +95,22 @@ struct PlaceholderRoom: View {
     let title: String
     let text: String
     let icon: String
-    let dark: Bool
 
     var body: some View {
         VStack(spacing: 14) {
             Image(systemName: icon)
                 .font(.ui(54))
-                .foregroundStyle(dark ? Theme.tealBright : Theme.violet)
+                .foregroundStyle(Theme.teal)
             Text(title)
                 .font(Theme.serif(34))
-                .foregroundStyle(dark ? Color.white : Theme.ink)
+                .foregroundStyle(Theme.ink)
             Text(text)
                 .font(.ui(17))
                 .multilineTextAlignment(.center)
-                .foregroundStyle(dark ? Theme.mutedOnDark : Theme.muted)
+                .foregroundStyle(Theme.muted)
                 .frame(maxWidth: 480)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(dark ? Theme.stage : Theme.paper)
+        .background(Theme.paper)
     }
 }

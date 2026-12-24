@@ -46,7 +46,7 @@ struct TakeRecorderView: View {
                     Text(message).font(.ui(16)).multilineTextAlignment(.center).foregroundStyle(Theme.ink).frame(maxWidth: 520)
                     HStack {
                         Button("Try again") { director.check() }.buttonStyle(CoralButton())
-                        Button("Close") { close() }.buttonStyle(ChipStyle(selected: false, dark: false))
+                        Button("Close") { close() }.buttonStyle(ChipStyle(selected: false))
                     }
                 }
             case .ready, .recording, .saving:
@@ -197,7 +197,7 @@ struct TakeRecorderView: View {
                         .buttonStyle(CoralButton())
                     Text("Two minutes, no retakes. Your next take of this story is told from a new perspective.")
                         .font(.ui(13)).foregroundStyle(Theme.muted)
-                    Button("Close") { close() }.buttonStyle(ChipStyle(selected: false, dark: false))
+                    Button("Close") { close() }.buttonStyle(ChipStyle(selected: false))
                 default:
                     EmptyView()
                 }
@@ -530,7 +530,7 @@ private struct CameraGate: View {
             }
             HStack {
                 Button("Check again") { retry() }.buttonStyle(CoralButton())
-                Button("Close") { close() }.buttonStyle(ChipStyle(selected: false, dark: false))
+                Button("Close") { close() }.buttonStyle(ChipStyle(selected: false))
             }
         }
         .padding(36)

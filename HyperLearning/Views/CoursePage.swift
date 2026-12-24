@@ -213,9 +213,9 @@ struct CoursePage: View {
         let links = arrows.filter { $0.bookId == b.id }
         return Button { onOpenBook(b) } label: {
             HStack(alignment: .top, spacing: 16) {
-                GraphPreview(cards: mine, arrows: links, dark: true)
+                GraphPreview(cards: mine, arrows: links, detailed: true)
                     .frame(width: 194, height: 138)
-                    .background(Theme.stage)
+                    .background(Theme.paper)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 10) {
                     fact(b.title, "\(b.pageCount) pages")
@@ -307,9 +307,9 @@ struct CourseEditor: View {
             HStack {
                 Text(course == nil ? "New course" : "Edit course").font(Theme.serif(24)).foregroundStyle(Theme.ink)
                 Spacer()
-                Button("Cancel") { dismiss() }.buttonStyle(ChipStyle(selected: false, dark: false))
+                Button("Cancel") { dismiss() }.buttonStyle(ChipStyle(selected: false))
                 Button("Save") { save() }
-                    .buttonStyle(ChipStyle(selected: true, dark: false))
+                    .buttonStyle(ChipStyle(selected: true))
                     .disabled(cleanTitle.isEmpty)
                     .opacity(cleanTitle.isEmpty ? 0.4 : 1)
             }
@@ -414,7 +414,7 @@ struct CourseEditor: View {
                 }
             }
             Button { sections.append(CourseSection()) } label: { Label("Add a section", systemImage: "plus") }
-                .buttonStyle(ChipStyle(selected: false, dark: false))
+                .buttonStyle(ChipStyle(selected: false))
         }
     }
 

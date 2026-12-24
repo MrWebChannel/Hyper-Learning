@@ -40,11 +40,11 @@ struct BridgeMaker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                SmallCaps("Make a bridge: the book \u{21C4} you", color: Color(hex: 0xC9BBFF))
+                SmallCaps("Make a bridge: the book \u{21C4} you", color: Theme.violetDeep)
                 Spacer()
                 if !thisSession.isEmpty {
                     Text("\(thisSession.count) bridge\(thisSession.count == 1 ? "" : "s") this session")
-                        .font(.ui(12)).foregroundStyle(Theme.mutedOnDark)
+                        .font(.ui(12)).foregroundStyle(Theme.muted)
                 }
             }
             HStack(spacing: 8) {
@@ -56,7 +56,7 @@ struct BridgeMaker: View {
             HStack(spacing: 8) {
                 if fromBelief {
                     beliefPicker
-                    Image(systemName: "arrow.left.arrow.right").foregroundStyle(Theme.mutedOnDark)
+                    Image(systemName: "arrow.left.arrow.right").foregroundStyle(Theme.muted)
                     thoughtPicker
                     if !beliefText.isEmpty {
                         Button("Find the page") { ws.findPage(for: beliefText) }
@@ -64,33 +64,33 @@ struct BridgeMaker: View {
                     }
                 } else {
                     thoughtPicker
-                    Image(systemName: "arrow.left.arrow.right").foregroundStyle(Theme.mutedOnDark)
+                    Image(systemName: "arrow.left.arrow.right").foregroundStyle(Theme.muted)
                     beliefPicker
                 }
             }
             if writingNew {
-                DarkField(placeholder: "Your belief, in your own words", text: $newBelief) {}
+                StageField(placeholder: "Your belief, in your own words", text: $newBelief) {}
             }
             if ready {
                 HStack(spacing: 8) {
-                    Text("The book's thought").font(.ui(13)).foregroundStyle(Theme.mutedOnDark)
+                    Text("The book's thought").font(.ui(13)).foregroundStyle(Theme.muted)
                     Button("backs my belief") { effect = .raises }.buttonStyle(ChipStyle(selected: effect == .raises))
                     Button("challenges it") { effect = .lowers }.buttonStyle(ChipStyle(selected: effect == .lowers))
                 }
                 HStack(alignment: .top, spacing: 10) {
                     NovaFace(size: 30)
-                    Text(Workspace.whereFeltQuestion).font(Theme.serif(18)).foregroundStyle(.white)
+                    Text(Workspace.whereFeltQuestion).font(Theme.serif(18)).foregroundStyle(Theme.ink)
                 }
                 HStack(spacing: 10) {
-                    DarkField(placeholder: "A time, a place, a person: where it showed up for you", text: $whereFelt) {}
+                    StageField(placeholder: "A time, a place, a person: where it showed up for you", text: $whereFelt) {}
                     MicButton(text: $whereFelt)
                 }
                 HStack(spacing: 6) {
-                    Text("It felt like").font(.ui(13)).foregroundStyle(Theme.mutedOnDark)
+                    Text("It felt like").font(.ui(13)).foregroundStyle(Theme.muted)
                     ForEach(Plutchik.allCases) { p in
                         Button { feeling = feeling == p ? nil : p } label: {
                             Circle().fill(p.wheelColor).frame(width: 20, height: 20)
-                                .overlay(Circle().stroke(Color.white, lineWidth: feeling == p ? 2 : 0).padding(-3))
+                                .overlay(Circle().stroke(Theme.ink, lineWidth: feeling == p ? 2 : 0).padding(-3))
                         }
                         .buttonStyle(.plain)
                         .help(p.label)
@@ -123,7 +123,7 @@ struct BridgeMaker: View {
                 Button(c.page > 0 ? "\(c.text) (p.\(c.page))" : c.text) { cardId = c.id }
             }
         } label: {
-            pill(card?.text ?? "A thought from the book\u{2026}", color: Theme.tealBright)
+            pill(card?.text ?? "A thought from the book\u{2026}", color: Theme.teal)
         }
         .fixedSize()
     }
@@ -139,7 +139,7 @@ struct BridgeMaker: View {
                 Button(b.text) { beliefId = b.id; writingNew = false }
             }
         } label: {
-            pill(writingNew ? "A new belief" : (belief?.text ?? "A belief of yours\u{2026}"), color: Color(hex: 0xC9BBFF))
+            pill(writingNew ? "A new belief" : (belief?.text ?? "A belief of yours\u{2026}"), color: Theme.violetDeep)
         }
         .fixedSize()
     }
@@ -149,7 +149,7 @@ struct BridgeMaker: View {
             .frame(maxWidth: 220)
             .padding(.horizontal, 12).padding(.vertical, 8)
             .foregroundStyle(color)
-            .background(Capsule().fill(Color.white.opacity(0.08)))
+            .background(Capsule().fill(Color.white))
             .overlay(Capsule().strokeBorder(color.opacity(0.5), lineWidth: 1))
     }
 

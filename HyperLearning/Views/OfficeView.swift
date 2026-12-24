@@ -196,24 +196,24 @@ struct OfficeView: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
                     NovaFace(size: 34)
-                    Text("\(Agent.name): the biggest mismatch").font(.ui(15, weight: .bold)).foregroundStyle(.white)
+                    Text("\(Agent.name): the biggest mismatch").font(.ui(15, weight: .bold)).foregroundStyle(Theme.ink)
                 }
                 if let r = target {
                     let q = Consilience.question(for: r)
-                    Text(q.context).font(.ui(13)).foregroundStyle(Theme.mutedOnDark)
-                    Text(wording ?? q.question).font(Theme.serif(20)).foregroundStyle(.white)
+                    Text(q.context).font(.ui(13)).foregroundStyle(Theme.muted)
+                    Text(wording ?? q.question).font(Theme.serif(20)).foregroundStyle(Theme.ink)
                     answerArea(r, question: wording ?? q.question)
                 } else if let b = brokenPredictions.first {
                     Text("In your story \u{201C}\(b.story.title.isEmpty ? "untitled" : b.story.title)\u{201D}, it didn't happen the way your graph says: \(cardName(b.arrow.fromCardId)) \(b.arrow.effect.label.lowercased()) \(cardName(b.arrow.toCardId)).")
-                        .font(.ui(13)).foregroundStyle(Theme.mutedOnDark)
-                    Text("Is that link wrong, or was something else going on in your story?").font(Theme.serif(20)).foregroundStyle(.white)
+                        .font(.ui(13)).foregroundStyle(Theme.muted)
+                    Text("Is that link wrong, or was something else going on in your story?").font(Theme.serif(20)).foregroundStyle(Theme.ink)
                 } else {
                     Text("Nothing to ask yet. Tag values on your Mirror cards, your links in the Workshop and your stories in the Studio, and I'll look for where they disagree.")
-                        .font(.ui(13)).foregroundStyle(Theme.mutedOnDark)
+                        .font(.ui(13)).foregroundStyle(Theme.muted)
                 }
             }
             .padding(20)
-            .background(RoundedRectangle(cornerRadius: 18).fill(Theme.stage))
+            .background(RoundedRectangle(cornerRadius: 18).fill(Theme.coralPale))
 
             VStack(alignment: .leading, spacing: 6) {
                 SmallCaps("The four results")
@@ -237,26 +237,26 @@ struct OfficeView: View {
 
     @ViewBuilder private func answerArea(_ r: Consilience.Row, question: String) -> some View {
         if let mode = answerMode {
-            Text(mode).font(Theme.label(12)).foregroundStyle(Theme.coralText)
+            Text(mode).font(Theme.label(12)).foregroundStyle(Theme.coralInk)
             HStack(alignment: .top, spacing: 8) {
                 TextField("Say it in your own words", text: $answer, axis: .vertical)
                     .textFieldStyle(.plain).lineLimit(2...6).padding(10)
-                    .foregroundStyle(.white)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.08)))
+                    .foregroundStyle(Theme.ink)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
                 MicButton(text: $answer)
             }
             HStack(spacing: 8) {
                 Button("Save to my Mirror") { save(r, mode: mode, question: question) }
-                    .buttonStyle(ChipStyle(selected: true, dark: true))
+                    .buttonStyle(ChipStyle(selected: true))
                     .disabled(answer.trimmingCharacters(in: .whitespaces).isEmpty)
                 Button("Cancel") { answerMode = nil; answer = "" }
-                    .buttonStyle(ChipStyle(selected: false, dark: true))
+                    .buttonStyle(ChipStyle(selected: false))
             }
         } else {
             FlowRow(spacing: 8) {
                 ForEach(["Change the argument", "Rethink the value", "Both can be true, because\u{2026}"], id: \.self) { m in
                     Button(m) { answerMode = m }
-                        .buttonStyle(ChipStyle(selected: m == "Change the argument", dark: true))
+                        .buttonStyle(ChipStyle(selected: m == "Change the argument"))
                 }
             }
         }

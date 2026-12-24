@@ -3,6 +3,8 @@ import SwiftUI
 /// The small drawing on each mirror's card. Drawn on a 150 x 84 grid and scaled to fit.
 struct MirrorIcon: View {
     let model: MirrorModel
+    /// On a violet background the palest shapes turn white, or they would vanish.
+    var onViolet = false
 
     private static let dark = Theme.violet
     private static let mid = Color(hex: 0xA897FB)
@@ -55,7 +57,7 @@ struct MirrorIcon: View {
     }
 
     private func draw(_ gc: inout GraphicsContext, _ p: Pen) {
-        let dark = Self.dark, mid = Self.mid, pale = Self.pale
+        let dark = Self.dark, mid = Self.mid, pale = onViolet ? Color.white : Self.pale
         switch model.id {
         case "lotus":
             for i in 0..<9 {
@@ -111,7 +113,7 @@ struct MirrorIcon: View {
 
     /// Mirrors without their own drawing (the learner's) show their shape.
     private func drawShape(_ gc: inout GraphicsContext, _ p: Pen) {
-        let dark = Self.dark, mid = Self.mid, pale = Self.pale
+        let dark = Self.dark, mid = Self.mid, pale = onViolet ? Color.white : Self.pale
         switch model.shape {
         case .forces:
             p.line(&gc, [(75, 6), (75, 78)], Theme.ink, 3)

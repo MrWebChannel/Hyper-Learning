@@ -164,60 +164,60 @@ struct StarterSheetsView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 NovaFace(size: 34)
-                Text("\(Agent.name): what you said vs what you show").font(.ui(15, weight: .bold)).foregroundStyle(.white)
+                Text("\(Agent.name): what you said vs what you show").font(.ui(15, weight: .bold)).foregroundStyle(Theme.ink)
             }
             if rows == nil {
                 Text("Take the Values sheet first. Then I'll compare what you said matters with the values your connections and stories actually carry.")
-                    .font(.ui(13)).foregroundStyle(Theme.mutedOnDark)
+                    .font(.ui(13)).foregroundStyle(Theme.muted)
             } else if let gap {
                 let q = SaidShown.question(for: gap)
-                Text(q.context).font(.ui(13)).foregroundStyle(Theme.mutedOnDark)
-                Text(wording ?? q.question).font(Theme.serif(20)).foregroundStyle(.white)
+                Text(q.context).font(.ui(13)).foregroundStyle(Theme.muted)
+                Text(wording ?? q.question).font(Theme.serif(20)).foregroundStyle(Theme.ink)
                 HStack(alignment: .top, spacing: 8) {
                     TextField("Say it in your own words", text: $answer, axis: .vertical)
                         .textFieldStyle(.plain).lineLimit(2...6).padding(10)
-                        .foregroundStyle(.white)
-                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.08)))
+                        .foregroundStyle(Theme.ink)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
                     MicButton(text: $answer)
                 }
                 HStack(spacing: 8) {
                     Button("Save to my Mirror") { save(wording ?? q.question) }
-                        .buttonStyle(ChipStyle(selected: true, dark: true))
+                        .buttonStyle(ChipStyle(selected: true))
                         .disabled(answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     Button(showBars ? "Hide the bars" : "Show me the bars") { withAnimation { showBars.toggle() } }
-                        .buttonStyle(ChipStyle(selected: false, dark: true))
+                        .buttonStyle(ChipStyle(selected: false))
                 }
             } else {
                 Text("What you said and what you show line up, or there aren't enough value tags on your connections and stories yet.")
-                    .font(.ui(13)).foregroundStyle(Theme.mutedOnDark)
+                    .font(.ui(13)).foregroundStyle(Theme.muted)
                 Button(showBars ? "Hide the bars" : "Show me the bars") { withAnimation { showBars.toggle() } }
-                    .buttonStyle(ChipStyle(selected: false, dark: true))
+                    .buttonStyle(ChipStyle(selected: false))
             }
             if showBars, let rows { bars(rows) }
             Spacer(minLength: 0)
         }
         .padding(20)
-        .background(RoundedRectangle(cornerRadius: 18).fill(Theme.stage))
+        .background(RoundedRectangle(cornerRadius: 18).fill(Theme.coralPale))
     }
 
     private func bars(_ rows: [SaidShown.Row]) -> some View {
         let maxShown = max(0.01, rows.map { abs($0.shown) }.max() ?? 1)
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Said").font(Theme.label(11)).foregroundStyle(Color(hex: 0xC9BBFF))
-                Text("Shown").font(Theme.label(11)).foregroundStyle(Theme.tealBright)
+                Text("Said").font(Theme.label(11)).foregroundStyle(Theme.violetDeep)
+                Text("Shown").font(Theme.label(11)).foregroundStyle(Theme.teal)
             }
             ForEach(rows) { r in
                 HStack(spacing: 8) {
-                    Text(r.value.title).font(.ui(12)).foregroundStyle(.white).frame(width: 96, alignment: .leading)
+                    Text(r.value.title).font(.ui(12)).foregroundStyle(Theme.ink).frame(width: 96, alignment: .leading)
                     VStack(spacing: 3) {
                         ValueMeter(value: max(-1, min(1, r.said / 2.5)))
-                        ValueMeter(value: r.shown / maxShown, color: Theme.tealBright)
+                        ValueMeter(value: r.shown / maxShown, color: Theme.teal)
                     }
                 }
             }
             Text("Said: your Values sheet, centred on your own average. Shown: value tags on your connections and stories.")
-                .font(.ui(11)).foregroundStyle(Theme.mutedOnDark)
+                .font(.ui(11)).foregroundStyle(Theme.muted)
         }
     }
 

@@ -279,10 +279,10 @@ final class Workspace {
         guard let context else { return }
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
-        let x = Double.random(in: 100...max(101, Double(canvasSize.width) - 100))
-        let y = Double.random(in: 60...max(61, Double(canvasSize.height) - 60))
+        let mine = ((try? context.fetch(FetchDescriptor<CardRecord>())) ?? []).filter { $0.bookId == bookId }
+        let spot = GraphLayout.openSpot(in: canvasSize, avoiding: mine.map { CGPoint(x: $0.x, y: $0.y) })
         let card = CardRecord(bookId: bookId, text: t, note: note, lensId: lens.id,
-                              page: cite ? currentPage : 0, x: x, y: y)
+                              page: cite ? currentPage : 0, x: Double(spot.x), y: Double(spot.y))
         context.insert(card)
         log("card_added", t)
         selectedCardId = card.id
