@@ -51,6 +51,7 @@ You need a Mac with **Xcode 26** (free on the Mac App Store). Steps:
 | The six steps and a section's tasks and mastery | `Model/LearningStep.swift`, `Views/SectionPage.swift` |
 | The look shared by every room: typefaces, header, course switcher, buttons, chips, scale | `Views/MockupKit.swift`, `Views/Theme.swift`, `Resources/Fonts` |
 | The Mirror's 16 mirrors, your looks in them, and mirrors you make | `Model/Mirrors.swift`, `Model/MirrorRecords.swift`, `Views/MirrorRoom.swift`, `Views/OpenMirror.swift` |
+| Studio scripts, prompt catalogue and builder, clips | `Model/Scripts.swift`, `Engine/MediaStore.swift`, `Views/ScriptsTab.swift`, `Views/PromptsTab.swift`, `Views/MediaTab.swift` |
 | Hold-to-talk voice answers (on-device speech) | `AI/VoiceInput.swift` |
 | Cards and arrows: raises/lowers, low/med/high, page, Plutchik feeling; hunches dashed, page-backed solid | `Views/GraphCanvas.swift`, `Views/InspectorPanel.swift` |
 | SwiftData kept flat (arrows store card ids) | `Model/Records.swift` |
@@ -80,6 +81,10 @@ In the Library, choose **Add a course or PDF → New course…**: name it, list 
 ## The Mirror
 
 Sixteen mirrors for the same thoughts, from the Lotus to the Force field. Open one, drag thoughts in or write new ones, answer Zu-zu's question, then **Keep this look**. You can make your own mirror too. Your thoughts are never copied: one thought can sit in several mirrors.
+
+## The Studio
+
+**Stories** is where you write what happened. **Scripts** puts a story's take in order: prompts, clips, gestures and Zu-zu's question, with times (a take still stops at 2:00). **Prompts** has a catalogue and a builder; `___` is a blank, filled from your graph or your mirrors when a take starts. **Media** holds audio and video from a file (copied into the app) or a direct https link (streamed, not copied). A clip can stop at any second and ask a question.
 
 ## Run on your Mac (no developer account needed)
 

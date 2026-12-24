@@ -26,6 +26,7 @@ final class TakeDirector {
     let plan: TakePlan
     let bookId: String
     let storyId: String
+    let scriptId: String
     let takeId = "take." + UUID().uuidString
 
     var phase: Phase = .checking
@@ -72,10 +73,11 @@ final class TakeDirector {
     /// Voice onset after a cue: the row, when it was shown, and whether there's been a short quiet since.
     @ObservationIgnored private var onset: (row: Int, shownAt: Double, quietSince: Double?, sawQuiet: Bool)?
 
-    init(plan: TakePlan, bookId: String, storyId: String) {
+    init(plan: TakePlan, bookId: String, storyId: String, scriptId: String = "") {
         self.plan = plan
         self.bookId = bookId
         self.storyId = storyId
+        self.scriptId = scriptId
         camera.onPose = { [weak self] host, pose in self?.pose(host: host, pose) }
         camera.onLevel = { [weak self] level in self?.level(level) }
         camera.onRecordingStarted = { [weak self] host in self?.recordingStarted(host) }
@@ -190,7 +192,8 @@ final class TakeDirector {
         }
 
         // Random moments, picked at record time. Never on top of another interruption.
-        guard beatIndex >= 0, interrupt == nil, t - interruptClosedAt > 6 else { return }
+        guard beatIndex >= 0, interrupt == nil, t - interruptClosedAt > 6,
+              current?.role != .clip, current?.role != .gesture, current?.role != .curveball else { return }
         if !curveballDone, t >= plan.curveballAt, let cb = plan.curveball {
             curveballDone = true
             show(cb)
@@ -226,6 +229,8 @@ final class TakeDirector {
             goToBeat(0, by: how)
             return
         }
+        // A scripted gesture: moving hands is the gesture itself until it has been seen.
+        if current?.role == .gesture, how == "swipe", rows.last?.gestureSeen == nil { return }
         if beatIndex + 1 < plan.beats.count {
             goToBeat(beatIndex + 1, by: how)
         } else {
@@ -246,7 +251,14 @@ final class TakeDirector {
         beatIndex = i
         current = plan.beats[i]
         expanded = false
-        addRow(plan.beats[i], listen: true)
+        if plan.beats[i].role == .gesture { watcher.reset() }
+        addRow(plan.beats[i], listen: plan.beats[i].role != .gesture && plan.beats[i].role != .clip)
+    }
+
+    /// The clip reached its end, or the second where the question comes up.
+    func clipFinished() {
+        guard phase == .recording, interrupt == nil, current?.role == .clip else { return }
+        advance(by: "clip")
     }
 
     private func closeInterrupt(by how: String) {
@@ -366,6 +378,19 @@ final class TakeDirector {
             return
         }
 
+        if current?.role == .gesture, rows.last?.role == .gesture, rows.last?.gestureSeen == nil {
+            if let span = watcher.bothHandsShown(pose: pose, t: t) {
+                let shown = rows.last?.t ?? t
+                updateRow(role: .gesture) {
+                    $0.gestureSeen = true
+                    $0.reaction = (t - shown).rounded3
+                    $0.gestureDetail = String(format: "hands %.2f of the picture's height apart", span)
+                }
+                log("gesture_seen", String(format: "span=%.3f", span))
+            }
+            return
+        }
+
         if let dir = watcher.swipe(pose: pose, t: t) {
             log("swipe", dir.rawValue)
             advance(by: "swipe")
@@ -393,6 +418,7 @@ final class TakeDirector {
         guard let context else { return }
         let take = TakeRecord(id: takeId, bookId: bookId, storyId: storyId, perspective: plan.perspective,
                               arrowId: plan.arrowId, videoFile: takeId + ".mov")
+        take.scriptId = scriptId
         take.duration = duration.rounded3
         take.cameraName = camera.cameraName
         take.logJSON = TakeJSON.encode(TakeLog(rows: rows, events: events))

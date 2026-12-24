@@ -1,6 +1,6 @@
 import SwiftUI
 import SwiftData
-import AVFoundation
+import AVKit
 import Combine
 import UIKit
 
@@ -18,13 +18,15 @@ struct TakeRecorderView: View {
     @State private var mirror = true
     @State private var zoom: Double = 1
     @State private var centerStage = false
+    /// Plays a script's clip while its cue is on the banner.
+    @State private var clipPlayer: AVPlayer?
     private let timer = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
 
-    init(story: StoryRecord, plan: TakePlan, onClose: @escaping () -> Void, onSaved: @escaping (String) -> Void) {
+    init(story: StoryRecord, plan: TakePlan, scriptId: String = "", onClose: @escaping () -> Void, onSaved: @escaping (String) -> Void) {
         self.story = story
         self.onClose = onClose
         self.onSaved = onSaved
-        _director = State(initialValue: TakeDirector(plan: plan, bookId: story.bookId, storyId: story.id))
+        _director = State(initialValue: TakeDirector(plan: plan, bookId: story.bookId, storyId: story.id, scriptId: scriptId))
     }
 
     var body: some View {
@@ -56,13 +58,25 @@ struct TakeRecorderView: View {
             if voice == nil { voice = NovaVoice() }
             director.check()
         }
-        .onDisappear { director.close() }
-        .onReceive(timer) { _ in director.tick() }
+        .onDisappear { stopClip(); director.close() }
+        .onReceive(timer) { _ in
+            director.tick()
+            if let clip = director.showing?.clip, let p = clipPlayer, p.currentTime().seconds >= clip.stopAt - 0.1 {
+                stopClip()
+                director.clipFinished()
+            }
+        }
+        .onChange(of: director.phase) { _, phase in if phase != .recording { stopClip() } }
         .onChange(of: director.burnIn) { _, state in
             director.camera.setOverlay(render(state))
         }
         .onChange(of: director.showing?.id) { _, _ in
+            stopClip()
             guard director.phase == .recording, let cue = director.showing else { return }
+            if let clip = cue.clip {
+                clipPlayer = AVPlayer(url: clip.url)
+                clipPlayer?.play()
+            }
             switch cue.role {
             case .opener: voice?.speak(cue.cue + ".")
             case .curveball: voice?.speak("Quick question. " + cue.cue)
@@ -75,7 +89,13 @@ struct TakeRecorderView: View {
         }
     }
 
+    private func stopClip() {
+        clipPlayer?.pause()
+        clipPlayer = nil
+    }
+
     private func close() {
+        stopClip()
         director.close()
         onClose()
     }
@@ -107,6 +127,15 @@ struct TakeRecorderView: View {
                 .frame(width: size.width, height: size.height)
                 .clipShape(RoundedRectangle(cornerRadius: 22))
                 .overlay(RoundedRectangle(cornerRadius: 22).stroke(Theme.ink, lineWidth: 5))
+                .overlay(alignment: .topTrailing) {
+                    // On screen only: the video keeps the clip's sound, not its picture.
+                    if let p = clipPlayer, director.showing?.clip?.isVideo == true {
+                        VideoPlayer(player: p)
+                            .frame(width: size.width * 0.34, height: size.width * 0.34 * 9 / 16)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .padding(.top, 70).padding(.trailing, 18)
+                    }
+                }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             ScrollView { rightPanel }.frame(width: 250)
@@ -225,15 +254,15 @@ struct TakeRecorderView: View {
     }
 
     private var progressChips: some View {
-        let roles: [TakeRole] = [.opener, .situation, .obstacle, .change, .outcome]
+        let cues = [TakeRole.opener.label] + director.plan.beats.map { [.say, .clip, .gesture].contains($0.role) ? $0.cue : $0.role.label }
         let at = director.beatIndex + 1          // 0 = opener
         return VStack(alignment: .leading, spacing: 8) {
             SmallCaps("Cues")
-            ForEach(Array(roles.enumerated()), id: \.offset) { i, role in
+            ForEach(Array(cues.enumerated()), id: \.offset) { i, cue in
                 HStack(spacing: 8) {
                     Circle().fill(i < at ? Theme.teal : (i == at && director.phase == .recording ? Theme.coral : Theme.rule))
                         .frame(width: 10, height: 10)
-                    Text(role.label).font(.ui(14, weight: i == at ? .bold : .regular))
+                    Text(cue).lineLimit(1).font(.ui(14, weight: i == at ? .bold : .regular))
                         .foregroundStyle(i <= at ? Theme.ink : Theme.muted)
                 }
             }
@@ -354,7 +383,7 @@ struct BurnInOverlay: View {
     private var roleColor: Color {
         switch state.role {
         case .curveball: return Theme.violet
-        case .gesture, .opener: return Theme.tealBright
+        case .gesture, .opener, .clip: return Theme.tealBright
         default: return Theme.coralText
         }
     }
