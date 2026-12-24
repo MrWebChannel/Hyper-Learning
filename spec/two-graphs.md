@@ -11,7 +11,7 @@ Kole, 2026-12-16/17. "1) How do I make sense of the material in a PDF. 2) What d
 | Play | Does the argument hold? + page check | Do my values hold together? Ten Schwartz meters (`MirrorPlay`) |
 | Scope | One graph per book | One Mirror across all books |
 
-**Lotus and graph.** The lotus is the summary view; the Lotus / Graph switch in the Mirror flips it in place to the graph behind it.
+**Lotus and graph.** The lotus is the summary view; the Mirror's Graph tab shows the graph behind it. The lotus is now the first of many mirrors (v0.1.52).
 
 **Bridges** (`BridgeRecord`) join a Workshop thought to a Mirror belief. They are made in **Reflect**, starting from either side: from a thought (then pick or write a belief) or from a belief (then pick a thought, or "Find the page" to add one). Once both ends are picked, Zu-zu asks "Where have you felt that?" and the answer stays on the bridge. The learner also says whether the book's thought backs or challenges the belief, and may add a feeling.
 

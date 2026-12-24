@@ -758,9 +758,9 @@ enum BookCover {
 
     /// The type size at which the longest word still fits the cover's width.
     static func size(_ title: String, fits width: CGFloat, largest: CGFloat) -> CGFloat {
-        let words = breakable(title).split { $0 == " " || $0 == "\u{200B}" }
+        let words = breakable(title).split { " -\u{200B}".contains($0) }
         let longest = CGFloat(words.map(\.count).max() ?? 1)
-        return max(9, min(largest, width / (longest * 0.6)))
+        return max(9, min(largest, width / (longest * 0.55)))
     }
 
     /// The domain circles, in the mock-ups' order: orange, violet, teal, then the rest.

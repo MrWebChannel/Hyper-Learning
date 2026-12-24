@@ -16,7 +16,7 @@ struct BuyerTestView: View {
                 Segmented(options: BuyerTest.Mode.allCases, selection: $mode, label: { $0.title }, color: Theme.coral)
                 waves
                 settings
-                if mode == .you { turnSettings }
+                turnSettings
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 12) {
@@ -37,6 +37,10 @@ struct BuyerTestView: View {
                     .onChange(of: test.turns.count) { _, _ in
                         withAnimation { proxy.scrollTo("end", anchor: .bottom) }
                     }
+                }
+                if test.speaking == .guide {
+                    Button("Skip the instruction") { test.skipGuide() }
+                        .buttonStyle(ChipStyle(dark: false))
                 }
                 controls
             }
@@ -81,8 +85,9 @@ struct BuyerTestView: View {
 
     private static let green = Color(hex: 0x3DDC84)
     private static let blue = Color(hex: 0x4C9BFF)
+    private static let amber = Color(hex: 0xFFB84D)
 
-    /// The caller's wave is green and the buyer's is blue. Each one draws the sound you are hearing.
+    /// The caller's wave is green, the buyer's is blue, and the guide's is amber. Each one draws the sound you are hearing.
     private var waves: some View {
         let listening = VoiceInput.shared.isRecording
         return HStack(spacing: 14) {
@@ -93,6 +98,10 @@ struct BuyerTestView: View {
                  samples: mode == .you ? { MicWave.shared.window() } : { test.voices.wave() })
             wave(name: BuyerCall.name, detail: voiceLine(.buyer), color: Self.blue,
                  active: test.voices.sounding == .buyer, samples: { test.voices.wave() })
+            if test.guideOn {
+                wave(name: "Guide", detail: voiceLine(.guide), color: Self.amber,
+                     active: test.voices.sounding == .guide, samples: { test.voices.wave() })
+            }
         }
     }
 
@@ -127,7 +136,10 @@ struct BuyerTestView: View {
                 ForEach(CallVoices.buyerChoices) { Text($0.name).tag($0.id) }
             }
             .disabled(!voices.neural)
-            Toggle("AI words his answers", isOn: $test.reword)
+            Picker("Guide", selection: $voices.guideVoice) {
+                ForEach(CallVoices.guideChoices) { Text($0.name).tag($0.id) }
+            }
+            .disabled(!voices.neural || !test.guideOn)
         }
         .pickerStyle(.menu)
         .tint(Theme.teal)
@@ -136,17 +148,21 @@ struct BuyerTestView: View {
         .disabled(test.busy)
     }
 
-    /// How your turns work: by themselves, or with the button held down.
+    /// Whether instructions are read aloud, and how your turns work: by themselves, or with the button held down.
     private var turnSettings: some View {
         @Bindable var taker = test.taker
         return HStack(spacing: 18) {
-            Toggle("Hands-free", isOn: $test.handsFree)
-            Picker("Send my line after", selection: $taker.wait) {
-                Text("1.5 s of quiet").tag(1.5)
-                Text("2.5 s of quiet").tag(2.5)
-                Text("4 s of quiet").tag(4.0)
+            Toggle("Spoken instructions", isOn: $test.guideOn)
+            Toggle("AI words his answers", isOn: $test.reword).disabled(test.busy)
+            if mode == .you {
+                Toggle("Hands-free", isOn: $test.handsFree)
+                Picker("Send my line after", selection: $taker.wait) {
+                    Text("1.5 s of quiet").tag(1.5)
+                    Text("2.5 s of quiet").tag(2.5)
+                    Text("4 s of quiet").tag(4.0)
+                }
+                .disabled(!test.handsFree)
             }
-            .disabled(!test.handsFree)
             Spacer()
         }
         .pickerStyle(.menu)
@@ -369,6 +385,7 @@ struct BuyerTestView: View {
         case .you: return "You"
         case .buyer: return BuyerCall.name
         case .app: return "Result"
+        case .guide: return "Guide"
         }
     }
 
@@ -377,6 +394,7 @@ struct BuyerTestView: View {
         case .zuzu, .you: return Color(hex: 0x14804A)      // the waves' green and blue, dark enough to read on white
         case .buyer: return Color(hex: 0x1D5FD1)
         case .app: return Theme.muted
+        case .guide: return Color(hex: 0x8A5A00)
         }
     }
 
