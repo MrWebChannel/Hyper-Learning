@@ -39,12 +39,12 @@ struct StudioView: View {
                         Image(systemName: "play.rectangle.fill").font(.system(size: 54)).foregroundStyle(Theme.coral)
                         Text("Tell a story").font(Theme.serif(34)).foregroundStyle(Theme.ink)
                         Text("Take what you learned from a book and tell it as something that happened to you: what was going on, what got in the way, what you tried, and what happened.")
-                            .font(.system(size: 16)).multilineTextAlignment(.center).foregroundStyle(Theme.muted)
+                            .font(.ui(16)).multilineTextAlignment(.center).foregroundStyle(Theme.muted)
                             .frame(maxWidth: 520)
                         Button("Start a story") { newStory() }.buttonStyle(CoralButton())
                             .disabled(bookId.isEmpty)
                         if bookId.isEmpty {
-                            Text("Add a book in the Library first.").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                            Text("Add a book in the Library first.").font(.ui(13)).foregroundStyle(Theme.muted)
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -68,6 +68,7 @@ struct StudioView: View {
     private var storyList: some View {
         VStack(alignment: .leading, spacing: 12) {
             SmallCaps("Studio", color: Theme.coral)
+            CourseSwitcher()
             Text("Your stories").font(Theme.serif(26)).foregroundStyle(Theme.ink)
             Button { newStory() } label: { Label("New story", systemImage: "plus") }
                 .buttonStyle(CoralButton())
@@ -78,8 +79,8 @@ struct StudioView: View {
                         Button { selectedId = s.id } label: {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(s.title.isEmpty ? "Untitled story" : s.title)
-                                    .font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.ink).lineLimit(2)
-                                Text(title(of: s.bookId)).font(.system(size: 12)).foregroundStyle(Theme.muted).lineLimit(1)
+                                    .font(.ui(15, weight: .bold)).foregroundStyle(Theme.ink).lineLimit(2)
+                                Text(title(of: s.bookId)).font(.ui(12)).foregroundStyle(Theme.muted).lineLimit(1)
                             }
                             .padding(10)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -153,7 +154,7 @@ private struct StoryEditor: View {
                         .help("Two minutes on camera. No retakes: each new take is a new perspective.")
                 }
                 Text("From \(bookTitle). Tell it as something that happened to you, using what the book taught you.")
-                    .font(.system(size: 14)).foregroundStyle(Theme.muted)
+                    .font(.ui(14)).foregroundStyle(Theme.muted)
 
                 beat(1, "What was going on?", "Set the scene: where you were, who was there, what was at stake.", $story.situation)
                 beat(2, "What got in the way?", "The problem, the tension, the thing that made it hard.", $story.obstacle)
@@ -173,7 +174,7 @@ private struct StoryEditor: View {
                         EventLog.append("story_tagged", detail: note, bookId: story.bookId, in: context)
                     }
                     Text("What you did in the story counts in the Office, next to what you value and what you argue.")
-                        .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                        .font(.ui(12)).foregroundStyle(Theme.muted)
                 }
                 .padding(16)
                 .background(RoundedRectangle(cornerRadius: 14).fill(Color.white))
@@ -189,15 +190,15 @@ private struct StoryEditor: View {
     private func beat(_ n: Int, _ question: String, _ hint: String, _ text: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Text("\(n)").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+                Text("\(n)").font(.ui(14, weight: .bold)).foregroundStyle(.white)
                     .frame(width: 28, height: 28).background(Circle().fill(Theme.coral))
-                Text(question).font(.system(size: 18, weight: .bold)).foregroundStyle(Theme.ink)
+                Text(question).font(.ui(18, weight: .bold)).foregroundStyle(Theme.ink)
             }
             HStack(alignment: .top, spacing: 8) {
                 TextField(hint, text: text, axis: .vertical)
                     .textFieldStyle(.plain)
                     .lineLimit(3...8)
-                    .font(.system(size: 16))
+                    .font(.ui(16))
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 12).fill(Color.white))
                 MicButton(text: text)
@@ -210,14 +211,14 @@ private struct StoryEditor: View {
     @ViewBuilder private var takeList: some View {
         if !takes.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Your takes").font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.ink)
+                Text("Your takes").font(.ui(14, weight: .bold)).foregroundStyle(Theme.ink)
                 ForEach(takes) { t in
                     Button { onReview(t.id) } label: {
                         HStack(spacing: 10) {
                             Image(systemName: "video.fill").foregroundStyle(Theme.coral)
-                            Text(t.perspective.label).font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.ink)
+                            Text(t.perspective.label).font(.ui(14, weight: .bold)).foregroundStyle(Theme.ink)
                             Text(t.createdAt.formatted(date: .abbreviated, time: .shortened))
-                                .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                                .font(.ui(12)).foregroundStyle(Theme.muted)
                             Spacer()
                             Text("Review").font(Theme.label(12)).foregroundStyle(Theme.teal)
                         }
@@ -227,7 +228,7 @@ private struct StoryEditor: View {
                     .buttonStyle(.plain)
                 }
                 Text("Each new take is told from a new perspective. There are no retakes.")
-                    .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                    .font(.ui(12)).foregroundStyle(Theme.muted)
             }
         }
     }
@@ -237,10 +238,10 @@ private struct StoryEditor: View {
     private var hypothesis: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Which link in your graph is this \u{201C}if I\u{2026}, then\u{2026}\u{201D}?")
-                .font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.ink)
+                .font(.ui(14, weight: .bold)).foregroundStyle(Theme.ink)
             if cards.count < 2 {
                 Text("Make at least two thoughts for this book in the Workshop, then come back to link your story to them.")
-                    .font(.system(size: 13)).foregroundStyle(Theme.muted)
+                    .font(.ui(13)).foregroundStyle(Theme.muted)
             } else {
                 HStack(spacing: 10) {
                     cardMenu(story.expectFromCardId, placeholder: "If I do\u{2026}") { story.expectFromCardId = $0 }
@@ -249,7 +250,7 @@ private struct StoryEditor: View {
                         Button("lowers") { story.expectEffect = .lowers }
                     } label: {
                         Text(story.expectEffect == .raises ? "+ raises" : "\u{2212} lowers")
-                            .font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                            .font(.ui(13, weight: .bold)).foregroundStyle(.white)
                             .padding(.horizontal, 12).padding(.vertical, 7)
                             .background(Capsule().fill(story.expectEffect == .raises ? Theme.teal : Theme.coral))
                     }
@@ -270,7 +271,7 @@ private struct StoryEditor: View {
             ForEach(cards) { c in Button(c.text) { pick(c.id) } }
         } label: {
             Text(id.isEmpty ? placeholder : name(id))
-                .font(.system(size: 13, weight: .bold)).lineLimit(1)
+                .font(.ui(13, weight: .bold)).lineLimit(1)
                 .foregroundStyle(id.isEmpty ? Theme.muted : Theme.ink)
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .background(Capsule().fill(Color.white))
@@ -284,15 +285,15 @@ private struct StoryEditor: View {
             if a.effect == story.expectEffect {
                 Label("Your graph agrees: \(name(a.fromCardId)) \(a.effect.label.lowercased()) \(name(a.toCardId)) (\(a.strength.label.lowercased())).",
                       systemImage: "checkmark.circle.fill")
-                    .font(.system(size: 13)).foregroundStyle(Theme.teal)
+                    .font(.ui(13)).foregroundStyle(Theme.teal)
             } else {
                 Label("Your graph says the opposite: \(name(a.fromCardId)) \(a.effect.label.lowercased()) \(name(a.toCardId)).",
                       systemImage: "exclamationmark.triangle.fill")
-                    .font(.system(size: 13)).foregroundStyle(Theme.coral)
+                    .font(.ui(13)).foregroundStyle(Theme.coral)
             }
         } else {
             HStack {
-                Text("This link isn't in your graph yet.").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                Text("This link isn't in your graph yet.").font(.ui(13)).foregroundStyle(Theme.muted)
                 Button("Add it to my graph as a hunch") { addArrow() }
                     .buttonStyle(ChipStyle(selected: false, dark: false))
             }
@@ -312,7 +313,7 @@ private struct StoryEditor: View {
 
     private var outcomeCheck: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Did it happen the way you expected?").font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.ink)
+            Text("Did it happen the way you expected?").font(.ui(14, weight: .bold)).foregroundStyle(Theme.ink)
             HStack(spacing: 8) {
                 ForEach(["yes", "partly", "no"], id: \.self) { value in
                     Button(value.capitalized) {
@@ -324,7 +325,7 @@ private struct StoryEditor: View {
             }
             if story.matchedRaw == "no", graphArrow != nil {
                 Text("Then your story and your graph disagree about this link. \(Agent.name) will ask you about it in the Office.")
-                    .font(.system(size: 12)).foregroundStyle(Theme.coral)
+                    .font(.ui(12)).foregroundStyle(Theme.coral)
             }
         }
     }
@@ -338,7 +339,7 @@ struct CoralButton: ButtonStyle {
             .font(Theme.label(14))
             .padding(.horizontal, 16).padding(.vertical, 9)
             .foregroundStyle(.white)
-            .background(Capsule().fill(Theme.coral))
+            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.coral))
             .opacity(!isEnabled ? 0.4 : (configuration.isPressed ? 0.75 : 1))
     }
 }

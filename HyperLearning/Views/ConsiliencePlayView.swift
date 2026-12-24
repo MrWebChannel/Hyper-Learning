@@ -53,7 +53,7 @@ struct ConsiliencePlayView: View {
                 controls
                 if liveBridges.isEmpty {
                     Text("No bridges yet. Finish a Workshop session with Reflect and bridge a thought from the book to one of your beliefs. Then come back and play across them.")
-                        .font(.system(size: 14)).foregroundStyle(Theme.muted)
+                        .font(.ui(14)).foregroundStyle(Theme.muted)
                         .padding(18).frame(maxWidth: .infinity, alignment: .leading)
                         .background(RoundedRectangle(cornerRadius: 16).fill(Color.white))
                 } else {
@@ -99,7 +99,7 @@ struct ConsiliencePlayView: View {
             lane("Bridges", "Reflect", Theme.violetDeep) {
                 ForEach(readings) { r in
                     HStack(spacing: 6) {
-                        Text(r.effect == .raises ? "backs" : "challenges").font(.system(size: 11)).foregroundStyle(Theme.muted)
+                        Text(r.effect == .raises ? "backs" : "challenges").font(.ui(11)).foregroundStyle(Theme.muted)
                         Spacer()
                         if !finished || r.aligned == nil {
                             Text(finished ? "quiet" : "\u{2014}").font(Theme.label(11)).foregroundStyle(Theme.muted)
@@ -121,7 +121,7 @@ struct ConsiliencePlayView: View {
                 Divider().padding(.vertical, 4)
                 ForEach(MirrorPlay.circle) { v in
                     HStack(spacing: 6) {
-                        Text(v.title).font(.system(size: 11.5, weight: coreValues.contains(v) ? .bold : .regular))
+                        Text(v.title).font(.ui(11.5, weight: coreValues.contains(v) ? .bold : .regular))
                             .frame(width: 90, alignment: .leading).foregroundStyle(Theme.ink)
                         ValueMeter(value: valueMeters[v] ?? 0)
                     }
@@ -129,7 +129,7 @@ struct ConsiliencePlayView: View {
             }
             lane("Story", "Studio \u{00B7} coming", Theme.muted) {
                 Text("Your stories will play here too, so you can see whether what you did lines up with what you argue and value.")
-                    .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                    .font(.ui(12)).foregroundStyle(Theme.muted)
             }
             .opacity(0.45)
         }
@@ -139,7 +139,7 @@ struct ConsiliencePlayView: View {
     private func lane<Content: View>(_ title: String, _ sub: String, _ color: Color, @ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             SmallCaps(title, color: color)
-            Text(sub).font(.system(size: 11)).foregroundStyle(color)
+            Text(sub).font(.ui(11)).foregroundStyle(color)
             content()
             Spacer(minLength: 0)
         }
@@ -150,7 +150,7 @@ struct ConsiliencePlayView: View {
 
     private func meterRow(_ text: String, _ m: Double?, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(text).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+            Text(text).font(.ui(12.5, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
             ValueMeter(value: m ?? 0)
         }
         .frame(height: 34)
@@ -162,17 +162,17 @@ struct ConsiliencePlayView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 NovaFace(size: 34, speaking: playing)
-                Text("\(Agent.name): consilience").font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
+                Text("\(Agent.name): consilience").font(.ui(15, weight: .bold)).foregroundStyle(.white)
                 Spacer()
                 Button { muted.toggle(); if muted { voice.stop() } } label: {
                     Image(systemName: muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                 }
                 .buttonStyle(.plain).foregroundStyle(Theme.tealBright)
             }
-            Text(zuzuLine).font(.system(size: 13)).foregroundStyle(Theme.mutedOnDark)
+            Text(zuzuLine).font(.ui(13)).foregroundStyle(Theme.mutedOnDark)
                 .fixedSize(horizontal: false, vertical: true)
             if let q = oneQuestion {
-                Text(questionContext).font(.system(size: 13)).foregroundStyle(Theme.mutedOnDark)
+                Text(questionContext).font(.ui(13)).foregroundStyle(Theme.mutedOnDark)
                 Text(q).font(Theme.serif(20)).foregroundStyle(.white)
                 HStack(alignment: .top, spacing: 8) {
                     TextField("Say it in your own words", text: $answer, axis: .vertical)

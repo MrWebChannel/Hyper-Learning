@@ -50,13 +50,13 @@ struct StarterSheetsView: View {
                     SmallCaps("Unlocked by an HCS course edition", color: Theme.muted).padding(.top, 8)
                     FlowRow(spacing: 6) {
                         ForEach(Questionnaire.lockedNames, id: \.self) { n in
-                            Label(n, systemImage: "lock.fill").font(.system(size: 12))
+                            Label(n, systemImage: "lock.fill").font(.ui(12))
                                 .padding(.horizontal, 10).padding(.vertical, 5)
                                 .foregroundStyle(Theme.muted).background(Capsule().fill(Theme.segment))
                         }
                     }
                     Text("Each sheet is Kole's, for education only: modified and not validated.")
-                        .font(.system(size: 11.5)).foregroundStyle(Theme.muted).padding(.top, 4)
+                        .font(.ui(11.5)).foregroundStyle(Theme.muted).padding(.top, 4)
                 }
             }
             saidShownPanel(rows, gap).frame(width: 400)
@@ -83,7 +83,7 @@ struct StarterSheetsView: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(q.title).font(Theme.serif(18)).foregroundStyle(Theme.ink)
-                    Text(q.comingNote ?? q.purpose).font(.system(size: 12.5)).foregroundStyle(Theme.muted)
+                    Text(q.comingNote ?? q.purpose).font(.ui(12.5)).foregroundStyle(Theme.muted)
                 }
                 Spacer()
                 if q.ready {
@@ -112,33 +112,33 @@ struct StarterSheetsView: View {
             switch q.id {
             case "raisec":
                 let r = QScore.raisec(a)
-                Text("Holland code: \(r.code)").font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.violetDeep)
+                Text("Holland code: \(r.code)").font(.ui(15, weight: .bold)).foregroundStyle(Theme.violetDeep)
                 Text(FoundationFramework.riasec.foundations.map { "\($0.title) \(r.counts[$0] ?? 0)" }.joined(separator: " \u{00B7} "))
-                    .font(.system(size: 12)).foregroundStyle(Theme.ink)
+                    .font(.ui(12)).foregroundStyle(Theme.ink)
             case "values-fm":
                 let v = QScore.values(a)
                 let top = MirrorPlay.circle.sorted { (v[$0] ?? 0) > (v[$1] ?? 0) }.prefix(3)
-                Text("Top values: " + top.map(\.title).joined(separator: ", ")).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.violetDeep)
+                Text("Top values: " + top.map(\.title).joined(separator: ", ")).font(.ui(15, weight: .bold)).foregroundStyle(Theme.violetDeep)
                 Text(QScore.higherOrder(v).map { "\($0.0) \(String(format: "%.1f", $0.1))" }.joined(separator: " \u{00B7} "))
-                    .font(.system(size: 12)).foregroundStyle(Theme.ink)
+                    .font(.ui(12)).foregroundStyle(Theme.ink)
             case "self-clarity":
                 let history = runs.filter { $0.sheetId == q.id }.reversed().map { "\(QScore.clarity($0.answers))" }
-                Text("Clarity: \(QScore.clarity(a)) of 60 (average is about 38–40)").font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.violetDeep)
+                Text("Clarity: \(QScore.clarity(a)) of 60 (average is about 38–40)").font(.ui(15, weight: .bold)).foregroundStyle(Theme.violetDeep)
                 if history.count > 1 {
-                    Text("Over time: " + history.joined(separator: " \u{2192} ")).font(.system(size: 12)).foregroundStyle(Theme.ink)
+                    Text("Over time: " + history.joined(separator: " \u{2192} ")).font(.ui(12)).foregroundStyle(Theme.ink)
                 }
             case "brand-matrix":
                 let b = QScore.brand(a)
-                Text(b.lines.map { "\($0.0) \($0.1)" }.joined(separator: " \u{00B7} ")).font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.violetDeep)
-                Text("A line of 30 or less is weak. Each line runs through your core.").font(.system(size: 12)).foregroundStyle(Theme.ink)
+                Text(b.lines.map { "\($0.0) \($0.1)" }.joined(separator: " \u{00B7} ")).font(.ui(14, weight: .bold)).foregroundStyle(Theme.violetDeep)
+                Text("A line of 30 or less is weak. Each line runs through your core.").font(.ui(12)).foregroundStyle(Theme.ink)
             case "odors":
                 let o = QScore.odors(a)
-                Text(o.map { "\($0.0) \($0.1)/\($0.2)" }.joined(separator: " \u{00B7} ")).font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.violetDeep)
-                Text(QScore.odorsNote(o)).font(.system(size: 12)).foregroundStyle(Theme.ink)
+                Text(o.map { "\($0.0) \($0.1)/\($0.2)" }.joined(separator: " \u{00B7} ")).font(.ui(13, weight: .bold)).foregroundStyle(Theme.violetDeep)
+                Text(QScore.odorsNote(o)).font(.ui(12)).foregroundStyle(Theme.ink)
             default:
                 EmptyView()
             }
-            Text(when).font(.system(size: 11)).foregroundStyle(Theme.muted)
+            Text(when).font(.ui(11)).foregroundStyle(Theme.muted)
         }
     }
 
@@ -164,14 +164,14 @@ struct StarterSheetsView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 NovaFace(size: 34)
-                Text("\(Agent.name): what you said vs what you show").font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
+                Text("\(Agent.name): what you said vs what you show").font(.ui(15, weight: .bold)).foregroundStyle(.white)
             }
             if rows == nil {
                 Text("Take the Values sheet first. Then I'll compare what you said matters with the values your connections and stories actually carry.")
-                    .font(.system(size: 13)).foregroundStyle(Theme.mutedOnDark)
+                    .font(.ui(13)).foregroundStyle(Theme.mutedOnDark)
             } else if let gap {
                 let q = SaidShown.question(for: gap)
-                Text(q.context).font(.system(size: 13)).foregroundStyle(Theme.mutedOnDark)
+                Text(q.context).font(.ui(13)).foregroundStyle(Theme.mutedOnDark)
                 Text(wording ?? q.question).font(Theme.serif(20)).foregroundStyle(.white)
                 HStack(alignment: .top, spacing: 8) {
                     TextField("Say it in your own words", text: $answer, axis: .vertical)
@@ -189,7 +189,7 @@ struct StarterSheetsView: View {
                 }
             } else {
                 Text("What you said and what you show line up, or there aren't enough value tags on your connections and stories yet.")
-                    .font(.system(size: 13)).foregroundStyle(Theme.mutedOnDark)
+                    .font(.ui(13)).foregroundStyle(Theme.mutedOnDark)
                 Button(showBars ? "Hide the bars" : "Show me the bars") { withAnimation { showBars.toggle() } }
                     .buttonStyle(ChipStyle(selected: false, dark: true))
             }
@@ -209,7 +209,7 @@ struct StarterSheetsView: View {
             }
             ForEach(rows) { r in
                 HStack(spacing: 8) {
-                    Text(r.value.title).font(.system(size: 12)).foregroundStyle(.white).frame(width: 96, alignment: .leading)
+                    Text(r.value.title).font(.ui(12)).foregroundStyle(.white).frame(width: 96, alignment: .leading)
                     VStack(spacing: 3) {
                         ValueMeter(value: max(-1, min(1, r.said / 2.5)))
                         ValueMeter(value: r.shown / maxShown, color: Theme.tealBright)
@@ -217,7 +217,7 @@ struct StarterSheetsView: View {
                 }
             }
             Text("Said: your Values sheet, centred on your own average. Shown: value tags on your connections and stories.")
-                .font(.system(size: 11)).foregroundStyle(Theme.mutedOnDark)
+                .font(.ui(11)).foregroundStyle(Theme.mutedOnDark)
         }
     }
 
@@ -247,16 +247,16 @@ struct QuestionnaireTaker: View {
                 VStack(alignment: .leading, spacing: 4) {
                     SmallCaps("Education purpose only", color: Theme.violet)
                     Text(sheet.title).font(Theme.serif(26)).foregroundStyle(Theme.ink)
-                    Text(sheet.instructions).font(.system(size: 14)).foregroundStyle(Theme.muted)
+                    Text(sheet.instructions).font(.ui(14)).foregroundStyle(Theme.muted)
                 }
                 Spacer()
-                Text("\(answered) of \(sheet.items.count)").font(.system(size: 14).monospacedDigit()).foregroundStyle(Theme.muted)
+                Text("\(answered) of \(sheet.items.count)").font(.ui(14).monospacedDigit()).foregroundStyle(Theme.muted)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(Array(sheet.items.enumerated()), id: \.offset) { i, item in
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("\(i + 1). \(item.text)").font(.system(size: 15)).foregroundStyle(Theme.ink)
+                            Text("\(i + 1). \(item.text)").font(.ui(15)).foregroundStyle(Theme.ink)
                             FlowRow(spacing: 6) {
                                 ForEach(Array(sheet.scale.enumerated()), id: \.offset) { n, label in
                                     Button(label) { if i < answers.count { answers[i] = n + 1 } }
@@ -274,7 +274,7 @@ struct QuestionnaireTaker: View {
                 Button("Cancel") { dismiss() }.buttonStyle(VioletButton(filled: false))
                 Spacer()
                 Text(answered < sheet.items.count ? "Skipped items count as no answer." : "All answered.")
-                    .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                    .font(.ui(12)).foregroundStyle(Theme.muted)
                 Button("Save") { done(answers); dismiss() }
                     .buttonStyle(VioletButton(filled: true))
                     .disabled(answered == 0)

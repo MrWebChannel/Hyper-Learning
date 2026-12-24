@@ -44,7 +44,7 @@ struct BridgeMaker: View {
                 Spacer()
                 if !thisSession.isEmpty {
                     Text("\(thisSession.count) bridge\(thisSession.count == 1 ? "" : "s") this session")
-                        .font(.system(size: 12)).foregroundStyle(Theme.mutedOnDark)
+                        .font(.ui(12)).foregroundStyle(Theme.mutedOnDark)
                 }
             }
             HStack(spacing: 8) {
@@ -73,7 +73,7 @@ struct BridgeMaker: View {
             }
             if ready {
                 HStack(spacing: 8) {
-                    Text("The book's thought").font(.system(size: 13)).foregroundStyle(Theme.mutedOnDark)
+                    Text("The book's thought").font(.ui(13)).foregroundStyle(Theme.mutedOnDark)
                     Button("backs my belief") { effect = .raises }.buttonStyle(ChipStyle(selected: effect == .raises))
                     Button("challenges it") { effect = .lowers }.buttonStyle(ChipStyle(selected: effect == .lowers))
                 }
@@ -86,7 +86,7 @@ struct BridgeMaker: View {
                     MicButton(text: $whereFelt)
                 }
                 HStack(spacing: 6) {
-                    Text("It felt like").font(.system(size: 13)).foregroundStyle(Theme.mutedOnDark)
+                    Text("It felt like").font(.ui(13)).foregroundStyle(Theme.mutedOnDark)
                     ForEach(Plutchik.allCases) { p in
                         Button { feeling = feeling == p ? nil : p } label: {
                             Circle().fill(p.wheelColor).frame(width: 20, height: 20)

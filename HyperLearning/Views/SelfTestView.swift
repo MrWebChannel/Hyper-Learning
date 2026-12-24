@@ -33,12 +33,12 @@ struct SelfTestView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Tap Run. Then tap Copy results and paste them into the chat.")
-                        .font(.system(size: 17))
+                        .font(.ui(17))
                         .foregroundStyle(Theme.ink)
                     ForEach(lines) { line in
                         VStack(alignment: .leading, spacing: 6) {
                             Label(line.title, systemImage: line.icon)
-                                .font(.system(size: 17, weight: .bold))
+                                .font(.ui(17, weight: .bold))
                                 .foregroundStyle(line.color)
                             Text(line.detail)
                                 .font(.system(size: 14, design: .monospaced))

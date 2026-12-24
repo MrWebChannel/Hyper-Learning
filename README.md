@@ -23,7 +23,7 @@ You need a Mac with **Xcode 26** (free on the Mac App Store). Steps:
 3. **Pick an iPad.** At the top of the Xcode window, in the middle, you'll see **HyperLearning ›** followed by a device name. Click the device name and choose an iPad under **iOS Simulators**, for example **iPad Air 11-inch (M3)** or **iPad Pro 13-inch (M4)**.
 4. **Run.** Press **⌘R** (or the ▶ button at the top left). The first build takes a minute or two. The Simulator opens and the app launches.
 5. **Turn it sideways.** In the Simulator press **⌘→** (Device → Rotate Right). The app is designed for landscape.
-6. **Add the PDF.** In the Library, click **Add a course or PDF** and choose **Add the sample (5-E paper)**, then **Play the graph** or **Open in the Workshop**: the 5-E paper is bundled. To add any other PDF: drag the PDF file from Finder onto the Simulator window, choose **On My iPad** in the Files sheet and tap **Save**. Then in the app tap **Add a course or PDF → Import a PDF…**, tap **Browse**, then **On My iPad**, and pick the file.
+6. **Add the PDF.** In the Library, click **Add a course or PDF** and choose **Add the sample PDF (5-E paper)**, then **Play the graph** or **Open in the Workshop**: the 5-E paper is bundled. To add any other PDF: drag the PDF file from Finder onto the Simulator window, choose **On My iPad** in the Files sheet and tap **Save**. Then in the app tap **Add a course or PDF → Import a PDF…**, tap **Browse**, then **On My iPad**, and pick the file.
 
 **If something goes wrong**
 - *"Signing for HyperLearning requires a development team"*: click **HyperLearning** at the top of the left sidebar, then the **HyperLearning** target, then **Signing & Capabilities**, and choose your name (Personal Team) under **Team**. The simulator normally doesn't need this; a real iPad does.
@@ -48,7 +48,9 @@ You need a Mac with **Xcode 26** (free on the Mac App Store). Steps:
 | Library and PDF import (PDFKit), sample PDF | `Views/LibraryView.swift`, `PDF/PDFStore.swift` |
 | Kole's Empathic Sense Making questions (five lenses, lens map, slots filled from the PDF page on device) | `Model/Framework.swift`, lens bar in `Views/WorkspaceView.swift`, `AI/AITasks.swift` |
 | Courses: shelves, course page, course editor, knowledge domains | `Model/Course.swift`, `Views/LibraryView.swift`, `Views/CoursePage.swift`, `Engine/KnowledgeMap.swift` |
-| The six steps and the course switcher, on top of every room | `Model/LearningStep.swift`, `Views/RoomStrip.swift` |
+| The six steps and a section's tasks and mastery | `Model/LearningStep.swift`, `Views/SectionPage.swift` |
+| The look shared by every room: typefaces, header, course switcher, buttons, chips, scale | `Views/MockupKit.swift`, `Views/Theme.swift`, `Resources/Fonts` |
+| The Mirror's 16 mirrors, your looks in them, and mirrors you make | `Model/Mirrors.swift`, `Model/MirrorRecords.swift`, `Views/MirrorRoom.swift`, `Views/OpenMirror.swift` |
 | Hold-to-talk voice answers (on-device speech) | `AI/VoiceInput.swift` |
 | Cards and arrows: raises/lowers, low/med/high, page, Plutchik feeling; hunches dashed, page-backed solid | `Views/GraphCanvas.swift`, `Views/InspectorPanel.swift` |
 | SwiftData kept flat (arrows store card ids) | `Model/Records.swift` |
@@ -69,11 +71,15 @@ Not in this slice yet: the self graph and bridges, scenarios, crystal arrows (re
 
 ## The six steps
 
-Sense-Making, Scripting, Scenarios, Simulations, Scoping, Scaling. They run along the top of every room; click one to read what it means. The first two are counted from your own work (thoughts, connections, tests of Zu-zu, takes). The other four open in later builds.
+Sense-Making, Scripting, Scenarios, Simulations, Scoping, Scaling. They run along the top of each course section and each PDF's page in the Library; click one to read what it means. A section's page lists the tasks in each step and the mastery you've handed in work for. The first two are counted from your own work (thoughts, connections, tests of Zu-zu, takes). The other four open in later builds.
 
 ## Courses
 
-In the Library, choose **Add a course or PDF → New course…**: name it, list its knowledge domains and sections, and pick its PDFs. Choose a course at the top right and the Library, Workshop, Studio and the Office dashboards show only that course. The Mirror stays whole, because it is about you, not a course. Deleting a course keeps its PDFs and your work.
+In the Library, choose **Add a course or PDF → New course…**: name it, list its knowledge domains and sections, and pick its PDFs. **Try the sample course** makes one around the bundled 5-E paper. Choose a course at the top right and the Library, Workshop, Studio and the Office dashboards show only that course. The Mirror stays whole, because it is about you, not a course. Deleting a course keeps its PDFs and your work.
+
+## The Mirror
+
+Sixteen mirrors for the same thoughts, from the Lotus to the Force field. Open one, drag thoughts in or write new ones, answer Zu-zu's question, then **Keep this look**. You can make your own mirror too. Your thoughts are never copied: one thought can sit in several mirrors.
 
 ## Run on your Mac (no developer account needed)
 
@@ -115,6 +121,6 @@ In the Library, choose **Tests → Buyer test**. It answers three questions befo
 2. **You call**: hold the mic (or type), fix any wrong words, then press Say it. Mark whether Marcus heard you right.
 3. **Self-test**: plays both voices and scores 20 lines. Press Copy results and paste them into the chat.
 
-The green wave is the caller and the blue wave is Marcus; each draws the sound you are hearing. **Neural voices** (Kokoro) are on by default, and the first call waits while they download. The name beside each wave is the voice that was really used, so you can tell when a Mac voice stepped in.
+The green wave is the caller and the blue wave is Marcus; each draws the sound you are hearing. A third voice, the **Guide** (amber), reads the instructions between lines, so they don't sound like part of the call. **Skip the instruction** cuts it short, and **Spoken instructions** turns it off. **Neural voices** (Kokoro) are on by default, and the first call waits while they download. The name beside each wave is the voice that was really used, so you can tell when a Mac voice stepped in.
 
 When you call, **Hands-free** opens the microphone on your turn and sends your line after a quiet moment (2.5 seconds, or your choice). It waits twice as long when you stop on a word like "and" or "because". **Let me think** stops the clock, **Done** (Return) sends at once, and **Fix the words** lets you correct a mishearing. Turn Hands-free off to hold the mic and talk as before.

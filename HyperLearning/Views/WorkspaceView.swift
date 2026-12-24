@@ -37,7 +37,11 @@ struct WorkspaceView: View {
         HStack(spacing: 0) {
             if ws.showPDF {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(book.title).font(.system(size: 13)).foregroundStyle(Theme.muted).lineLimit(1)
+                    HStack {
+                        Text(book.title).font(.ui(13, weight: .bold)).foregroundStyle(Theme.muted).lineLimit(1)
+                        Spacer(minLength: 8)
+                        CourseSwitcher()
+                    }
                     LensPanel(ws: ws) { newCard = NewCardRequest(text: "", note: "") }
                     PDFPane(ws: ws) { selection in
                         let words = selection.split(separator: " ").prefix(6).joined(separator: " ")
@@ -60,7 +64,7 @@ struct WorkspaceView: View {
                         HStack(spacing: 10) {
                             Image(systemName: "leaf.fill").foregroundStyle(Color(hex: 0xC9BBFF))
                             Text("Reflecting. After the pause, bridge a thought from the book to what it means to you, in the panel below.")
-                                .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                                .font(.ui(14, weight: .semibold)).foregroundStyle(.white)
                         }
                         .padding(.horizontal, 16).padding(.vertical, 10)
                         .background(Capsule().fill(Theme.violet.opacity(0.85)))
@@ -232,7 +236,7 @@ struct LensPanel: View {
             VStack(alignment: .leading, spacing: 8) {
                 SmallCaps("#\(ws.lens.number) \(ws.lens.title) · \(ws.lens.thinker)", color: Theme.teal)
                 if let intro = ws.lens.intro {
-                    Text(intro).font(.system(size: 14)).foregroundStyle(Theme.muted)
+                    Text(intro).font(.ui(14)).foregroundStyle(Theme.muted)
                 }
                 HStack(alignment: .top, spacing: 8) {
                     Text(ws.prompt)
@@ -251,7 +255,7 @@ struct LensPanel: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("On this page").font(Theme.label(11)).foregroundStyle(Theme.violet)
                         Text(line)
-                            .font(.system(size: 15))
+                            .font(.ui(15))
                             .foregroundStyle(Theme.ink)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -281,7 +285,7 @@ struct LensPanel: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("From p. \(ws.quotePage)").font(Theme.label(11)).foregroundStyle(Theme.teal)
                             Text("“\(q)”")
-                                .font(.system(size: 14).italic())
+                                .font(.ui(14).italic())
                                 .foregroundStyle(Theme.ink.opacity(0.8))
                                 .multilineTextAlignment(.leading)
                                 .lineLimit(4)
@@ -293,11 +297,11 @@ struct LensPanel: View {
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Label(statusText, systemImage: statusIcon)
-                    .font(.system(size: 12))
+                    .font(.ui(12))
                     .foregroundStyle(statusColor)
                 if case .failed = ws.slotStatus {
                     Button("Try again") { ws.retrySlot() }
-                        .font(.system(size: 12, weight: .bold))
+                        .font(.ui(12, weight: .bold))
                         .foregroundStyle(Theme.teal)
                 }
             }
@@ -359,8 +363,8 @@ struct LensMap: View {
             ForEach(Array(ws.framework.steps.enumerated()), id: \.element.id) { i, lens in
                 Button { ws.selectLens(i) } label: {
                     VStack(spacing: 1) {
-                        Text(lastName(lens.thinker)).font(.system(size: 14, weight: .bold))
-                        Text(lens.focus).font(.system(size: 11)).italic()
+                        Text(lastName(lens.thinker)).font(.ui(14, weight: .bold))
+                        Text(lens.focus).font(.ui(11)).italic()
                     }
                     .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 6).padding(.vertical, 3)
@@ -374,7 +378,7 @@ struct LensMap: View {
     }
 
     private func axis(_ s: String) -> some View {
-        Text(s).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color(hex: 0x3B82C4))
+        Text(s).font(.ui(11, weight: .semibold)).foregroundStyle(Color(hex: 0x3B82C4))
     }
 
     private func lastName(_ s: String) -> String {
@@ -420,13 +424,13 @@ struct SkipCallout: View {
                 SmallCaps("Lens \(lens.number) · \(lens.title)", color: Theme.coralText.opacity(0.8))
             }
             Text("Skip: \(brk.question)")
-                .font(.system(size: 16, weight: .bold))
+                .font(.ui(16, weight: .bold))
                 .foregroundStyle(Theme.coralText)
             HStack {
-                Text(detail).font(.system(size: 14)).foregroundStyle(.white.opacity(0.75))
+                Text(detail).font(.ui(14)).foregroundStyle(.white.opacity(0.75))
                 if brk.page > 0 {
                     Button("Show p. \(brk.page)", action: onShowPage)
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.ui(14, weight: .bold))
                         .foregroundStyle(Theme.coralText)
                 }
             }
@@ -452,7 +456,7 @@ struct SimSummary: View {
         let values = result.beats.map { $0[focusId] ?? 0 }
         VStack(alignment: .leading, spacing: 6) {
             Text("\(graph.name(focusId)) level")
-                .font(.system(size: 13))
+                .font(.ui(13))
                 .foregroundStyle(Theme.mutedOnDark)
             Canvas { gc, size in
                 guard values.count > 1 else { return }
@@ -470,7 +474,7 @@ struct SimSummary: View {
                 Spacer()
                 Text("loop \(max(1, values.count - 1))")
             }
-            .font(.system(size: 12))
+            .font(.ui(12))
             .foregroundStyle(Theme.mutedOnDark)
             HStack {
                 legend("Settles", on: { if case .settles = result.ending { return true }; return false }())
@@ -487,7 +491,7 @@ struct SimSummary: View {
 
     private func legend(_ s: String, on: Bool) -> some View {
         Text("● \(s)")
-            .font(.system(size: 13, weight: on ? .bold : .regular))
+            .font(.ui(13, weight: on ? .bold : .regular))
             .foregroundStyle(on ? Theme.coralText : Color.white.opacity(0.5))
     }
 }
@@ -519,7 +523,7 @@ struct PDFPane: View {
                 }
                 Text("p. \(ws.currentPage) of \(ws.document?.pageCount ?? 0)")
                     .monospacedDigit()
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.ui(14, weight: .semibold))
                 Button { ws.currentPage = min(ws.document?.pageCount ?? 1, ws.currentPage + 1) } label: {
                     Image(systemName: "chevron.right")
                 }
@@ -529,7 +533,7 @@ struct PDFPane: View {
                 } label: {
                     Label("Thought from selection", systemImage: "text.badge.plus")
                 }
-                .font(.system(size: 14, weight: .semibold))
+                .font(.ui(14, weight: .semibold))
             }
             .foregroundStyle(Theme.teal)
             .padding(10)

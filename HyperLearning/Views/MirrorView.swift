@@ -1,17 +1,16 @@
 import SwiftUI
 import SwiftData
 
-/// The Mirror: the learner's value system as a Lotus Blossom board (mock-ups v5.1, M1 and M3).
+/// The Lotus, the Mirror's first mirror: the learner's value system as a Lotus Blossom board (mock-ups v5.1, M1 and M3).
 /// The center is Urde & Greyser's identity matrix turned to "I"; each outer square opens into a blossom
 /// whose petals hold the learner's own reflection cards. Zu-zu only suggests where a card goes.
-struct MirrorView: View {
+struct LotusMirrorView: View {
+    let onBack: () -> Void
     @Environment(\.modelContext) private var context
     @Query(sort: \SelfCardRecord.createdAt, order: .forward) private var selfCards: [SelfCardRecord]
     @Query private var books: [BookRecord]
     @AppStorage("lotus.showOthers") private var showOthers = true
     @AppStorage("lotus.urdeNames") private var urdeNames = false
-    /// Kole (2026-12-17): the lotus flips in place to the meaning graph behind it.
-    @AppStorage("mirror.showGraph") private var showGraph = false
     @State private var openPetal: Petal?
     @State private var thinking: Set<String> = []
 
@@ -22,9 +21,7 @@ struct MirrorView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
-            if showGraph {
-                MirrorGraphView(thoughts: kept)
-            } else if let p = openPetal, p != .core {
+            if let p = openPetal, p != .core {
                 BlossomDetail(petal: p, cards: cards(in: p), pending: pending.filter { $0.suggested == p },
                               showOthers: showOthers, urdeNames: urdeNames,
                               bookTitle: bookTitle, onBack: { openPetal = nil },
@@ -43,7 +40,7 @@ struct MirrorView: View {
                 }
             }
         }
-        .padding(.horizontal, 32).padding(.top, 20).padding(.bottom, 14)
+        .padding(.horizontal, 28).padding(.vertical, 18)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.paper)
         .task(id: pending.map(\.id)) { await suggestMissing() }
@@ -54,37 +51,21 @@ struct MirrorView: View {
     private var header: some View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 4) {
-                SmallCaps("Mirror", color: Theme.violet)
-                Text(showGraph ? "What it means to me" : (openPetal.map { $0.name(urde: urdeNames) } ?? "Who you are becoming"))
-                    .font(Theme.serif(30)).foregroundStyle(Theme.ink)
-                Text(showGraph
-                     ? "The graph behind your lotus: your beliefs, and the values and feelings that connect them."
-                     : (openPetal == nil
-                        ? "Your thoughts about yourself, sorted into the lotus. Flip it to see the graph behind it."
-                        : "One blossom, opened. Its petals hold your thoughts."))
-                    .font(.system(size: 14)).foregroundStyle(Theme.muted)
+                SmallCaps("Mirror \u{00B7} Lotus", color: Theme.violet)
+                Text(openPetal.map { $0.name(urde: urdeNames) } ?? "Who you are becoming")
+                    .font(Theme.serif(28)).foregroundStyle(Theme.ink)
+                Text(openPetal == nil ? "Your thoughts about yourself, sorted into the lotus."
+                                      : "One blossom, opened. Its petals hold your thoughts.")
+                    .font(.ui(14)).foregroundStyle(Theme.muted)
             }
             Spacer()
-            HStack(spacing: 0) {
-                ForEach([false, true], id: \.self) { graph in
-                    Button { withAnimation(.easeInOut(duration: 0.3)) { showGraph = graph } } label: {
-                        Label(graph ? "Graph" : "Lotus", systemImage: graph ? "point.3.connected.trianglepath.dotted" : "square.grid.3x3")
-                            .font(.system(size: 13, weight: .bold))
-                            .padding(.horizontal, 12).padding(.vertical, 7)
-                            .foregroundStyle(showGraph == graph ? Color.white : Theme.ink)
-                            .background(Capsule().fill(showGraph == graph ? Theme.violet : Color.clear))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(3)
-            .background(Capsule().fill(Theme.segment))
-            .padding(.trailing, 16)
+            BackLink(text: "All mirrors", action: onBack)
+                .padding(.trailing, 16)
             // Kole is still deciding on these two, so both are switches for now.
             Toggle("How others judge it", isOn: $showOthers)
-                .toggleStyle(.switch).font(.system(size: 13)).fixedSize()
+                .toggleStyle(.switch).font(.ui(13)).fixedSize()
             Toggle("Urde & Greyser names", isOn: $urdeNames)
-                .toggleStyle(.switch).font(.system(size: 13)).fixedSize()
+                .toggleStyle(.switch).font(.ui(13)).fixedSize()
                 .padding(.leading, 16)
         }
     }
@@ -98,7 +79,7 @@ struct MirrorView: View {
                     panel {
                         SmallCaps("Waiting for you", color: Theme.violet)
                         Text("Nothing new. Finish a session in the Workshop with Reflect, and say where the book shows up in your own life.")
-                            .font(.system(size: 14)).foregroundStyle(Theme.muted)
+                            .font(.ui(14)).foregroundStyle(Theme.muted)
                     }
                 }
                 ForEach(pending) { c in pendingCard(c) }
@@ -107,7 +88,7 @@ struct MirrorView: View {
                         SmallCaps("Kept, not placed yet", color: Theme.violet)
                         ForEach(unplaced) { c in
                             HStack(alignment: .top) {
-                                Text(c.text).font(.system(size: 14)).foregroundStyle(Theme.ink)
+                                Text(c.text).font(.ui(14)).foregroundStyle(Theme.ink)
                                 Spacer()
                                 moveMenu(c, label: "Place")
                             }
@@ -117,9 +98,9 @@ struct MirrorView: View {
                 panel {
                     SmallCaps("How to read the board")
                     Text("The middle is your identity matrix (Urde & Greyser), turned to \u{201C}I\u{201D}. Each of its 8 squares opens into a blossom around the edge, where your cards land. Click a blossom to open it, or drag a card to another blossom.")
-                        .font(.system(size: 13)).foregroundStyle(Theme.ink)
+                        .font(.ui(13)).foregroundStyle(Theme.ink)
                     Text("My core never fills itself. Drag a card onto My core, or open its blossom and choose Put in My core.")
-                        .font(.system(size: 13)).foregroundStyle(Theme.ink)
+                        .font(.ui(13)).foregroundStyle(Theme.ink)
                 }
                 panel {
                     HStack(spacing: 24) {
@@ -135,15 +116,15 @@ struct MirrorView: View {
     private func pendingCard(_ c: SelfCardRecord) -> some View {
         panel {
             SmallCaps("Waiting for you", color: Theme.violet)
-            Text("\u{201C}\(c.text)\u{201D}").font(.system(size: 16)).foregroundStyle(Theme.ink)
-            Text("Reflect \u{00B7} \(bookTitle(c.bookId))").font(.system(size: 12)).foregroundStyle(Theme.muted)
+            Text("\u{201C}\(c.text)\u{201D}").font(.ui(16)).foregroundStyle(Theme.ink)
+            Text("Reflect \u{00B7} \(bookTitle(c.bookId))").font(.ui(12)).foregroundStyle(Theme.muted)
             if let s = c.suggested {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(Agent.name) put it in \(Text(s.name(urde: urdeNames)).bold().foregroundStyle(Theme.violet))\(c.reason.isEmpty ? "." : ", \(c.reason).")")
-                        .font(.system(size: 13))
+                        .font(.ui(13))
                         .foregroundStyle(Theme.ink)
                     if let two = c.second {
-                        Text("Second guess: \(two.name(urde: urdeNames))").font(.system(size: 12)).foregroundStyle(Theme.muted)
+                        Text("Second guess: \(two.name(urde: urdeNames))").font(.ui(12)).foregroundStyle(Theme.muted)
                     }
                 }
                 .padding(12)
@@ -158,7 +139,7 @@ struct MirrorView: View {
                 }
             } else {
                 Text(thinking.contains(c.id) ? "\(Agent.name) is thinking where it fits\u{2026}" : "Pick a square for it.")
-                    .font(.system(size: 13)).foregroundStyle(Theme.muted)
+                    .font(.ui(13)).foregroundStyle(Theme.muted)
                 HStack(spacing: 8) {
                     moveMenu(c, label: "Place it\u{2026}")
                     Button("Let it go") { decide(c, "dismissed") }
@@ -192,7 +173,7 @@ struct MirrorView: View {
     private func stat(_ n: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(n).font(Theme.serif(22)).foregroundStyle(Theme.ink)
-            Text(label).font(.system(size: 12)).foregroundStyle(Theme.muted)
+            Text(label).font(.ui(12)).foregroundStyle(Theme.muted)
         }
     }
 
@@ -284,9 +265,9 @@ private struct LotusBoard: View {
         MiniGrid(size: block, fill: Theme.violet.opacity(0.18), outline: Theme.violet) { petal in
             if petal == .core {
                 VStack(spacing: 3) {
-                    Text("My core").font(.system(size: 13, weight: .semibold, design: .serif))
+                    Text("My core").font(Theme.serif(13))
                     Text(coreCards.isEmpty ? "Promise + values" : "\(coreCards.count) card\(coreCards.count == 1 ? "" : "s")")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(.ui(9, weight: .bold))
                         .opacity(0.85)
                 }
                 .foregroundStyle(.white)
@@ -300,11 +281,11 @@ private struct LotusBoard: View {
                 Button { open(petal) } label: {
                     VStack(spacing: 2) {
                         Text(petal.name(urde: urdeNames))
-                            .font(.system(size: 11, weight: .semibold, design: .serif))
+                            .font(Theme.serif(11))
                             .foregroundStyle(Theme.violetDeep)
                             .multilineTextAlignment(.center)
                         if !urdeNames {
-                            Text(petal.info.urde).font(.system(size: 8)).foregroundStyle(Theme.muted)
+                            Text(petal.info.urde).font(.ui(8)).foregroundStyle(Theme.muted)
                         }
                     }
                     .padding(3)
@@ -334,11 +315,11 @@ private struct LotusBoard: View {
             if cell == .core {
                 VStack(spacing: 2) {
                     Text(p.name(urde: urdeNames))
-                        .font(.system(size: 11, weight: .semibold, design: .serif))
+                        .font(Theme.serif(11))
                         .foregroundStyle(Theme.violetDeep)
                         .multilineTextAlignment(.center)
                     if showOthers {
-                        Text(p.info.others).font(.system(size: 7.5, weight: .bold)).foregroundStyle(Theme.teal)
+                        Text(p.info.others).font(.ui(7.5, weight: .bold)).foregroundStyle(Theme.teal)
                             .lineLimit(1).minimumScaleFactor(0.7)
                     }
                 }
@@ -392,7 +373,7 @@ private struct PetalChip: View {
 
     var body: some View {
         Text(card.text)
-            .font(.system(size: 9, weight: ghost ? .bold : .regular))
+            .font(.ui(9, weight: ghost ? .bold : .regular))
             .foregroundStyle(ghost ? Theme.violetDeep : Theme.ink)
             .lineLimit(4)
             .padding(4)
@@ -414,7 +395,7 @@ private struct MoreChip: View {
     let count: Int
     var body: some View {
         Text("+\(count)")
-            .font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.violetDeep)
+            .font(.ui(12, weight: .bold)).foregroundStyle(Theme.violetDeep)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(RoundedRectangle(cornerRadius: 8).fill(Color.white))
     }
@@ -461,7 +442,7 @@ private struct BlossomDetail: View {
         var around: [AnyView] = cards.map { AnyView(card($0, ghost: false)) } + pending.map { AnyView(card($0, ghost: true)) }
         while around.count < 8 { around.append(AnyView(RoundedRectangle(cornerRadius: 16)
             .strokeBorder(Theme.rule, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
-            .overlay(Text("open petal").font(.system(size: 13)).foregroundStyle(Theme.muted)))) }
+            .overlay(Text("open petal").font(.ui(13)).foregroundStyle(Theme.muted)))) }
         around.insert(AnyView(center), at: 4)
         return around
     }
@@ -469,13 +450,13 @@ private struct BlossomDetail: View {
     private var center: some View {
         VStack(spacing: 6) {
             Text(petal.name(urde: urdeNames)).font(Theme.serif(22)).foregroundStyle(Theme.violetDeep)
-            Text(urdeNames ? petal.info.short : "\(petal.info.urde) (Urde & Greyser)").font(.system(size: 11)).foregroundStyle(Theme.muted)
-            Text(petal.info.question).font(.system(size: 13)).multilineTextAlignment(.center).foregroundStyle(Theme.ink)
+            Text(urdeNames ? petal.info.short : "\(petal.info.urde) (Urde & Greyser)").font(.ui(11)).foregroundStyle(Theme.muted)
+            Text(petal.info.question).font(.ui(13)).multilineTextAlignment(.center).foregroundStyle(Theme.ink)
             if showOthers {
                 Divider()
                 Text("OTHERS JUDGE IT BY: \(petal.info.others.uppercased())").font(Theme.label(10)).foregroundStyle(Theme.teal)
                     .multilineTextAlignment(.center)
-                Text(petal.info.othersQuestion).font(.system(size: 12)).foregroundStyle(Theme.ink)
+                Text(petal.info.othersQuestion).font(.ui(12)).foregroundStyle(Theme.ink)
             }
         }
         .padding(14)
@@ -487,12 +468,12 @@ private struct BlossomDetail: View {
     private func card(_ c: SelfCardRecord, ghost: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
-                Text("\u{201C}\(c.text)\u{201D}").font(.system(size: 15, weight: ghost ? .bold : .regular))
+                Text("\u{201C}\(c.text)\u{201D}").font(.ui(15, weight: ghost ? .bold : .regular))
                     .foregroundStyle(ghost ? Theme.violetDeep : Theme.ink)
                 Spacer(minLength: 4)
                 if c.isCore { SmallCaps("Core", color: Theme.violet) }
             }
-            Text("Reflect \u{00B7} \(bookTitle(c.bookId))").font(.system(size: 11)).foregroundStyle(Theme.muted)
+            Text("Reflect \u{00B7} \(bookTitle(c.bookId))").font(.ui(11)).foregroundStyle(Theme.muted)
             if !ghost {
                 FoundationTagsEditor(text: c.text, tagsRaw: Bindable(c).tagsRaw,
                                      suggestedRaw: Bindable(c).suggestedTagsRaw, compact: true) { note in
@@ -534,10 +515,10 @@ struct VioletButton: ButtonStyle {
     var filled = true
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Theme.label(13))
-            .padding(.horizontal, 14).padding(.vertical, 8)
+            .font(.ui(13.5, weight: .bold))
+            .padding(.horizontal, 15).padding(.vertical, 9)
             .foregroundStyle(filled ? Color.white : Theme.ink)
-            .background(Capsule().fill(filled ? Theme.violet : Theme.segment))
+            .background(RoundedRectangle(cornerRadius: 12).fill(filled ? Theme.violet : Theme.quiet))
             .opacity(configuration.isPressed ? 0.75 : 1)
     }
 }

@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-/// The app's frame: the six steps and the course switcher on top, the room you're in, and the rooms in the bottom bar (Library, Workshop, Mirror, Studio, Office).
+/// The app's frame: the room you're in, and the rooms in the bottom bar (Library, Workshop, Mirror, Studio, Office).
 struct AppShell: View {
     @Query(sort: \BookRecord.addedAt, order: .reverse) private var books: [BookRecord]
     @State private var room: Room = .library
@@ -10,13 +10,9 @@ struct AppShell: View {
     @AppStorage("starter.dismissed") private var starterDismissed = false
     @AppStorage("office.tab") private var officeTab = "dash"
 
-    /// The course picked in the strip. Empty means all courses.
+    /// The course picked in a room's course switcher. Empty means all courses.
     @AppStorage("courseId") private var courseId = ""
     @Query(sort: \CourseRecord.createdAt) private var courses: [CourseRecord]
-    @Query private var cards: [CardRecord]
-    @Query private var arrows: [ArrowRecord]
-    @Query private var sessions: [SessionRecord]
-    @Query private var takes: [TakeRecord]
 
     private var course: CourseRecord? { courses.first { $0.id == courseId } }
 
@@ -30,15 +26,6 @@ struct AppShell: View {
 
     private var openBook: BookRecord? {
         shownBooks.first { $0.id == openBookId } ?? shownBooks.first
-    }
-
-    /// The six steps are counted for the chosen course, or for the open PDF when all courses are shown.
-    private var progress: StepProgress {
-        let ids = courseBooks ?? Set([openBook?.id].compactMap { $0 })
-        return StepProgress(thoughts: cards.filter { ids.contains($0.bookId) }.count,
-                            connections: arrows.filter { ids.contains($0.bookId) }.count,
-                            tests: sessions.filter { ids.contains($0.bookId) }.reduce(0) { $0 + $1.tests },
-                            takes: takes.filter { ids.contains($0.bookId) }.count)
     }
 
     /// Opens a PDF in the Workshop. A PDF from outside the chosen course goes back to all courses.
@@ -56,17 +43,18 @@ struct AppShell: View {
                 switch room {
                 case .library:
                     LibraryView(courseId: $courseId, openInWorkshop: { openInWorkshop($0, page: $1) }, go: { room = $0 })
+                        .modifier(MockupScale())
                 case .workshop:
                     if let book = openBook {
                         WorkspaceView(book: book).id(book.id)
                     } else {
                         PlaceholderRoom(title: course == nil ? "No graph yet" : "No PDF in this course yet",
                                         text: course == nil ? "Add a PDF in the Library, then open it in the Workshop."
-                                                            : "Add its PDF on the course's page in the Library, or choose All courses above.",
+                                                            : "Add its PDF on the course's page in the Library, or choose All courses there.",
                                         icon: "point.3.connected.trianglepath.dotted", dark: true)
                     }
                 case .mirror:
-                    MirrorView()
+                    MirrorRoom().modifier(MockupScale())
                 case .studio:
                     StudioView(bookId: openBook?.id ?? "", courseBooks: courseBooks)
                 case .office:
@@ -76,11 +64,6 @@ struct AppShell: View {
         // Top-aligned, so a room that still can't fit loses its bottom edge, never its top row.
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
         .clipped()
-        .safeAreaInset(edge: .top, spacing: 0) {
-            RoomStrip(courses: courses, courseId: $courseId, progress: progress,
-                      subject: course?.title ?? openBook?.title ?? "", dark: room == .workshop)
-                .fixedSize(horizontal: false, vertical: true)
-        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
             // Signup: the starter sheets come first (Kole, 2026-12-17). Offered until taken or dismissed.
@@ -88,7 +71,7 @@ struct AppShell: View {
                 HStack(spacing: 12) {
                     Image(systemName: "list.clipboard").foregroundStyle(Theme.violet)
                     Text("Start with your starter sheets: interests, then values. About 15 minutes, and you can retake them in each course.")
-                        .font(.system(size: 14)).foregroundStyle(Theme.ink)
+                        .font(.ui(14)).foregroundStyle(Theme.ink)
                     Spacer()
                     Button("Take them") { officeTab = "sheets"; room = .office }
                         .buttonStyle(VioletButton(filled: true))
@@ -98,11 +81,13 @@ struct AppShell: View {
                 .padding(.horizontal, 20).padding(.vertical, 10)
                 .background(Theme.violetPale)
             }
-            RoomBar(room: $room, dark: room == .workshop)
+            RoomBar(room: $room)
             }
             .fixedSize(horizontal: false, vertical: true)
         }
         .background(room == .workshop ? Theme.stage : Theme.paper)
+        // The drawings are light. Without this, a Mac in Dark Mode turns fields and sheets dark.
+        .preferredColorScheme(.light)
     }
 }
 
@@ -115,13 +100,13 @@ struct PlaceholderRoom: View {
     var body: some View {
         VStack(spacing: 14) {
             Image(systemName: icon)
-                .font(.system(size: 54))
+                .font(.ui(54))
                 .foregroundStyle(dark ? Theme.tealBright : Theme.violet)
             Text(title)
                 .font(Theme.serif(34))
                 .foregroundStyle(dark ? Color.white : Theme.ink)
             Text(text)
-                .font(.system(size: 17))
+                .font(.ui(17))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(dark ? Theme.mutedOnDark : Theme.muted)
                 .frame(maxWidth: 480)

@@ -41,18 +41,18 @@ struct NovaPanel: View {
                         if ws.isPlaying && ws.progressTotal > 0 {
                             HStack {
                                 Text(ws.meters.isEmpty ? "\(Agent.name) is playing your graph" : "\(Agent.name) is running “what happens if”")
-                                    .font(.system(size: 14))
+                                    .font(.ui(14))
                                     .foregroundStyle(Color.white.opacity(0.6))
                                 Spacer()
                                 Text("\(ws.progressIndex) of \(ws.progressTotal)")
-                                    .font(.system(size: 14).monospacedDigit())
+                                    .font(.ui(14).monospacedDigit())
                                     .foregroundStyle(Color.white.opacity(0.6))
                             }
                             ProgressView(value: Double(ws.progressIndex), total: Double(max(1, ws.progressTotal)))
                                 .tint(Theme.coral)
                         }
                         Text(ws.novaLine)
-                            .font(.system(size: 18))
+                            .font(.ui(18))
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .fixedSize(horizontal: false, vertical: true)
@@ -68,7 +68,7 @@ struct NovaPanel: View {
                         }
                         VoiceMenu(ws: ws)
                         Text(AITasks.shared.isAvailable ? "On-device AI" : "Templates")
-                            .font(.system(size: 11))
+                            .font(.ui(11))
                             .foregroundStyle(Theme.mutedOnDark)
                     }
                 }
@@ -101,7 +101,7 @@ struct NovaPanel: View {
             HStack(spacing: 10) {
                 ProgressView().tint(Theme.coral)
                 Text("\(Agent.name) is thinking of one question…")
-                    .font(.system(size: 15))
+                    .font(.ui(15))
                     .foregroundStyle(Theme.mutedOnDark)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -145,7 +145,7 @@ struct NovaPanel: View {
                         .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
                 Text(ws.canTest(graph) ? "Tap \(Agent.name)'s face to hear what it understands, or select a thought and play from there." : buildHint)
-                    .font(.system(size: 13))
+                    .font(.ui(13))
                     .foregroundStyle(Theme.mutedOnDark)
             }
         }
@@ -176,7 +176,7 @@ struct DarkField: View {
 
     var body: some View {
         TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(Theme.mutedOnDark))
-            .font(.system(size: 16))
+            .font(.ui(16))
             .foregroundStyle(.white)
             .padding(.horizontal, 14).padding(.vertical, 11)
             .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.08)))
@@ -193,7 +193,7 @@ struct ConfidenceRow: View {
     var body: some View {
         HStack(spacing: 8) {
             Text(title)
-                .font(.system(size: 14))
+                .font(.ui(14))
                 .foregroundStyle(Theme.mutedOnDark)
             ForEach(1...5, id: \.self) { n in
                 Button("\(n)") { onPick(n) }
@@ -223,11 +223,11 @@ struct ReflectControls: View {
                             .stroke(Theme.tealBright, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                             .animation(.linear(duration: 1), value: left)
-                        Text("\(left)").font(.system(size: 15).monospacedDigit()).foregroundStyle(.white)
+                        Text("\(left)").font(.ui(15).monospacedDigit()).foregroundStyle(.white)
                     }
                     .frame(width: 40, height: 40)
                     Text("Pause. Look away from the screen and breathe.")
-                        .font(.system(size: 15))
+                        .font(.ui(15))
                         .foregroundStyle(Theme.mutedOnDark)
                     Spacer()
                     Button("Skip the pause") { ws.skipReflectPause() }
@@ -236,7 +236,7 @@ struct ReflectControls: View {
             } else {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(summary)
-                        .font(.system(size: 14))
+                        .font(.ui(14))
                         .foregroundStyle(Theme.mutedOnDark)
                     // Reflect is where bridges are made between what the book says and what it means to you.
                     BridgeMaker(ws: ws, cards: cards)
@@ -310,7 +310,7 @@ struct VoiceMenu: View {
         } label: {
             Label(chosenId == NovaVoice.kokoroId && kokoro.state == .loading ? "Kokoro (downloading…)" : NovaVoice.currentName,
                   systemImage: "person.wave.2")
-                .font(.system(size: 12))
+                .font(.ui(12))
                 .foregroundStyle(Theme.tealBright)
         }
         .fixedSize()

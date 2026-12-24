@@ -82,6 +82,15 @@ enum CourseText {
     /// The section the learner is on: the first one not marked done.
     static func current(_ sections: [CourseSection]) -> CourseSection? { sections.first { !$0.done } }
 
+    /// The pages a section covers: from its start page to just before the next section that starts later in the same PDF.
+    /// Nil when it has no start page, so all of the PDF's thoughts count.
+    static func pages(of section: CourseSection, in sections: [CourseSection], firstBook: String) -> Range<Int>? {
+        guard section.page > 0 else { return nil }
+        func book(_ s: CourseSection) -> String { s.bookId.isEmpty ? firstBook : s.bookId }
+        let next = sections.filter { book($0) == book(section) && $0.page > section.page }.map(\.page).min()
+        return section.page..<(next ?? Int.max)
+    }
+
     static func progress(_ sections: [CourseSection]) -> Double {
         sections.isEmpty ? 0 : Double(sections.filter(\.done).count) / Double(sections.count)
     }

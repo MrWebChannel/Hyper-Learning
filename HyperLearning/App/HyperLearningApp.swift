@@ -6,6 +6,8 @@ struct HyperLearningApp: App {
     let container: ModelContainer = HyperLearningApp.makeContainer()
     @State private var showSplash = true
 
+    init() { AppFonts.register() }
+
     var body: some Scene {
         WindowGroup {
             ZStack {
@@ -23,7 +25,7 @@ struct HyperLearningApp: App {
     /// Opens the store. If an older test build left a store this version can't open,
     /// it starts a fresh store instead of crashing, and keeps the old one beside it (never deletes a learner's work).
     static func makeContainer() -> ModelContainer {
-        let schema = Schema([BookRecord.self, CardRecord.self, ArrowRecord.self, EventRecord.self, SessionRecord.self, SelfCardRecord.self, StoryRecord.self, MirrorLinkRecord.self, BridgeRecord.self, QuestionnaireRunRecord.self, TakeRecord.self, CourseRecord.self])
+        let schema = Schema([BookRecord.self, CardRecord.self, ArrowRecord.self, EventRecord.self, SessionRecord.self, SelfCardRecord.self, StoryRecord.self, MirrorLinkRecord.self, BridgeRecord.self, QuestionnaireRunRecord.self, TakeRecord.self, CourseRecord.self, MirrorLookRecord.self, MirrorPlacementRecord.self, MyMirrorRecord.self])
         let config = ModelConfiguration("HyperLearning", schema: schema)
         if let c = try? ModelContainer(for: schema, configurations: [config]) { return c }
         let base = config.url

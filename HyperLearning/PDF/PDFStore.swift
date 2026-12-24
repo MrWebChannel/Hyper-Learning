@@ -16,6 +16,7 @@ enum PDFStoreError: LocalizedError {
 /// searches its page text when it needs a page: no graph is ever derived from it (I-4).
 enum PDFStore {
     static let sampleName = "5EMethodConversation"
+    static let sampleTitle = "Personal Case Prescriptive Reframe"
 
     static var booksDir: URL {
         let dir = URL.documentsDirectory.appending(path: "Books", directoryHint: .isDirectory)
@@ -44,7 +45,7 @@ enum PDFStore {
         let bundled = Bundle.main.url(forResource: sampleName, withExtension: "pdf")
             ?? Bundle.main.url(forResource: sampleName, withExtension: "pdf", subdirectory: "Resources")
         guard let src = bundled else { throw PDFStoreError.sampleMissing }
-        return try add(copyFrom: src, fallbackTitle: "Personal Case Prescriptive Reframe (5-E)", context: context)
+        return try add(copyFrom: src, fallbackTitle: "\(sampleTitle) (5-E)", context: context)
     }
 
     private static func add(copyFrom source: URL, fallbackTitle: String, context: ModelContext) throws -> BookRecord {
